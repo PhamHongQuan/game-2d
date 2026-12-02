@@ -1,0 +1,175 @@
+import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont } from 'cc';
+import { Audio } from './Audio';
+
+export const UI_LAYER = Layers.Enum.UI_2D;
+export const WHITE = new Color(255, 255, 255, 255);
+
+/** '#rrggbb' hoặc '#rrggbbaa' -> Color */
+export function hex(s: string, a?: number): Color {
+    let h = s.charAt(0) === '#' ? s.substring(1) : s;
+    if (h.length === 3 || h.length === 4) {
+        // dạng viết tắt #rgb / #rgba
+        let full = '';
+        for (let i = 0; i < h.length; i++) full += h.charAt(i) + h.charAt(i);
+        h = full;
+    }
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    let al = h.length >= 8 ? parseInt(h.substring(6, 8), 16) : 255;
+    if (a !== undefined) al = a;
+    return new Color(r, g, b, al);
+}
+
+export function rgba(r: number, g: number, b: number, a = 255): Color {
+    return new Color(r, g, b, a);
+}
+
+export function lighten(c: Color, f: number): Color {
+    return new Color(
+        Math.min(255, c.r + (255 - c.r) * f),
+        Math.min(255, c.g + (255 - c.g) * f),
+        Math.min(255, c.b + (255 - c.b) * f),
+        c.a,
+    );
+}
+
+export function mkNode(name: string, parent: Node | null, x = 0, y = 0, w = 0, h = 0): Node {
+    const n = new Node(name);
+    n.layer = UI_LAYER;
+    const t = n.addComponent(UITransform);
+    t.setContentSize(w, h);
+    if (parent) parent.addChild(n);
+    n.setPosition(x, y, 0);
+    return n;
+}
+
+export function mkGfx(name: string, parent: Node, x = 0, y = 0): Graphics {
+    const n = mkNode(name, parent, x, y);
+    return n.addComponent(Graphics);
+}
+
+export interface LabelOpts {
+    anchorX?: number;
+    anchorY?: number; // 1 = mép trên cố định (chữ xuống dòng sẽ mọc xuống dưới thay vì lan cả lên trên)
+    width?: number;
+    bold?: boolean;
+    outline?: boolean;
+    align?: 'left' | 'center' | 'right';
+}
+
+/** font pixel dùng chung (VT323 — hỗ trợ đầy đủ tiếng Việt). null = font hệ thống */
+let UI_FONT: TTFFont | null = null;
+/** VT323 hiển thị nhỏ hơn font thường ở cùng cỡ chữ -> phóng to */
+const PIXEL_FONT_SCALE = 1.3;
+
+export function setUiFont(f: TTFFont | null) {
+    UI_FONT = f;
+}
+
+/** cỡ chữ thực tế sau khi tính hệ số font */
+export function fontPx(size: number): number {
+    return UI_FONT ? Math.round(size * PIXEL_FONT_SCALE) : size;
+}
+
+export function applyFontSize(l: Label, size: number) {
+    const px = fontPx(size);
+    l.fontSize = px;
+    l.lineHeight = Math.round(px * (UI_FONT ? 1.05 : 1.25));
+}
+
+export function mkLabel(parent: Node, text: string, size: number, color: Color, x = 0, y = 0, opts: LabelOpts = {}): Label {
+    const n = mkNode('Label', parent, x, y);
+    const ui = n.getComponent(UITransform)!;
+    const l = n.addComponent(Label);
+    if (UI_FONT) {
+        l.useSystemFont = false;
+        l.font = UI_FONT;
+    }
+    l.string = text;
+    applyFontSize(l, size);
+    l.color = color;
+    // font pixel không dùng đậm giả (làm nhoè nét pixel)
+    if (opts.bold && !UI_FONT) l.isBold = true;
+    const ax = opts.anchorX !== undefined ? opts.anchorX : 0.5;
+    const ay = opts.anchorY !== undefined ? opts.anchorY : 0.5;
+    ui.setAnchorPoint(ax, ay);
+    const align = opts.align || (ax === 0 ? 'left' : ax === 1 ? 'right' : 'center');
+    l.horizontalAlign = align === 'left' ? Label.HorizontalAlign.LEFT : align === 'right' ? Label.HorizontalAlign.RIGHT : Label.HorizontalAlign.CENTER;
+    l.verticalAlign = ay === 1 ? Label.VerticalAlign.TOP : Label.VerticalAlign.CENTER;
+    if (opts.width) {
+        l.enableWrapText = true;
+        l.overflow = Label.Overflow.RESIZE_HEIGHT;
+        ui.width = opts.width;
+    }
+    if (opts.outline) {
+        const la = l as any;
+        if ('enableOutline' in la) {
+            la.enableOutline = true;
+            la.outlineColor = new Color(10, 10, 18, 255);
+            la.outlineWidth = 2;
+        }
+    }
+    return l;
+}
+
+/** chiều cao thật của nhãn sau khi xuống dòng (ép Label tính lại ngay, nếu không sẽ ra 0 ở khung hình đầu) */
+export function labelHeight(l: Label): number {
+    l.updateRenderData(true);
+    return l.node.getComponent(UITransform)!.height;
+}
+
+export function setText(l: Label, s: string) {
+    if (l.string !== s) l.string = s;
+}
+
+export function panel(g: Graphics, x: number, y: number, w: number, h: number, r: number, fill: Color, stroke?: Color, lw = 2) {
+    g.fillColor = fill;
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+    if (stroke) {
+        g.lineWidth = lw;
+        g.strokeColor = stroke;
+        g.roundRect(x, y, w, h, r);
+        g.stroke();
+    }
+}
+
+/** Nút bấm vẽ bằng Graphics, hỗ trợ chuột + cảm ứng */
+export function mkButton(parent: Node, text: string, x: number, y: number, w: number, h: number,
+    bgHex: string, onClick: () => void, fontSize = 22, enabled = true): Node {
+    const n = mkNode('Button', parent, x, y, w, h);
+    const g = n.addComponent(Graphics);
+    const base = hex(bgHex);
+    const draw = (hover: boolean) => {
+        g.clear();
+        const c = enabled ? (hover ? lighten(base, 0.18) : base) : rgba(70, 70, 78, 255);
+        panel(g, -w / 2, -h / 2, w, h, 10, c, hover && enabled ? hex('#ffe9a8') : rgba(255, 255, 255, 70), 2);
+    };
+    draw(false);
+    mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, 0, { bold: true });
+    n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+        e.propagationStopped = true;
+        Audio.play(enabled ? 'click' : 'locked');
+        if (enabled) onClick();
+    }, n);
+    n.on(Node.EventType.MOUSE_ENTER, () => draw(true), n);
+    n.on(Node.EventType.MOUSE_LEAVE, () => draw(false), n);
+    return n;
+}
+
+/** đường cong (cung tròn) dạng polyline, tránh phụ thuộc chiều quay của Graphics.arc */
+export function arcPath(g: Graphics, cx: number, cy: number, r: number, a0: number, a1: number, steps: number, move = true) {
+    for (let i = 0; i <= steps; i++) {
+        const a = a0 + (a1 - a0) * i / steps;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (i === 0 && move) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+}
+
+export function fmtTime(sec: number): string {
+    const s = Math.floor(sec);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+}

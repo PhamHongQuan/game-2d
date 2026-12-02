@@ -1,0 +1,127 @@
+import { Node, AudioSource, AudioClip, resources, input, Input } from 'cc';
+import { Save } from './Save';
+
+/**
+ * Âm thanh: Ninja Adventure Asset Pack (CC0) — assets/resources/audio/{sfx,music}.
+ * [âm lượng gốc, khoảng cách tối thiểu giữa 2 lần phát (giây)] — âm lượng đã được cân theo độ to thực của từng file.
+ */
+const SFX: { [name: string]: [number, number] } = {
+    shoot: [0.11, 0.09], // Sword2 — phi kiếm (rất thường xuyên nên nhỏ)
+    slash: [0.90, 0.05], // Sword — kiếm khí
+    thunder: [1.00, 0.08], // Magic2 — thiên lôi
+    impact: [0.29, 0.06], // Explosion3 — vạn kiếm cắm xuống
+    hit: [0.12, 0.05], // Hit — trúng quái
+    kill: [0.27, 0.04], // Kill — quái chết
+    gem: [0.07, 0.05], // Coin — nhặt linh thạch
+    gold: [1.00, 0.05], // Gold1
+    heal: [0.53, 0.10], // Bonus
+    magnet: [0.32, 0.20], // Spirit
+    hurt: [0.63, 0.20], // Hit4 — bị đánh
+    levelup: [0.55, 0.20], // PowerUp1
+    pick: [0.72, 0.10], // Accept — chọn công pháp
+    click: [0.76, 0.05], // Menu9
+    locked: [0.67, 0.10], // Cancel
+    pause: [1.00, 0.10], // Menu7
+    breakthrough: [1.00, 0.50], // Success3 — đột phá
+    lightning: [0.39, 0.30], // Explosion2 — thiên lôi giáng khi đột phá
+    boss: [0.83, 1.00], // Alert2
+    tide: [0.53, 1.00], // Fire2
+    tribulation: [0.83, 1.00], // Strange
+    elitedie: [0.50, 0.10], // Explosion
+    bossdie: [0.54, 0.50], // Explosion4
+    orb: [0.15, 0.15], // Fireball — âm hồn bắn
+    gameover: [1.00, 1.00], // GameOver
+};
+
+const MUSIC_VOL = 0.45;
+
+export class Audio {
+    private static sfxSrc: AudioSource | null = null;
+    private static musicSrc: AudioSource | null = null;
+    private static clips: { [name: string]: AudioClip } = {};
+    private static music: { [name: string]: AudioClip } = {};
+    private static last: { [name: string]: number } = {};
+    private static curMusic = '';
+    private static wantMusic = '';
+
+    /** gắn 1 lần vào node gốc (Canvas) — node này sống suốt game */
+    static init(root: Node) {
+        const n = new Node('Audio');
+        n.parent = root;
+        Audio.sfxSrc = n.addComponent(AudioSource);
+        Audio.musicSrc = n.addComponent(AudioSource);
+        Audio.musicSrc.loop = true;
+        Audio.musicSrc.playOnAwake = false;
+        Audio.sfxSrc.playOnAwake = false;
+        // trình duyệt chỉ cho phát nhạc sau thao tác đầu tiên của người chơi
+        const unlock = () => {
+            input.off(Input.EventType.TOUCH_START, unlock);
+            input.off(Input.EventType.KEY_DOWN, unlock);
+            if (Audio.wantMusic) { const m = Audio.wantMusic; Audio.curMusic = ''; Audio.playMusic(m); }
+        };
+        input.on(Input.EventType.TOUCH_START, unlock);
+        input.on(Input.EventType.KEY_DOWN, unlock);
+    }
+
+    /** nạp toàn bộ hiệu ứng âm thanh (nhạc nạp lười khi cần) */
+    static load(): Promise<void> {
+        return new Promise((resolve) => {
+            resources.loadDir('audio/sfx', AudioClip, (err, clips) => {
+                if (err || !clips) console.warn('[Audio] Không nạp được âm thanh.', err);
+                else for (const c of clips) Audio.clips[c.name] = c;
+                resolve();
+            });
+        });
+    }
+
+    static play(name: string, volMul = 1) {
+        if (!Save.data.sfxOn || !Audio.sfxSrc) return;
+        const c = Audio.clips[name];
+        const def = SFX[name];
+        if (!c || !def) return;
+        const now = Date.now() / 1000;
+        if (now - (Audio.last[name] || 0) < def[1]) return; // chống dồn tiếng khi hàng trăm quái
+        Audio.last[name] = now;
+        Audio.sfxSrc.playOneShot(c, def[0] * volMul);
+    }
+
+    /** đổi nhạc nền: 'menu' | 'battle' | 'boss' | 'tribulation' | '' (tắt) */
+    static playMusic(name: string) {
+        Audio.wantMusic = name;
+        const src = Audio.musicSrc;
+        if (!src || name === Audio.curMusic) return;
+        Audio.curMusic = name;
+        if (!name || !Save.data.musicOn) { src.stop(); return; }
+        const start = (clip: AudioClip) => {
+            if (Audio.curMusic !== name) return; // đã đổi bài khác trong lúc nạp
+            src.stop();
+            src.clip = clip;
+            src.volume = MUSIC_VOL;
+            src.play();
+        };
+        const cached = Audio.music[name];
+        if (cached) { start(cached); return; }
+        resources.load('audio/music/' + name, AudioClip, (err, clip) => {
+            if (err || !clip) { console.warn('[Audio] Không nạp được nhạc', name, err); return; }
+            Audio.music[name] = clip;
+            start(clip);
+        });
+    }
+
+    static toggleMusic(): boolean {
+        Save.data.musicOn = !Save.data.musicOn;
+        Save.save();
+        const want = Audio.wantMusic;
+        Audio.curMusic = '';
+        if (Save.data.musicOn) Audio.playMusic(want);
+        else if (Audio.musicSrc) Audio.musicSrc.stop();
+        Audio.wantMusic = want;
+        return Save.data.musicOn;
+    }
+
+    static toggleSfx(): boolean {
+        Save.data.sfxOn = !Save.data.sfxOn;
+        Save.save();
+        return Save.data.sfxOn;
+    }
+}

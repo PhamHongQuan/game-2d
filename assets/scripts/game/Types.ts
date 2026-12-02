@@ -1,0 +1,84 @@
+import type { Node, Graphics, Sprite, Color } from 'cc';
+import type { EnemyDef } from '../data/Enemies';
+import type { Fx } from './Fx';
+
+export interface PlayerStats {
+    maxHp: number;
+    speed: number;
+    armor: number;
+    dmgMult: number;
+    cdMult: number; // hệ số hồi chiêu (nhỏ hơn = nhanh hơn)
+    areaMult: number;
+    xpMult: number;
+    regen: number; // máu hồi mỗi giây
+    pickup: number; // bán kính hút vật phẩm
+    crit: number; // tỉ lệ bạo kích (x2 sát thương)
+    projBonus: number; // số kiếm/đạn cộng thêm
+}
+
+export interface Enemy {
+    id: number;
+    def: EnemyDef;
+    node: Node;
+    body: Node;
+    flash: Node;
+    ring: Node;
+    bar: Graphics;
+    sprite: Sprite | null; // null = đang dùng hình vẽ bằng code
+    tint?: Color; // màu gốc của sprite (Yêu Vương nhuộm màu); không có = trắng
+    dir: number; // hướng hoạt ảnh 0 xuống, 1 lên, 2 trái, 3 phải
+    animT: number;
+    x: number;
+    y: number;
+    kx: number;
+    ky: number;
+    hp: number;
+    maxHp: number;
+    dmg: number;
+    speed: number;
+    radius: number;
+    xp: number;
+    alive: boolean;
+    elite: boolean;
+    boss: boolean;
+    flashT: number;
+    slowT: number;
+    slowMul: number;
+    atkT: number;
+    shootT: number;
+    dashT: number;
+    dashCd: number;
+    dashX: number;
+    dashY: number;
+    hitT: { [key: string]: number };
+}
+
+export interface ProjectileSpec {
+    kind: string;
+    x: number;
+    y: number;
+    angle: number;
+    speed: number;
+    dmg: number;
+    pierce: number;
+    life: number;
+    radius: number;
+    hostile?: boolean;
+}
+
+/** Những gì kỹ năng được phép dùng từ Game */
+export interface GameApi {
+    time: number;
+    px: number;
+    py: number;
+    stats: PlayerStats;
+    fx: Fx;
+    projLayer: Node;
+    underLayer: Node;
+    nearestEnemy(x: number, y: number, maxR: number): Enemy | null;
+    enemiesInRadius(x: number, y: number, r: number): Enemy[];
+    randomEnemyNear(x: number, y: number, r: number): Enemy | null;
+    damageEnemy(e: Enemy, base: number, kx?: number, ky?: number): void;
+    spawnProjectile(spec: ProjectileSpec): void;
+    shake(amount: number): void;
+}

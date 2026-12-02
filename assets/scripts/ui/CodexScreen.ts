@@ -1,0 +1,192 @@
+import { Node, Graphics, Color, Label, EventTouch } from 'cc';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
+import { ENEMIES, BOSS, BOSS2, FINAL_BOSS } from '../data/Enemies';
+import type { EnemyDef } from '../data/Enemies';
+import { BALANCE } from '../data/Balance';
+import { Sprites } from '../game/Sprites';
+
+interface Entry {
+    icon: string;
+    name: string;
+    tag: string; // loại (vật phẩm rơi / đan dược / yêu thú ...)
+    color: string;
+    desc: string;
+    info: string[]; // các dòng chỉ số
+    tint?: string;
+    flip?: boolean;
+}
+
+/** vật phẩm rơi trên đất */
+const DROPS: Entry[] = [
+    { icon: 'item_xp1', name: 'Linh Thạch Hạ Phẩm', tag: 'Vật phẩm rơi', color: '#6fb6ff', desc: 'Yêu thú thường chết rơi ra. Nhặt để tăng tu vi (thanh trên cùng màn hình). Đầy thanh thì lên cấp và được chọn công pháp.', info: ['Tu vi: ít (1 - 4)'] },
+    { icon: 'item_xp2', name: 'Linh Thạch Trung Phẩm', tag: 'Vật phẩm rơi', color: '#6fe39a', desc: 'Rơi từ yêu thú mạnh hơn (Cương Thi, Thạch Yêu...) hoặc quái về sau. Tăng nhiều tu vi hơn.', info: ['Tu vi: vừa (5 - 19)'] },
+    { icon: 'item_xp3', name: 'Linh Thạch Thượng Phẩm', tag: 'Vật phẩm rơi', color: '#c9a0ff', desc: 'Rơi từ yêu thú tinh anh (viền vàng) và Yêu Vương. Một viên bằng cả chục viên thường.', info: ['Tu vi: nhiều (20+)'] },
+    { icon: 'item_gold', name: 'Kim Tệ', tag: 'Vật phẩm rơi', color: '#ffd34d', desc: 'Thỉnh thoảng rơi từ yêu thú, rơi nhiều từ tinh anh và Yêu Vương. Cuối ván cộng vào kho vàng để mở khoá nhân vật mới.', info: ['Về sau mỗi đồng giá trị hơn'] },
+    { icon: 'item_heal', name: 'Bình Hồi Huyết', tag: 'Vật phẩm rơi', color: '#ff7a7a', desc: 'Bình máu. Nhặt được hồi ngay 30% sinh lực tối đa. Hiếm khi rơi từ quái thường, hay rơi từ tinh anh, Yêu Vương luôn rơi 1 bình.', info: ['Hồi 30% sinh lực'] },
+    { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Lá bùa tụ linh. Nhặt được thì toàn bộ linh thạch trên bản đồ tự bay về phía người chơi.', info: ['Hút mọi linh thạch'] },
+    { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
+    { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
+    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Tăng vĩnh viễn 10 sinh lực tối đa trong ván.', info: ['+10 sinh lực tối đa'] },
+];
+
+function mmss(sec: number): string {
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function monsterEntry(d: EnemyDef, boss: boolean): Entry {
+    const info: string[] = [];
+    info.push('Sinh lực gốc: ' + d.hp + '   ·   Sát thương: ' + d.dmg + '   ·   Tốc độ: ' + d.speed);
+    if (boss) {
+        if (d.bossKind === 'heart') info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp (khi lên Độ Kiếp)');
+        else if (d.bossKind === 'blood') info.push('Xuất hiện: Yêu Vương lượt 2, 4, 6... (xen kẽ)');
+        else info.push('Xuất hiện: phút ' + mmss(BALANCE.firstBoss) + ', sau đó mỗi ' + mmss(BALANCE.bossEvery) + ' (xen kẽ)');
+    } else {
+        info.push('Xuất hiện: từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến ' + mmss(d.maxTime) : ' trở đi'));
+    }
+    const tags: string[] = [];
+    if (d.flying) tags.push('bay qua cây / sông');
+    if (d.ranged) tags.push('bắn từ xa');
+    if (!boss) tags.push('có thể thành tinh anh (to, viền vàng, máu x7)');
+    info.push('Đặc tính: ' + tags.join(', '));
+    return {
+        icon: d.sprite || '', name: d.name, tag: boss ? 'Yêu Vương' : 'Yêu thú', color: d.c1,
+        desc: d.desc || '', info, tint: d.tint,
+    };
+}
+
+/** Đồ Giám: tra cứu vật phẩm, yêu thú, Yêu Vương. Bấm vào ô để xem chi tiết. */
+export class CodexScreen {
+    root: Node;
+    private tabs: Entry[][];
+    private tabBtns: Node[] = [];
+    private tab = 0;
+    private sel = 0;
+    private grid: Node;
+    private detail: Node;
+    private selG: Graphics;
+    private cells: Node[] = [];
+    private gw: number;
+    private gh: number;
+    private dw: number;
+    private dh: number;
+
+    constructor(parent: Node, w: number, h: number, onClose: () => void) {
+        this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
+        this.root.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const bg = mkGfx('Bg', this.root);
+        bg.fillColor = rgba(8, 10, 20, 240);
+        bg.rect(-w / 2, -h / 2, w, h);
+        bg.fill();
+
+        const mons = ENEMIES.slice().sort((a, b) => a.minTime - b.minTime).map(d => monsterEntry(d, false));
+        const bosses = [BOSS, BOSS2, FINAL_BOSS].map(d => monsterEntry(d, true));
+        this.tabs = [DROPS, mons, bosses];
+
+        mkLabel(this.root, 'ĐỒ GIÁM', 40, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true });
+        const names = ['Vật phẩm', 'Yêu thú', 'Yêu Vương'];
+        for (let i = 0; i < names.length; i++) {
+            this.tabBtns.push(mkButton(this.root, names[i], (i - 1) * 190, h / 2 - 100, 170, 44, '#2a3448', () => this.selectTab(i), 18));
+        }
+        mkButton(this.root, '← Quay lại', w / 2 - 110, h / 2 - 44, 180, 46, '#5a3030', () => onClose(), 18);
+
+        // lưới ô bên trái, chi tiết bên phải
+        const top = h / 2 - 136, bottom = -h / 2 + 24;
+        this.gh = top - bottom;
+        this.gw = Math.min(620, w * 0.48);
+        this.dw = w - 72 - this.gw;
+        this.dh = this.gh;
+        const gx = -w / 2 + 24, dx = gx + this.gw + 24;
+        const gp = mkGfx('GridPanel', this.root);
+        panel(gp, gx, bottom, this.gw, this.gh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+        const dp = mkGfx('DetailPanel', this.root);
+        panel(dp, dx, bottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+        this.grid = mkNode('Grid', this.root, gx, top);
+        this.selG = mkGfx('Sel', this.root, gx, top);
+        this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top);
+        this.selectTab(0);
+    }
+
+    private selectTab(i: number) {
+        this.tab = i;
+        this.sel = 0;
+        this.buildGrid();
+        this.showDetail();
+        for (let k = 0; k < this.tabBtns.length; k++) {
+            const l = this.tabBtns[k].getComponentInChildren(Label)!;
+            l.color = k === i ? hex('#ffd76a') : WHITE;
+        }
+    }
+
+    private buildGrid() {
+        this.grid.destroyAllChildren();
+        this.cells.length = 0;
+        const list = this.tabs[this.tab];
+        const cols = 3, pad = 14;
+        const cw = (this.gw - pad * (cols + 1)) / cols, ch = 132;
+        for (let i = 0; i < list.length; i++) {
+            const e = list[i];
+            const cx = pad + cw / 2 + (i % cols) * (cw + pad);
+            const cy = -pad - ch / 2 - Math.floor(i / cols) * (ch + pad);
+            const cell = mkNode('Cell', this.grid, cx, cy, cw, ch);
+            const g = cell.addComponent(Graphics);
+            const col = hex(e.color);
+            panel(g, -cw / 2, -ch / 2, cw, ch, 10, rgba(28, 34, 52, 245), new Color(col.r, col.g, col.b, 160), 2);
+            this.icon(cell, e, 72, 0, 16);
+            mkLabel(cell, e.name, 14, lighten(col, 0.3), 0, -ch / 2 + 20, { bold: true, width: cw - 12 });
+            cell.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
+                ev.propagationStopped = true;
+                this.sel = i;
+                this.showDetail();
+            }, this);
+            this.cells.push(cell);
+        }
+    }
+
+    private icon(parent: Node, e: Entry, size: number, x: number, y: number) {
+        if (!e.icon || !Sprites.has(e.icon)) return;
+        const sp = Sprites.make(parent, e.icon, size, size, x, y);
+        if (e.tint) sp.color = hex(e.tint);
+    }
+
+    private showDetail() {
+        const d = this.detail;
+        d.destroyAllChildren();
+        const e = this.tabs[this.tab][this.sel];
+        // viền vàng quanh ô đang xem
+        const g = this.selG;
+        g.clear();
+        const cell = this.cells[this.sel];
+        if (cell) {
+            const p = cell.position;
+            const cols = 3, pad = 14;
+            const cw = (this.gw - pad * (cols + 1)) / cols, ch = 132;
+            g.lineWidth = 3;
+            g.strokeColor = hex('#ffd76a');
+            g.roundRect(p.x - cw / 2 - 3, p.y - ch / 2 - 3, cw + 6, ch + 6, 12);
+            g.stroke();
+        }
+        if (!e) return;
+        const col = hex(e.color);
+        const glow = mkGfx('Glow', d, 0, -110);
+        glow.fillColor = new Color(col.r, col.g, col.b, 40);
+        glow.circle(0, 0, 90);
+        glow.fill();
+        this.icon(d, e, 160, 0, -110);
+        mkLabel(d, e.name, 28, lighten(col, 0.3), 0, -222, { bold: true, outline: true });
+        mkLabel(d, e.tag.toUpperCase(), 14, rgba(170, 180, 205), 0, -252, { bold: true });
+        let y = -278;
+        const desc = mkLabel(d, e.desc, 17, rgba(225, 230, 245), 0, y, { width: this.dw - 60, anchorY: 1 });
+        y -= Math.max(24, labelHeight(desc)) + 16;
+        for (const line of e.info) {
+            const l = mkLabel(d, line, 15, hex('#ffd76a'), 0, y, { width: this.dw - 60, anchorY: 1 });
+            y -= Math.max(20, labelHeight(l)) + 6;
+        }
+    }
+
+    update(_dt: number) { }
+
+    destroy() {
+        if (this.root.isValid) this.root.destroy();
+    }
+}

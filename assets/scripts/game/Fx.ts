@@ -1,0 +1,265 @@
+import { Graphics, Color, Node, Sprite, UITransform } from 'cc';
+import { mkGfx, mkNode } from '../core/UI';
+import { Sprites } from './Sprites';
+
+/** tuỳ chọn cho hiệu ứng sprite pixel */
+export interface SprOpts {
+    rot?: number; // góc (độ)
+    spin?: number; // độ / giây
+    s1?: number; // hệ số phóng cuối đời (mặc định 1)
+    vx?: number; vy?: number;
+    tint?: Color;
+    fadeIn?: number; // phần đời dùng để hiện dần (0..1)
+    loop?: boolean; // lặp khung hình thay vì chạy 1 lượt
+    fps?: number;
+}
+
+interface SprFx {
+    sp: Sprite; frames: string[]; x: number; y: number; size: number;
+    t: number; life: number; rot: number; spin: number; s1: number;
+    vx: number; vy: number; r: number; g: number; b: number;
+    fadeIn: number; loop: boolean; fps: number; fi: number;
+}
+
+export interface FxEffect {
+    t: number;
+    life: number;
+    draw: (g: Graphics, k: number, e: FxEffect) => void;
+    onEnd?: () => void;
+}
+
+interface Particle {
+    x: number; y: number; vx: number; vy: number;
+    life: number; max: number; size: number;
+    r: number; g: number; b: number;
+    drag: number; grav: number;
+}
+
+const MAX_PARTICLES = 900;
+const MAX_SPR = 160;
+
+function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
+
+/** Hệ thống hiệu ứng: 1 Graphics vẽ lại mỗi khung hình (hạt, sóng xung kích, tia sét, kiếm khí...) */
+export class Fx {
+    g: Graphics;
+    effects: FxEffect[] = [];
+    parts: Particle[] = [];
+    private tmp = new Color();
+    private sprLayer: Node;
+    private sprs: SprFx[] = [];
+    private sprPool: Sprite[] = [];
+    private sprCount = 0;
+
+    constructor(parent: Node) {
+        this.g = mkGfx('Fx', parent);
+        this.sprLayer = mkNode('FxSprites', parent);
+    }
+
+    /**
+     * Hiệu ứng pixel từ atlas (DCSS effect). frames = 1 tên hoặc danh sách khung hình.
+     * Tự mờ dần cuối đời; trả false nếu đã đầy (bỏ qua cho nhẹ máy).
+     */
+    spr(frames: string | string[], x: number, y: number, size: number, life: number, o?: SprOpts): boolean {
+        if (!Sprites.ready || this.sprCount >= MAX_SPR) return false;
+        const fr = typeof frames === 'string' ? [frames] : frames;
+        let sp = this.sprPool.pop();
+        if (!sp) sp = Sprites.make(this.sprLayer, fr[0], size, size);
+        else {
+            sp.node.active = true;
+            Sprites.set(sp, fr[0]);
+            sp.node.getComponent(UITransform)!.setContentSize(size, size);
+        }
+        sp.node.setPosition(x, y);
+        const c = o && o.tint;
+        this.sprs.push({
+            sp, frames: fr, x, y, size, t: 0, life,
+            rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1,
+            vx: o && o.vx || 0, vy: o && o.vy || 0,
+            r: c ? c.r : 255, g: c ? c.g : 255, b: c ? c.b : 255,
+            fadeIn: o && o.fadeIn || 0, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1,
+        });
+        this.sprCount++;
+        this.applySpr(this.sprs[this.sprs.length - 1]);
+        return true;
+    }
+
+    private applySpr(f: SprFx) {
+        const k = f.t / f.life;
+        const n = f.frames.length;
+        const fi = n === 1 ? 0 : f.loop ? Math.floor(f.t * f.fps) % n : Math.min(n - 1, Math.floor(k * n));
+        if (fi !== f.fi) { f.fi = fi; Sprites.set(f.sp, f.frames[fi]); }
+        const sc = 1 + (f.s1 - 1) * k;
+        const node = f.sp.node;
+        node.setPosition(f.x, f.y);
+        node.setScale(sc, sc, 1);
+        node.angle = f.rot + f.spin * f.t;
+        let a = k > 0.6 ? (1 - k) / 0.4 : 1;
+        if (f.fadeIn > 0 && k < f.fadeIn) a = Math.min(a, k / f.fadeIn);
+        this.tmp.set(f.r, f.g, f.b, 255 * Math.max(0, Math.min(1, a)));
+        f.sp.color = this.tmp;
+    }
+
+    private updateSprs(dt: number) {
+        const arr = this.sprs;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const f = arr[i];
+            f.t += dt;
+            if (f.t >= f.life) {
+                f.sp.node.active = false;
+                this.sprPool.push(f.sp);
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
+                this.sprCount--;
+                continue;
+            }
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            this.applySpr(f);
+        }
+    }
+
+    add(life: number, draw: (g: Graphics, k: number, e: FxEffect) => void, onEnd?: () => void): FxEffect {
+        const e: FxEffect = { t: 0, life, draw, onEnd };
+        this.effects.push(e);
+        return e;
+    }
+
+    /** màu tạm với alpha (đừng giữ tham chiếu) */
+    col(c: Color, a: number): Color {
+        this.tmp.set(c.r, c.g, c.b, Math.max(0, Math.min(255, a)));
+        return this.tmp;
+    }
+
+    particle(x: number, y: number, vx: number, vy: number, life: number, size: number, c: Color, drag = 2, grav = 0) {
+        if (this.parts.length >= MAX_PARTICLES) return;
+        this.parts.push({ x, y, vx, vy, life, max: life, size, r: c.r, g: c.g, b: c.b, drag, grav });
+    }
+
+    burst(x: number, y: number, c: Color, n: number, speed: number, size: number, life: number) {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = speed * (0.3 + Math.random() * 0.7);
+            this.particle(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.4), size * (0.6 + Math.random() * 0.6), c, 3);
+        }
+    }
+
+    ring(x: number, y: number, r0: number, r1: number, c: Color, life: number, width = 4) {
+        const cc = c.clone();
+        this.add(life, (g, k) => {
+            const r = r0 + (r1 - r0) * easeOut(k);
+            g.lineWidth = width * (1 - k) + 1;
+            g.strokeColor = this.col(cc, 255 * (1 - k));
+            g.circle(x, y, r);
+            g.stroke();
+        });
+    }
+
+    /** vệt sáng thẳng mờ dần (đuôi kiếm, vết chém) */
+    streak(x0: number, y0: number, x1: number, y1: number, c: Color, life: number, width = 3) {
+        const cc = c.clone();
+        this.add(life, (g, k) => {
+            const a = 255 * (1 - k);
+            g.lineWidth = width * 2.6 * (1 - k * 0.5);
+            g.strokeColor = this.col(cc, a * 0.3);
+            g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+            g.lineWidth = width * (1 - k * 0.6);
+            g.strokeColor = this.col(cc, a);
+            g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+        });
+    }
+
+    /** chớp sáng tròn (nổ, sét đánh) */
+    flash(x: number, y: number, r: number, c: Color, life: number) {
+        const cc = c.clone();
+        this.add(life, (g, k) => {
+            g.fillColor = this.col(cc, 150 * (1 - k));
+            g.circle(x, y, r * (0.7 + 0.5 * k));
+            g.fill();
+            g.fillColor = this.col(cc, 230 * (1 - k) * (1 - k));
+            g.circle(x, y, r * 0.4 * (1 - k * 0.5));
+            g.fill();
+        });
+    }
+
+    /** tia sét răng cưa qua chuỗi điểm [x0,y0,x1,y1,...] */
+    bolt(points: number[], c: Color, life: number, width = 3) {
+        const jag: number[] = [];
+        for (let i = 0; i + 3 < points.length; i += 2) {
+            const x0 = points[i], y0 = points[i + 1], x1 = points[i + 2], y1 = points[i + 3];
+            const dx = x1 - x0, dy = y1 - y0;
+            const len = Math.sqrt(dx * dx + dy * dy) || 1;
+            const nx = -dy / len, ny = dx / len;
+            const segs = Math.max(3, Math.floor(len / 18));
+            for (let s = 0; s < segs; s++) {
+                const t = s / segs;
+                const off = s === 0 ? 0 : (Math.random() - 0.5) * Math.min(26, len * 0.25);
+                jag.push(x0 + dx * t + nx * off, y0 + dy * t + ny * off);
+            }
+        }
+        jag.push(points[points.length - 2], points[points.length - 1]);
+        const cc = c.clone();
+        this.add(life, (g, k) => {
+            const a = 255 * (1 - k);
+            g.lineWidth = width * 3;
+            g.strokeColor = this.col(cc, a * 0.35);
+            this.poly(g, jag);
+            g.stroke();
+            g.lineWidth = width;
+            g.strokeColor = this.col(cc, a);
+            this.poly(g, jag);
+            g.stroke();
+        });
+    }
+
+    private poly(g: Graphics, pts: number[]) {
+        g.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    }
+
+    update(dt: number) {
+        this.updateSprs(dt);
+        const g = this.g;
+        g.clear();
+        const ps = this.parts;
+        for (let i = ps.length - 1; i >= 0; i--) {
+            const p = ps[i];
+            p.life -= dt;
+            if (p.life <= 0) {
+                ps[i] = ps[ps.length - 1];
+                ps.pop();
+                continue;
+            }
+            const d = Math.max(0, 1 - p.drag * dt);
+            p.vx *= d;
+            p.vy = p.vy * d + p.grav * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            const k = p.life / p.max;
+            this.tmp.set(p.r, p.g, p.b, 255 * k);
+            g.fillColor = this.tmp;
+            g.circle(p.x, p.y, p.size * (0.4 + 0.6 * k));
+            g.fill();
+        }
+        const es = this.effects;
+        for (let i = es.length - 1; i >= 0; i--) {
+            const e = es[i];
+            e.t += dt;
+            if (e.t >= e.life) {
+                es.splice(i, 1);
+                if (e.onEnd) e.onEnd();
+                continue;
+            }
+            e.draw(g, e.t / e.life, e);
+        }
+    }
+
+    clearAll() {
+        for (const f of this.sprs) { f.sp.node.active = false; this.sprPool.push(f.sp); }
+        this.sprs.length = 0;
+        this.sprCount = 0;
+        this.effects.length = 0;
+        this.parts.length = 0;
+        this.g.clear();
+    }
+}
