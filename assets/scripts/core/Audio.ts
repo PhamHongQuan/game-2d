@@ -8,7 +8,7 @@ import { Save } from './Save';
 const SFX: { [name: string]: [number, number] } = {
     shoot: [0.11, 0.09], // Sword2 — phi kiếm (rất thường xuyên nên nhỏ)
     slash: [0.90, 0.05], // Sword — kiếm khí
-    thunder: [1.00, 0.08], // Magic2 — thiên lôi
+    thunder: [0.85, 0.45], // tiếng sấm tự tổng hợp (rắc + ầm ầm 1.7s) — Thiên Lôi Kiếm Quyết; giãn cách dài để khỏi chồng tiếng
     impact: [0.29, 0.06], // Explosion3 — vạn kiếm cắm xuống
     hit: [0.12, 0.05], // Hit — trúng quái
     kill: [0.27, 0.04], // Kill — quái chết
@@ -64,9 +64,11 @@ export class Audio {
     }
 
     /** nạp toàn bộ hiệu ứng âm thanh (nhạc nạp lười khi cần) */
-    static load(): Promise<void> {
+    static load(onProgress?: (k: number) => void): Promise<void> {
         return new Promise((resolve) => {
-            resources.loadDir('audio/sfx', AudioClip, (err, clips) => {
+            resources.loadDir('audio/sfx', AudioClip, (finished: number, total: number) => {
+                if (onProgress && total > 0) onProgress(finished / total);
+            }, (err, clips) => {
                 if (err || !clips) console.warn('[Audio] Không nạp được âm thanh.', err);
                 else for (const c of clips) Audio.clips[c.name] = c;
                 resolve();

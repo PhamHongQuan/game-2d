@@ -5,7 +5,7 @@ import type { ExitAction } from './game/Game';
 import { SelectScreen } from './ui/SelectScreen';
 import { Sprites } from './game/Sprites';
 import { Audio } from './core/Audio';
-import { mkLabel, WHITE } from './core/UI';
+import { LoadingScreen } from './ui/LoadingScreen';
 import { getCharacter } from './data/Characters';
 
 const { ccclass } = _decorator;
@@ -18,6 +18,7 @@ const { ccclass } = _decorator;
 export class GameRoot extends Component {
     private game: Game | null = null;
     private select: SelectScreen | null = null;
+    private loading: LoadingScreen | null = null;
     private w = 1280;
     private h = 720;
 
@@ -33,10 +34,21 @@ export class GameRoot extends Component {
         }
         Save.load();
         Audio.init(this.node);
-        const loading = mkLabel(this.node, 'Đang nạp linh khí...', 28, WHITE, 0, 0, { bold: true });
-        Promise.all([Sprites.load(), Audio.load()]).then(() => {
-            if (loading.node.isValid) loading.node.destroy();
-            this.showSelect();
+        // nạp font pixel TRƯỚC để màn loading cũng dùng đúng font, rồi mới nạp atlas + âm thanh có thanh tiến trình
+        Sprites.loadFont().then(() => {
+            const ld = new LoadingScreen(this.node, this.w, this.h);
+            this.loading = ld;
+            let a = 0, b = 0;
+            Promise.all([
+                Sprites.loadAtlas((k) => { a = k; ld.setProgress(a * 0.6 + b * 0.4); }),
+                Audio.load((k) => { b = k; ld.setProgress(a * 0.6 + b * 0.4); }),
+            ]).then(() => {
+                ld.finish(() => {
+                    ld.destroy();
+                    this.loading = null;
+                    this.showSelect();
+                });
+            });
         });
     }
 
@@ -77,11 +89,14 @@ export class GameRoot extends Component {
     }
 
     update(dt: number) {
+        if (this.loading) this.loading.update(dt);
         if (this.game) this.game.update(dt);
         if (this.select) this.select.update(dt);
     }
 
     onDestroy() {
+        if (this.loading) this.loading.destroy();
+        this.loading = null;
         this.clear();
     }
 }

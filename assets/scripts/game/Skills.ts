@@ -12,8 +12,6 @@ const SLASH = ['fx_slash_0', 'fx_slash_1', 'fx_slash_2', 'fx_slash_3'];
 const SPARK = ['fx_spark_0', 'fx_spark_1', 'fx_spark_2', 'fx_spark_3', 'fx_spark_4'];
 const ROCK = ['fx_rock_8', 'fx_rock_9', 'fx_rock_10', 'fx_rock_11', 'fx_rock_12', 'fx_rock_13'];
 const CIRCLE = ['fx_circle_0', 'fx_circle_1', 'fx_circle_2', 'fx_circle_3'];
-const SPIRIT = ['fx_spirit_0', 'fx_spirit_1', 'fx_spirit_2', 'fx_spirit_3', 'fx_spirit_4'];
-const RUNES = ['fx_runes_0', 'fx_runes_1', 'fx_runes_2', 'fx_runes_3', 'fx_runes_4'];
 const CSLASH = ['fx_cslash_0', 'fx_cslash_1', 'fx_cslash_2', 'fx_cslash_3'];
 const SMOKE = ['fx_smoke_0', 'fx_smoke_1', 'fx_smoke_2', 'fx_smoke_3', 'fx_smoke_4', 'fx_smoke_5'];
 
@@ -87,8 +85,8 @@ class KiemKhi extends Skill {
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
-        // phạm vi chỉ ăn một nửa phần tăng diện rộng (cảnh giới / Pháp Tướng), tránh lưỡi chém to bằng màn hình
-        const R = (105 + 8 * (lv - 1)) * (1 + (g.stats.areaMult - 1) * 0.5);
+        // phạm vi chỉ ăn 40% phần tăng diện rộng (cảnh giới / Pháp Tướng), tránh lưỡi chém to bằng màn hình
+        const R = (82 + 6 * (lv - 1)) * (1 + (g.stats.areaMult - 1) * 0.4);
         const t = g.nearestEnemy(g.px, g.py, R + 120);
         if (!t) { this.timer = 0.15; return; }
         this.timer = this.cd = (2.2 - 0.17 * (lv - 1)) * g.stats.cdMult;
@@ -106,7 +104,7 @@ class KiemKhi extends Skill {
             const a = base + d * TAU / dirs;
             const deg = a * 180 / Math.PI;
             // tàn ảnh xanh phía sau (to hơn, tan chậm hơn) + lưỡi chém trắng
-            fx.spr(SLASH, cx, cy, size, 0.42, { rot: deg - 14, s1: 1.2, tint: this.col2 });
+            fx.spr(SLASH, cx, cy, size, 0.42, { rot: deg - 14, s1: 1.06, tint: this.col2 });
             if (!fx.spr(SLASH, cx, cy, size, 0.3, { rot: deg })) this.slashFx(g, cx, cy, R, a, half);
             this.wave(g, cx, cy, R, a, half);
             // tia kiếm khí văng dọc mép lưỡi chém
@@ -137,7 +135,7 @@ class KiemKhi extends Skill {
         const fx = g.fx;
         const col = this.col2;
         fx.add(0.34, (gr, k) => {
-            const rr = R * (0.95 + 0.45 * k);
+            const rr = R * (0.95 + 0.25 * k);
             const h = half * (0.85 - 0.3 * k);
             gr.lineWidth = 6 * (1 - k) + 1;
             gr.strokeColor = fx.col(col, 190 * (1 - k));
@@ -248,6 +246,7 @@ interface BigSword { node: Node; sp: Sprite; }
 /** Vạn Kiếm Quy Tông — cự kiếm từ trời giáng xuống, cắm xuống đất rồi tan */
 class VanKiem extends Skill {
     private pool: BigSword[] = [];
+    private all: BigSword[] = []; // mọi cự kiếm đã tạo (kể cả đang rơi / đang cắm) để dọn khi huỷ chiêu
     private glow = rgba(150, 210, 255, 90);
     private blade = hex('#eef8ff');
     private mark = hex('#9fd8ff');
@@ -284,6 +283,7 @@ class VanKiem extends Skill {
                 const sp = Sprites.make(node, 'proj_bigsword', 144, 144);
                 node.angle = 180;
                 bs = { node, sp };
+                this.all.push(bs);
             }
             bs.node.active = false;
             bs.sp.color = OPAQUE;
@@ -351,6 +351,12 @@ class VanKiem extends Skill {
         });
     }
 
+    destroy() {
+        for (const b of this.all) if (b.node.isValid) b.node.destroy();
+        this.all.length = 0;
+        this.pool.length = 0;
+    }
+
     /** vết nứt toả ra trên mặt đất */
     private cracks(g: GameApi, x: number, y: number, R: number) {
         const lines: number[][] = [];
@@ -381,7 +387,10 @@ class VanKiem extends Skill {
     }
 }
 
-/** Thiên Lôi Kiếm Quyết — thiên lôi giáng xuống rồi lan truyền giữa các kẻ địch */
+/**
+ * Thiên Lôi Kiếm Quyết — thiên lôi giáng xuống rồi lan truyền giữa các kẻ địch.
+ * Cấp cao: tầm lan xa hơn, lan nhiều lần hơn, cấp 4 giáng 2 đạo, cấp 6 giáng 3 đạo cùng lúc.
+ */
 class LoiKiem extends Skill {
     private col = hex('#ffe27a'); // cùng màu sét pixel
     private core = hex('#ffffff');
@@ -393,21 +402,39 @@ class LoiKiem extends Skill {
         if (!first) { this.timer = 0.1; return; }
         const lv = this.level;
         this.timer = this.cd = (2.0 - 0.15 * (lv - 1)) * g.stats.cdMult;
-        const chains = 2 + lv;
+        const heads = lv >= 6 ? 3 : lv >= 4 ? 2 : 1;
+        const hops = 1 + lv; // số lần lan sau mục tiêu đầu (cấp 1: trúng 3 kẻ địch)
         const dmg = 14 + 5 * (lv - 1);
-        const range = 170 * g.stats.areaMult;
-        const fx = g.fx;
+        const range = (190 + 15 * lv) * g.stats.areaMult;
         const hit: { [id: number]: boolean } = {};
-        const pts: number[] = [g.px, g.py + 14];
         // tụ lôi trên đầu kiếm
-        fx.spr(SPARK, g.px, g.py + 18, 52, 0.22, { tint: this.col });
+        g.fx.spr(SPARK, g.px, g.py + 18, 52 + 8 * heads, 0.22, { tint: this.col });
+        let start: Enemy | null = first;
+        for (let h = 0; h < heads && start; h++) {
+            this.chain(g, start, hops, dmg, range, hit);
+            // đạo tiếp theo nhắm kẻ địch khác chưa bị đánh
+            start = null;
+            let bd = 480 * 480;
+            for (const e of g.enemiesInRadius(g.px, g.py, 480)) {
+                if (hit[e.id] || !g.visible(e)) continue;
+                const d = (e.x - g.px) * (e.x - g.px) + (e.y - g.py) * (e.y - g.py);
+                if (d < bd) { bd = d; start = e; }
+            }
+        }
+        g.shake(1 + 0.4 * heads);
+        Audio.play('thunder');
+    }
+
+    private chain(g: GameApi, first: Enemy, hops: number, dmg: number, range: number, hit: { [id: number]: boolean }) {
+        const fx = g.fx;
+        const pts: number[] = [g.px, g.py + 14];
         // thiên lôi đánh thẳng từ trời xuống mục tiêu đầu tiên
         const fx0 = first.x, fy0 = first.y;
         fx.bolt([fx0 + (Math.random() - 0.5) * 60, fy0 + 480, fx0 + (Math.random() - 0.5) * 40, fy0 + 240, fx0, fy0], this.sky, 0.3, 3);
         fx.spr(THUNDER, fx0, fy0 + 60, 160, 0.35);
         fx.ring(fx0, fy0, 8, 70, this.col, 0.3, 4);
         let cur: Enemy | null = first;
-        for (let c = 0; c <= chains && cur; c++) {
+        for (let c = 0; c <= hops && cur; c++) {
             const x = cur.x, y = cur.y;
             hit[cur.id] = true;
             pts.push(x, y);
@@ -418,7 +445,7 @@ class LoiKiem extends Skill {
             fx.spr(SPARK, x, y, 64, 0.2, { tint: this.col });
             let best: Enemy | null = null, bd = 1e9;
             for (const e of g.enemiesInRadius(x, y, range)) {
-                if (hit[e.id]) continue;
+                if (hit[e.id] || !g.visible(e)) continue; // sét không lan ra ngoài màn hình
                 const d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
                 if (d < bd) { bd = d; best = e; }
             }
@@ -427,88 +454,43 @@ class LoiKiem extends Skill {
         // tia sét chính (vàng) + lõi trắng mảnh
         fx.bolt(pts, this.col, 0.28, 3);
         fx.bolt(pts, this.core, 0.16, 1.2);
-        g.shake(1.2);
-        Audio.play('thunder');
     }
 }
 
-/** Kiếm Vực — trường kiếm ý quanh người, gây sát thương liên tục và làm chậm */
+interface WindSlash { x: number; y: number; a: number; len: number; bend: number; t: number; life: number; }
+
+/**
+ * Kiếm Vực — trường kiếm ý quanh người, gây sát thương liên tục và làm chậm.
+ * Hình ảnh: kiếm khí vô hình cuồn cuộn — các vệt chém cong trắng xanh loé lên ngẫu nhiên khắp vực
+ * (không có thanh kiếm nào, khác hẳn Hộ Thể là kiếm bay vòng quanh người).
+ */
 class KiemVuc extends Skill {
-    private node: Node | null = null;
+    private node: Node | null = null; // vết kiếm cào trên mặt đất (dưới quái)
     private gfx: Graphics | null = null;
-    private rune2: Node | null = null;
-    private runeSp: Sprite | null = null;
-    private swords: Node[] = [];
-    private rot = 0;
+    private top: Node | null = null; // vệt kiếm khí (đè lên quái)
+    private topG: Graphics | null = null;
+    private slashes: WindSlash[] = [];
+    private spawnT = 0;
     private tick = 0;
     private c1 = hex('#7fc8ff');
-    private c2 = hex('#dff4ff');
+    private c2 = hex('#eaf8ff');
+    private dark = hex('#10284a');
     private tmp = new Color();
     update(dt: number, g: GameApi) {
         if (!this.node) {
             this.node = mkNode('KiemVuc', g.underLayer);
             this.gfx = this.node.addComponent(Graphics);
-            if (Sprites.ready) {
-                // ấn ký xoay mờ ở giữa (vòng ngoài vẽ mượt bằng Graphics, không dùng vòng tròn pixel)
-                const sp2 = Sprites.make(this.node, 'fx_runes_0', 100, 100);
-                sp2.color = new Color(170, 220, 255, 70);
-                this.rune2 = sp2.node;
-                this.runeSp = sp2;
-                // 6 thanh kiếm ý lượn vòng trong vực
-                if (Sprites.has('proj_sword')) {
-                    for (let i = 0; i < 6; i++) {
-                        const s = Sprites.make(this.node, 'proj_sword', 48, 48);
-                        s.color = new Color(190, 230, 255, 150);
-                        this.swords.push(s.node);
-                    }
-                }
-            }
+            this.top = mkNode('KiemVucSlash', g.projLayer);
+            this.topG = this.top.addComponent(Graphics);
         }
         const lv = this.level;
         const R = (85 + 12 * (lv - 1)) * g.stats.areaMult;
-        this.rot += dt * 0.8;
         this.node.setPosition(g.px, g.py);
+        this.top!.setPosition(g.px, g.py);
         const gr = this.gfx!;
         gr.clear();
-        const c = this.c1;
-        const pulse = 0.5 + 0.5 * Math.sin(g.time * 4);
-        this.tmp.set(c.r, c.g, c.b, 28);
-        gr.fillColor = this.tmp;
-        gr.circle(0, 0, R); gr.fill();
-        // viền vực sáng nhấp nháy
-        this.tmp.set(c.r, c.g, c.b, 50 + 50 * pulse);
-        gr.strokeColor = this.tmp;
-        gr.lineWidth = 2;
-        gr.circle(0, 0, R); gr.stroke();
-        // viền trong mảnh + 12 vạch kiếm ý xoay chậm (thay cho vòng tròn pixel)
-        this.tmp.set(c.r, c.g, c.b, 40);
-        gr.strokeColor = this.tmp;
-        gr.lineWidth = 1;
-        gr.circle(0, 0, R * 0.9); gr.stroke();
-        this.tmp.set(this.c2.r, this.c2.g, this.c2.b, 70 + 40 * pulse);
-        gr.strokeColor = this.tmp;
-        gr.lineWidth = 2;
-        for (let i = 0; i < 12; i++) {
-            const a = -this.rot * 0.5 + i * TAU / 12;
-            const ca = Math.cos(a), sa = Math.sin(a);
-            gr.moveTo(ca * R * 0.9, sa * R * 0.9);
-            gr.lineTo(ca * R * 0.98, sa * R * 0.98);
-        }
-        gr.stroke();
-        if (this.rune2) {
-            const sc = R * 2 * 32 / 30 / 100;
-            this.rune2.setScale(sc * 0.55, sc * 0.55, 1);
-            this.rune2.angle = -this.rot * 40;
-            Sprites.set(this.runeSp!, RUNES[Math.floor(this.rot * 4) % RUNES.length]);
-            // kiếm ý lượn vòng ngược chiều ấn ký (trường kiếm gốc mũi chĩa LÊN -> mũi theo hướng bay)
-            const sn = this.swords.length;
-            for (let i = 0; i < sn; i++) {
-                const a = this.rot * 1.6 + i * TAU / sn;
-                const rr = R * (0.72 + 0.08 * Math.sin(g.time * 2 + i));
-                this.swords[i].setPosition(Math.cos(a) * rr, Math.sin(a) * rr);
-                this.swords[i].angle = a * 180 / Math.PI;
-            }
-        }
+        this.topG!.clear();
+        this.updateSlashes(dt, R, this.topG!, g);
 
         this.tick -= dt;
         if (this.tick > 0) return;
@@ -519,17 +501,101 @@ class KiemVuc extends Skill {
             e.slowT = 0.6;
             e.slowMul = 0.65 - 0.03 * lv;
             g.damageEnemy(e, dmg);
-            // kiếm ý cứa lên người quái
+            // kiếm khí cứa lên người quái
             if (cuts++ < 6) g.fx.spr(SLASH, e.x, e.y + 6, 36, 0.16, { rot: Math.random() * 360, tint: this.c2 });
         }
-        // nhịp đập của kiếm vực + mây linh khí lướt qua
-        g.fx.ring(g.px, g.py, R * 0.3, R, this.c1, 0.45, 3);
-        g.fx.spr(SPIRIT, g.px + (Math.random() - 0.5) * R * 1.2, g.py + (Math.random() - 0.5) * R * 1.2, 64, 0.5);
+        // gió kiếm cuốn bụi linh khí theo vòng xoáy
+        for (let i = 0; i < 6; i++) {
+            const a = Math.random() * TAU, d = R * (0.3 + Math.random() * 0.6);
+            const sp = 60 + Math.random() * 60;
+            g.fx.particle(g.px + Math.cos(a) * d, g.py + Math.sin(a) * d, -Math.sin(a) * sp, Math.cos(a) * sp, 0.5, 1.6, this.c2, 3);
+        }
     }
+
+    /** vệt chém cong: quét ra trong 35% đầu đời rồi mờ dần, dày ở giữa nhọn hai đầu */
+    private updateSlashes(dt: number, R: number, gr: Graphics, g: GameApi) {
+        this.spawnT -= dt;
+        const every = 0.085 - 0.007 * this.level; // cấp cao chém dày hơn
+        const pixel = Sprites.has(SLASH[0]);
+        while (this.spawnT <= 0) {
+            this.spawnT += every;
+            const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * R * 0.8;
+            if (pixel) {
+                // cùng vệt chém pixel với Kiếm Khí Trảm: loé ở chỗ ngẫu nhiên, góc ngẫu nhiên, xanh / trắng xen kẽ
+                const size = Math.round((64 + Math.random() * 40) / 8) * 8;
+                g.fx.spr(SLASH, g.px + Math.cos(a) * d, g.py + Math.sin(a) * d, size, 0.26,
+                    { rot: Math.random() * 360, tint: Math.random() < 0.5 ? this.c1 : this.c2, s1: 1.15 });
+                continue;
+            }
+            this.slashes.push({
+                x: Math.cos(a) * d, y: Math.sin(a) * d,
+                a: Math.random() * TAU,
+                len: R * (0.42 + Math.random() * 0.25),
+                bend: (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25),
+                t: 0, life: 0.34 + Math.random() * 0.08,
+            });
+        }
+        const arr = this.slashes;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const sl = arr[i];
+            sl.t += dt;
+            if (sl.t >= sl.life) {
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
+                continue;
+            }
+            const k = sl.t / sl.life;
+            const sweep = Math.min(1, k / 0.35); // phần vệt đã quét ra
+            const fade = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
+            // viền tối (nổi trên nền cỏ / cát / tuyết) + quầng xanh + lõi trắng
+            this.crescent(gr, sl, sweep, 11, this.dark, 110 * fade); // (chỉ dùng khi chưa nạp được sprite)
+            this.crescent(gr, sl, sweep, 8, this.c1, 200 * fade);
+            this.crescent(gr, sl, sweep, 3.5, this.c2, 255 * fade);
+            // tia sáng ở đầu vệt lúc đang quét
+            if (k < 0.35) {
+                const u = sweep - 0.5;
+                const ux = Math.cos(sl.a), uy = Math.sin(sl.a);
+                const off = (0.25 - u * u) * sl.len * sl.bend;
+                const hx = sl.x + ux * u * sl.len - uy * off, hy = sl.y + uy * u * sl.len + ux * off;
+                this.tmp.set(255, 255, 255, 230);
+                gr.fillColor = this.tmp;
+                gr.circle(hx, hy, 3.5);
+                gr.fill();
+            }
+        }
+    }
+
+    /** vẽ 1 vệt chém hình lưỡi liềm dọc theo đường cong (thân dày `w`, nhọn hai đầu) */
+    private crescent(gr: Graphics, sl: WindSlash, sweep: number, w: number, col: Color, alpha: number) {
+        const steps = 10;
+        const ux = Math.cos(sl.a), uy = Math.sin(sl.a); // hướng vệt
+        const nx = -uy, ny = ux; // pháp tuyến (độ cong)
+        const top: number[] = [], bot: number[] = [];
+        for (let i = 0; i <= steps; i++) {
+            const u = (i / steps) * sweep; // 0..sweep dọc theo vệt
+            const s = u - 0.5;
+            const along = s * sl.len;
+            const off = (0.25 - s * s) * sl.len * sl.bend; // cong dạng parabol
+            const px = sl.x + ux * along + nx * off, py = sl.y + uy * along + ny * off;
+            const th = Math.sin(Math.PI * (i / steps)) * w; // dày giữa, nhọn hai đầu
+            top.push(px + nx * th, py + ny * th);
+            bot.push(px - nx * th, py - ny * th);
+        }
+        this.tmp.set(col.r, col.g, col.b, Math.max(0, Math.min(255, alpha)));
+        gr.fillColor = this.tmp;
+        gr.moveTo(top[0], top[1]);
+        for (let i = 2; i < top.length; i += 2) gr.lineTo(top[i], top[i + 1]);
+        for (let i = bot.length - 2; i >= 0; i -= 2) gr.lineTo(bot[i], bot[i + 1]);
+        gr.close();
+        gr.fill();
+    }
+
     destroy() {
         if (this.node && this.node.isValid) this.node.destroy();
+        if (this.top && this.top.isValid) this.top.destroy();
         this.node = null;
-        this.swords.length = 0;
+        this.top = null;
+        this.slashes.length = 0;
     }
 }
 
@@ -561,7 +627,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'loi_kiem', name: 'Thiên Lôi Kiếm Quyết', short: 'LK', kind: 'active', maxLevel: 6, color: '#a8d8ff', chars: KT,
-        desc: ['Dẫn thiên lôi vào kiếm, sét lan qua 3 kẻ địch.', '+1 lần lan, +sát thương.', '+1 lần lan, hồi chiêu nhanh hơn.', '+1 lần lan, +sát thương.', '+1 lần lan, +sát thương.', '+1 lần lan, hồi chiêu nhanh hơn.'],
+        desc: ['Dẫn thiên lôi vào kiếm, sét lan qua 3 kẻ địch.', '+1 lần lan, lan xa hơn, +sát thương.', '+1 lần lan, hồi chiêu nhanh hơn.', 'Thiên lôi giáng 2 đạo cùng lúc.', '+1 lần lan, +sát thương.', 'Thiên lôi giáng 3 đạo cùng lúc.'],
         make: (d) => new LoiKiem(d),
     },
     {

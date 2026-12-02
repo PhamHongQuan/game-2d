@@ -109,6 +109,8 @@ actor4('mon_hon', 'Actor/Monsters/Spirit/SpriteSheet.png')
 actor4('mon_thach', 'Actor/Characters/Statue/SpriteSheet.png')
 actor4('mon_lang2', 'Actor/Monsters/Snake/Snake.png')
 strip('mon_boss', 'Actor/Boss/TenguRed/Walk.png', 82)
+strip('mon_boss2', 'Actor/Boss/DemonCyclop/Walk.png', 50)  # Huyết Nhãn Ma Vương
+strip('mon_tamma', 'Actor/Boss/GiantRedSamurai/Walk.png', 96)  # Tâm Ma
 # ---------------- nền ----------------
 floor = L('Backgrounds', 'Tilesets', 'TilesetFloor.png')
 add('ground_0', tile(floor, 11, 12))

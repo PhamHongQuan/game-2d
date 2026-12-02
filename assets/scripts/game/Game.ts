@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, UITransform, input, Input, EventKeyboard, KeyCode, EventTouch, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, arcPath, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, WHITE } from '../core/UI';
 import { Save } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
 import { REALMS, STAGES, realmOfLevel, stageOfLevel, xpForLevel } from '../data/Realms';
@@ -18,6 +18,7 @@ import { Avatar } from './Avatar';
 import { hash2, collectDecor, setWorldSeed, biomeAt, waterTile, groundTile, meadowAt, inDeepWater, DETAIL, BIOME_FOREST, BIOME_NAMES, TILE } from './World';
 import { SKILLS, Skill, getSkillDef } from './Skills';
 import type { Enemy, ProjectileSpec, PlayerStats, GameApi } from './Types';
+import { CodexScreen } from '../ui/CodexScreen';
 
 const TAU = Math.PI * 2;
 const PLAYER_R = 14;
@@ -74,7 +75,7 @@ const RUN_SAVE_EVERY = 3; // giây giữa 2 lần tự lưu ván
 const KIEP_WAVES = 9; // Cửu Trọng Thiên Kiếp
 const ASCEND_GOLD = 500;
 const LIGHTNING_COL = new Color(255, 240, 150, 255);
-const HEART_COL = new Color(190, 120, 255, 255);
+const HEART_COL = new Color(255, 90, 74, 255); // đỏ quỷ tướng
 const BIOME_COLS = [hex('#9fe8a8'), hex('#ffd38a'), hex('#c8ccd8'), hex('#e6f6ff')];
 
 export type ExitAction = 'menu' | 'retry';
@@ -203,6 +204,8 @@ export class Game implements GameApi {
     // ---- vòng hồi chiêu trên thanh kỹ năng ----
     private cdSlots: { g: Graphics; s: Skill; size: number }[] = [];
     private unloadFn: (() => void) | null = null;
+    /** Đồ Giám mở trong lúc tạm dừng */
+    private codex: CodexScreen | null = null;
 
     /** resume: dữ liệu ván đã lưu (Save.loadRun) để chơi tiếp đúng chỗ cũ */
     constructor(parent: Node, w: number, h: number, char: CharacterDef, onExit: (a: ExitAction) => void, resume?: any) {
@@ -239,6 +242,7 @@ export class Game implements GameApi {
 
         this.aura = new Aura(this.auraLayer);
         this.playerNode = mkNode('Player', this.playerLayer);
+        this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
         this.avatar = Avatar.create(this.playerNode, char.id);
         if (this.avatar) {
             this.playerBody = this.avatar.body;
@@ -291,7 +295,7 @@ export class Game implements GameApi {
         this.updatePickups(dt);
         this.compactEnemies();
         this.fx.update(dt);
-        this.aura.node.setPosition(this.px, this.py);
+        this.aura.setPosition(this.px, this.py);
         this.aura.update(dt, this.realm, this.time);
         this.updateTexts(dt);
         this.updateCamera(dt);
@@ -662,7 +666,7 @@ export class Game implements GameApi {
     }
 
     private spawnBoss() {
-        // Yêu Vương thứ 2 trở đi xen kẽ Huyết Ma Giao Vương (mạnh hơn)
+        // Yêu Vương thứ 2 trở đi xen kẽ Huyết Nhãn Ma Vương (mạnh hơn)
         const def = this.bossSpawns % 2 === 1 ? BOSS2 : BOSS;
         this.bossSpawns++;
         const e = this.spawnEnemy(def, false, true);
@@ -679,7 +683,7 @@ export class Game implements GameApi {
         }
     }
 
-    /** chiêu riêng của Huyết Ma Giao Vương (gọi Huyết Bức) và Tâm Ma (thiên lôi + gọi yêu thú tinh anh) */
+    /** chiêu riêng của Huyết Nhãn Ma Vương (gọi Huyết Bức) và Tâm Ma (thiên lôi + gọi yêu thú tinh anh) */
     private bossSpecial(e: Enemy) {
         const t = this.time;
         const heart = e.def.bossKind === 'heart';
@@ -799,7 +803,7 @@ export class Game implements GameApi {
         if (id === 'tamma') return {
             title: 'TÂM MA HIỆN HÌNH', color: HEART_COL, btn: 'Trảm tâm ma',
             lines: [
-                'Đạo thiên lôi thứ chín tan đi. Trong làn khói kiếp, một bóng người giống hệt ' + name + ' chậm rãi bước ra.',
+                'Đạo thiên lôi thứ chín tan đi. Trong làn khói kiếp, một quỷ tướng khổng lồ cầm song đao chậm rãi bước ra, đôi mắt giống hệt ' + name + '.',
                 '"Ta là tham niệm, sân hận và sợ hãi của ngươi suốt con đường tu đạo. Muốn phi thăng ư? Trước hết hãy giết chính mình."',
                 'Tâm Ma gọi thiên lôi, bắn ma châu và phân thân. Dưới nửa máu nó sẽ cuồng hoá.',
             ],
@@ -1069,11 +1073,17 @@ export class Game implements GameApi {
     }
 
     // ---- GameApi ----
+    /** quái nằm trong khung hình (thế giới phóng viewZoom, camera bám người chơi), chừa mép 8px */
+    visible(e: Enemy): boolean {
+        const z = BALANCE.viewZoom;
+        return Math.abs(e.x - this.px) < this.w / 2 / z - 8 && Math.abs(e.y - this.py) < this.h / 2 / z - 8;
+    }
+
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null {
         let best: Enemy | null = null;
         let bd = maxR * maxR;
         for (const e of this.enemies) {
-            if (!e.alive) continue;
+            if (!e.alive || !this.visible(e)) continue;
             const dx = e.x - x, dy = e.y - y;
             const d = dx * dx + dy * dy;
             if (d < bd) { bd = d; best = e; }
@@ -1094,7 +1104,7 @@ export class Game implements GameApi {
     }
 
     randomEnemyNear(x: number, y: number, r: number): Enemy | null {
-        const list = this.enemiesInRadius(x, y, r);
+        const list = this.enemiesInRadius(x, y, r).filter(e => this.visible(e));
         if (list.length === 0) return null;
         return list[Math.floor(Math.random() * list.length)];
     }
@@ -1604,7 +1614,9 @@ export class Game implements GameApi {
     private onKeyDown(e: EventKeyboard) {
         this.keys[e.keyCode] = true;
         const k = e.keyCode;
-        if (this.state === 'story') {
+        if (this.codex) {
+            if (k === KeyCode.ESCAPE || k === KeyCode.KEY_P) this.closeCodex();
+        } else if (this.state === 'story') {
             if (k === KeyCode.ENTER || k === KeyCode.SPACE) this.closeStory();
         } else if (this.state === 'levelup') {
             if (k === KeyCode.DIGIT_1 || k === KeyCode.NUM_1) this.choose(0);
@@ -1655,6 +1667,11 @@ export class Game implements GameApi {
         this.bannerSub = mkLabel(this.hud, '', 20, WHITE, 0, h * 0.24 - 40, { outline: true });
         this.skillBar = mkNode('SkillBar', this.hud, L + 16, -h / 2 + 16);
         mkButton(this.hud, 'II', w / 2 - 36, -h / 2 + 36, 50, 50, '#2a3448', () => this.togglePause(), 20);
+        // Đồ Giám: tự tạm dừng rồi mở bảng tra cứu vật phẩm / yêu thú
+        mkButton(this.hud, 'Đồ Giám', w / 2 - 136, -h / 2 + 36, 130, 50, '#6a4a1a', () => {
+            if (this.state === 'play') this.togglePause();
+            this.openCodex();
+        }, 17);
     }
 
     private refreshSkillBar() {
@@ -1751,7 +1768,10 @@ export class Game implements GameApi {
         this.updateJoystickGfx();
     }
 
-    /** vòng xám quanh icon chiêu: phần còn lại của thời gian hồi chiêu, chạy theo chiều kim đồng hồ từ đỉnh */
+    /**
+     * Hồi chiêu dạng khung vuông theo icon: phủ tối phần icon chưa hồi xong (quét như kim đồng hồ từ đỉnh)
+     * + viền xám chạy dọc mép icon, ngắn dần đến khi hồi xong.
+     */
     private updateCooldowns() {
         for (const c of this.cdSlots) {
             const g = c.g;
@@ -1760,24 +1780,36 @@ export class Game implements GameApi {
             if (s.cd <= 0 || s.timer <= 0.05) continue;
             const k = Math.min(1, s.timer / s.cd);
             const half = c.size / 2;
-            const a0 = Math.PI / 2, a1 = Math.PI / 2 - k * TAU;
-            const steps = Math.max(4, Math.ceil(k * 32));
-            // phủ tối phần icon chưa hồi xong
-            g.fillColor = rgba(0, 0, 0, 110);
+            const pts = this.squareSweep(half, k);
+            // phủ tối
+            g.fillColor = rgba(0, 0, 0, 130);
             g.moveTo(0, 0);
-            arcPath(g, 0, 0, half - 2, a0, a1, steps, false);
+            for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
             g.close();
             g.fill();
-            // vòng xám quanh icon
-            g.lineWidth = 4;
-            g.strokeColor = rgba(60, 60, 70, 200);
-            g.circle(0, 0, half + 4);
-            g.stroke();
-            g.lineWidth = 4;
+            // viền xám dọc mép icon
+            g.lineWidth = 3;
             g.strokeColor = rgba(200, 200, 210, 240);
-            arcPath(g, 0, 0, half + 4, a0, a1, steps);
+            g.moveTo(pts[0], pts[1]);
+            for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
             g.stroke();
         }
+    }
+
+    /** các điểm trên mép hình vuông (nửa cạnh h) từ đỉnh giữa, đi theo chiều kim đồng hồ hết phần k của một vòng */
+    private squareSweep(h: number, k: number): number[] {
+        const a0 = Math.PI / 2, a1 = a0 - k * TAU;
+        const angles = [a0];
+        // góc vuông nằm giữa đường quét
+        for (let c = Math.PI / 4; c > a1; c -= Math.PI / 2) if (c < a0) angles.push(c);
+        angles.push(a1);
+        const out: number[] = [];
+        for (const a of angles) {
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const t = h / Math.max(Math.abs(ca), Math.abs(sa));
+            out.push(ca * t, sa * t);
+        }
+        return out;
     }
 
     private updateJoystickGfx() {
@@ -1944,24 +1976,25 @@ export class Game implements GameApi {
             mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true });
             const info = REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)] + '   |   ' + fmtTime(this.time) + '   |   Diệt ' + this.kills;
             mkLabel(ov, info, 20, WHITE, 0, 95);
-            mkButton(ov, 'Tiếp tục tu luyện', 0, 10, 300, 58, '#2f6b4a', () => this.togglePause(), 22);
-            mkButton(ov, 'Kết thúc ván (nhận vàng)', 0, -70, 300, 58, '#7a2f2f', () => {
+            mkButton(ov, 'Tiếp tục tu luyện', 0, 30, 300, 54, '#2f6b4a', () => this.togglePause(), 22);
+            mkButton(ov, 'Đồ Giám (vật phẩm, yêu thú)', 0, -34, 300, 50, '#6a4a1a', () => this.openCodex(), 18);
+            mkButton(ov, 'Kết thúc ván (nhận vàng)', 0, -98, 300, 54, '#7a2f2f', () => {
                 if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
                 this.state = 'play';
                 this.finish('quit');
             }, 20);
-            const mus = mkButton(ov, '', -80, -150, 150, 44, '#2a3448', () => {
+            const mus = mkButton(ov, '', -80, -166, 150, 44, '#2a3448', () => {
                 Audio.toggleMusic();
                 setText(mus.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
             }, 17);
             setText(mus.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
-            const sfx = mkButton(ov, '', 80, -150, 150, 44, '#2a3448', () => {
+            const sfx = mkButton(ov, '', 80, -166, 150, 44, '#2a3448', () => {
                 Audio.toggleSfx();
                 setText(sfx.getComponentInChildren(Label)!, 'Âm thanh: ' + (Save.data.sfxOn ? 'Bật' : 'Tắt'));
             }, 17);
             setText(sfx.getComponentInChildren(Label)!, 'Âm thanh: ' + (Save.data.sfxOn ? 'Bật' : 'Tắt'));
-            mkLabel(ov, 'P / ESC: tiếp tục   ·   M: bật/tắt nhạc   ·   N: bật/tắt âm thanh', 16, rgba(170, 180, 200), 0, -205);
-            mkLabel(ov, 'Ván tự động lưu: đóng trình duyệt, mở lại vẫn tu luyện tiếp được.', 15, rgba(140, 200, 160), 0, -235);
+            mkLabel(ov, 'P / ESC: tiếp tục   ·   M: bật/tắt nhạc   ·   N: bật/tắt âm thanh', 16, rgba(170, 180, 200), 0, -218);
+            mkLabel(ov, 'Ván tự động lưu: đóng trình duyệt, mở lại vẫn tu luyện tiếp được.', 15, rgba(140, 200, 160), 0, -246);
             this.panelNode = ov;
             this.saveRun();
         } else if (this.state === 'pause') {
@@ -2078,7 +2111,7 @@ export class Game implements GameApi {
 
         // vẽ lại thế giới quanh chỗ đứng cũ trước khi hiện bảng
         this.playerNode.setPosition(this.px, this.py);
-        this.aura.node.setPosition(this.px, this.py);
+        this.aura.setPosition(this.px, this.py);
         this.aura.update(0, this.realm, this.time);
         if (this.avatar) this.avatar.update(0, this.time, false, this.playerDir, 0);
         this.updateCamera(0);
@@ -2091,6 +2124,16 @@ export class Game implements GameApi {
         if (story === 'dokiep' || story === 'tamma' || story === 'phithang') this.openStory(story);
         else if (this.pendingLevels > 0) this.openLevelUp(Array.isArray(d.choices) ? d.choices : undefined);
         else this.togglePause();
+    }
+
+    private openCodex() {
+        if (this.codex || this.state !== 'pause') return;
+        this.codex = new CodexScreen(this.overlay, this.w, this.h, () => this.closeCodex());
+    }
+
+    private closeCodex() {
+        if (this.codex) this.codex.destroy();
+        this.codex = null;
     }
 
     private finish(kind: 'dead' | 'quit' | 'ascend') {

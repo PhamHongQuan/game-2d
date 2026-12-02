@@ -1,4 +1,4 @@
-import { Node, Sprite, Color } from 'cc';
+import { Node, Sprite, Color, Vec3 } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import { Sprites } from './Sprites';
@@ -10,9 +10,14 @@ const SHADOW_COL = new Color(0, 0, 0, 110);
  *  - y phục đổi màu theo cảnh giới (sprite <tên>_cg<k>, sinh trong build_atlas.py)
  *  - viền linh quang màu cảnh giới từ Trúc Cơ (sprite <tên>_glow), loé mạnh lúc đột phá
  *  - lơ lửng khỏi mặt đất từ Nguyên Anh
- *  - quạt kiếm sau lưng từ Hoá Thần (2 -> 6 thanh)
+ *  - mỗi cảnh giới một biểu hiện riêng (không cộng dồn):
+ *    Nguyên Anh: nguyên anh (bản sao nhỏ trong suốt) ngồi lơ lửng sau vai
+ *    Luyện Hư: tàn ảnh khi di chuyển
+ *    Hợp Thể: pháp tướng — bóng khổng lồ trong suốt đứng sau lưng, thở nhịp nhàng
+ *    Độ Kiếp: quạt 6 kiếm sau lưng nhiễm lôi chớp sáng
  * Toạ độ gốc node = vị trí nhân vật (chân ở khoảng y -24).
  */
+const TRAIL_N = 5;
 export class Avatar {
     node: Node;
     body: Node;
@@ -31,6 +36,14 @@ export class Avatar {
     private glowCol = new Color();
     private dir = 0;
     private frame = 0;
+    private avatarSpirit: Sprite; // nguyên anh
+    private giant: Sprite; // pháp tướng
+    private giantGlow: Sprite | null = null; // viền sáng bao quanh pháp tướng
+    private trail: Sprite[] = [];
+    private trailPos: number[] = []; // toạ độ thế giới của tàn ảnh [x, y, ...]
+    private trailT = 0;
+    private tmpW = new Vec3();
+    private tmpC = new Color();
 
     /** null nếu atlas không có sprite của nhân vật */
     static create(parent: Node, charId: string): Avatar | null {
@@ -45,6 +58,18 @@ export class Avatar {
         const sh = Sprites.make(this.node, 'fx_shadow', 48, 48, 0, -24);
         sh.color = SHADOW_COL;
         this.shadow = sh.node;
+        // pháp tướng nằm sau cùng (sau cả tàn ảnh và kiếm): viền sáng phía sau + thân bán trong suốt
+        if (Sprites.has(name + '_glow')) {
+            this.giantGlow = Sprites.make(this.node, name + '_glow', 72, 72, 0, 0);
+            this.giantGlow.node.active = false;
+        }
+        this.giant = Sprites.make(this.node, name, 64, 64, 0, 0);
+        this.giant.node.active = false;
+        for (let i = 0; i < TRAIL_N; i++) {
+            const tr = Sprites.make(this.node, name, 64, 64, 0, 8);
+            tr.node.active = false;
+            this.trail.push(tr);
+        }
         this.backSwords = mkNode('BackSwords', this.node);
         this.body = mkNode('Body', this.node);
         this.glowAnim = Sprites.dirAnim(name + '_glow');
@@ -54,6 +79,10 @@ export class Avatar {
         }
         this.sprite = Sprites.make(this.body, name, 64, 64, 0, 8);
         this.anim = Sprites.dirAnim(name);
+        // nguyên anh: tiểu nhân ngồi sau vai (vẽ sau thân)
+        this.avatarSpirit = Sprites.make(this.node, name, 30, 30, -26, 34);
+        this.avatarSpirit.node.setSiblingIndex(this.body.getSiblingIndex());
+        this.avatarSpirit.node.active = false;
     }
 
     /** đổi bộ y phục + số kiếm sau lưng theo cảnh giới k (0..8) */
@@ -62,7 +91,13 @@ export class Avatar {
         const skin = k > 0 && Sprites.has(this.base + '_cg' + k + '_d0') ? this.base + '_cg' + k : this.base;
         this.anim = Sprites.dirAnim(skin) || this.anim;
         if (this.glow) this.glow.node.active = k >= 1;
-        const want = k >= 4 && Sprites.has('proj_sword') ? Math.min(6, k - 2) : 0;
+        // mỗi cảnh giới một biểu hiện riêng, không cộng dồn
+        this.avatarSpirit.node.active = k === 3;
+        this.giant.node.active = k === 6;
+        if (this.giantGlow) this.giantGlow.node.active = k === 6;
+        if (k !== 5) for (const tr of this.trail) tr.node.active = false;
+        this.trailPos.length = 0;
+        const want = k === 8 && Sprites.has('proj_sword') ? 6 : 0; // quạt kiếm nhiễm lôi chỉ ở Độ Kiếp
         while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, 'proj_sword', 48, 48).node);
         const c2 = hex(REALMS[k].c2);
         for (let i = 0; i < this.swords.length; i++) {
@@ -91,21 +126,53 @@ export class Avatar {
         const s = 1 - hover * 0.025;
         this.shadow.setScale(s, s, 1);
         if (this.lookFlash > 0) this.lookFlash = Math.max(0, this.lookFlash - dt);
-        // viền linh quang theo màu cảnh giới, sáng dần khi lên cao
+        // viền linh quang theo màu cảnh giới
         const gl = this.glow;
         if (gl && gl.node.active) {
             const c = this.cols[k];
-            const base = (55 + 14 * k) * (0.75 + 0.25 * Math.sin(t * 4));
+            const base = 100 * (0.75 + 0.25 * Math.sin(t * 4)); // như nhau ở mọi cảnh giới, chỉ khác màu
             this.glowCol.set(c.r, c.g, c.b, Math.min(255, base + this.lookFlash * 260));
             gl.color = this.glowCol;
             const sc = 1 + this.lookFlash * 0.25;
             gl.node.setScale(sc, sc, 1);
         }
+        const c1 = this.cols[k];
+        // ---- nguyên anh: tiểu nhân trong suốt ngồi lơ lửng sau vai ----
+        if (this.avatarSpirit.node.active) {
+            const sp = this.avatarSpirit;
+            if (this.anim) Sprites.set(sp, this.anim[0][0]);
+            sp.node.setPosition(-26, 34 + hover + Math.sin(t * 2) * 3);
+            this.tmpC.set(Math.min(255, c1.r + 60), Math.min(255, c1.g + 60), Math.min(255, c1.b + 60), 150 + 40 * Math.sin(t * 3));
+            sp.color = this.tmpC;
+        }
+        // ---- pháp tướng: bóng khổng lồ sau lưng, thở nhịp nhàng ----
+        if (this.giant.node.active) {
+            const gs = this.giant;
+            if (this.anim) Sprites.set(gs, this.anim[dir][0]);
+            const breath = Math.sin(t * 1.6);
+            const big = 1.9 * (1 + 0.03 * breath);
+            const gy = 8 + 32 * big * 0.55 + hover;
+            gs.node.setScale(big, big, 1);
+            gs.node.setPosition(0, gy);
+            // thân: màu cảnh giới pha trắng, đục hơn để nhìn rõ hình người
+            this.tmpC.set(Math.min(255, c1.r + 40), Math.min(255, c1.g + 40), Math.min(255, c1.b + 40), 80 + 15 * breath);
+            gs.color = this.tmpC;
+            const gg = this.giantGlow;
+            if (gg) {
+                if (this.glowAnim) Sprites.set(gg, this.glowAnim[dir][0]);
+                gg.node.setScale(big, big, 1);
+                gg.node.setPosition(0, gy);
+                this.tmpC.set(c1.r, c1.g, c1.b, 95 + 25 * breath);
+                gg.color = this.tmpC;
+            }
+        }
+        // ---- tàn ảnh khi di chuyển (Luyện Hư+) ----
+        if (k === 5) this.updateTrail(dt, moving, c1);
         let cnt = 0;
         for (const sw of this.swords) if (sw.active) cnt++;
         if (cnt) {
             // quay lưng về màn hình (đi lên) thì kiếm ở trước thân
-            const want = dir === 1 ? this.node.children.length - 1 : 1;
+            const want = dir === 1 ? this.node.children.length - 1 : this.trail[TRAIL_N - 1].node.getSiblingIndex() + 1; // sau bóng, pháp tướng, tàn ảnh
             if (this.backSwords.getSiblingIndex() !== want) this.backSwords.setSiblingIndex(want);
             this.backSwords.setPosition(0, hover);
             for (let i = 0; i < cnt; i++) {
@@ -113,7 +180,37 @@ export class Avatar {
                 const a = tt * 55 * Math.PI / 180;
                 const r = 30 + Math.sin(t * 2 + i * 1.3) * 2;
                 this.swords[i].setPosition(Math.sin(a) * r, 18 + Math.cos(a) * r * 0.75);
+                // Độ Kiếp: kiếm nhiễm lôi, chớp sáng ngẫu nhiên
+                if (k >= 8) {
+                    const zap = Math.sin(t * 23 + i * 5.1) > 0.85;
+                    const sc = this.swords[i].getComponent(Sprite)!;
+                    this.tmpC.set(255, zap ? 255 : 240, zap ? 255 : 150, 255);
+                    sc.color = this.tmpC;
+                }
             }
+        }
+    }
+
+    /** tàn ảnh: chụp lại vị trí thế giới mỗi ~0.05s khi đang di chuyển, vẽ các bản mờ dần */
+    private updateTrail(dt: number, moving: boolean, c1: Color) {
+        this.node.getWorldPosition(this.tmpW);
+        const ws = this.node.worldScale.x || 1;
+        this.trailT -= dt;
+        if (this.trailT <= 0) {
+            this.trailT = 0.05;
+            if (moving) this.trailPos.unshift(this.tmpW.x, this.tmpW.y);
+            else if (this.trailPos.length) this.trailPos.length -= 2; // đứng yên thì tàn ảnh tan dần
+            if (this.trailPos.length > TRAIL_N * 2) this.trailPos.length = TRAIL_N * 2;
+        }
+        for (let i = 0; i < TRAIL_N; i++) {
+            const tr = this.trail[i];
+            const has = i * 2 + 1 < this.trailPos.length && i > 0;
+            tr.node.active = has;
+            if (!has) continue;
+            tr.spriteFrame = this.sprite.spriteFrame;
+            tr.node.setPosition((this.trailPos[i * 2] - this.tmpW.x) / ws, (this.trailPos[i * 2 + 1] - this.tmpW.y) / ws + 8 + this.body.position.y);
+            this.tmpC.set(c1.r, c1.g, c1.b, 110 * (1 - i / TRAIL_N));
+            tr.color = this.tmpC;
         }
     }
 

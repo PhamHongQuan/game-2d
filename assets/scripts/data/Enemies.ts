@@ -39,16 +39,16 @@ export const BOSS: EnemyDef = {
 
 /** Yêu Vương thứ 2 trở đi xen kẽ: nhanh hơn, bắn xoắn ốc, gọi Huyết Bức hộ giá */
 export const BOSS2: EnemyDef = {
-    id: 'boss2', name: 'Huyết Ma Giao Vương', shape: 'tiger', hp: 1500, speed: 92, dmg: 22, radius: 42, xp: 140,
-    c1: '#ff4a5a', c2: '#4a0f18', minTime: 0, weight: 0, sprite: 'mon_boss', size: 176, flying: true, bossKind: 'blood', tint: '#ff7a7a',
-    desc: 'Giao long nhập ma, uống máu vạn yêu. Bắn huyết châu xoắn ốc và triệu hồi Huyết Bức.',
+    id: 'boss2', name: 'Huyết Nhãn Ma Vương', shape: 'tiger', hp: 1500, speed: 92, dmg: 22, radius: 42, xp: 140,
+    c1: '#ff4a5a', c2: '#4a0f18', minTime: 0, weight: 0, sprite: 'mon_boss2', size: 150, flying: true, bossKind: 'blood',
+    desc: 'Ma vương một mắt sinh ra từ huyết trì, uống máu vạn yêu. Bắn huyết châu xoắn ốc và triệu hồi Huyết Bức.',
 };
 
 /** Trùm cuối: xuất hiện sau Cửu Trọng Thiên Kiếp (khi đã lên Độ Kiếp) */
 export const FINAL_BOSS: EnemyDef = {
     id: 'tam_ma', name: 'Tâm Ma · Kiếp Ma Thiên Tôn', shape: 'tiger', hp: 9000, speed: 86, dmg: 30, radius: 50, xp: 0,
-    c1: '#b06aff', c2: '#1a0a2a', minTime: 0, weight: 0, sprite: 'mon_boss', size: 220, flying: true, bossKind: 'heart', tint: '#9a7aff',
-    desc: 'Tâm ma của chính người tu đạo, hiện hình lúc độ kiếp. Gọi thiên lôi, bắn ma châu và phân thân. Trảm được nó mới phi thăng.',
+    c1: '#ff5a4a', c2: '#2a0a0a', minTime: 0, weight: 0, sprite: 'mon_tamma', size: 288, flying: true, bossKind: 'heart',
+    desc: 'Tâm ma của chính người tu đạo, hiện hình lúc độ kiếp thành một quỷ tướng song đao khổng lồ. Gọi thiên lôi, bắn ma châu và phân thân. Trảm được nó mới phi thăng.',
 };
 
 export const ALL_BOSSES: EnemyDef[] = [BOSS, BOSS2, FINAL_BOSS];

@@ -75,7 +75,10 @@ export interface GameApi {
     fx: Fx;
     projLayer: Node;
     underLayer: Node;
+    /** chỉ tính quái đang hiện trong màn hình (chiêu không tự đánh quái ngoài màn hình) */
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null;
+    /** quái có đang nằm trong khung hình không */
+    visible(e: Enemy): boolean;
     enemiesInRadius(x: number, y: number, r: number): Enemy[];
     randomEnemyNear(x: number, y: number, r: number): Enemy | null;
     damageEnemy(e: Enemy, base: number, kx?: number, ky?: number): void;

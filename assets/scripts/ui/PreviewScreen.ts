@@ -99,6 +99,7 @@ export class PreviewScreen implements GameApi {
         this.aura = new Aura(auraLayer);
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
         this.avatar = Avatar.create(actors, char.id);
+        this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
         mkLabel(this.root, 'LUYỆN CÔNG TRƯỜNG', 22, hex('#ffd76a'), ax, ay + ARENA_H / 2 - 24, { bold: true, outline: true });
 
         // ---------- bảng điều khiển (bên phải) ----------
@@ -229,12 +230,20 @@ export class PreviewScreen implements GameApi {
         this.drawSelection();
     }
 
+    /** điểm nhấn ngoại hình mới có ở cảnh giới k */
     private realmNote(k: number): string {
-        const parts: string[] = [];
-        if (k >= 1) parts.push('viền linh quang');
-        if (k >= 3) parts.push('lơ lửng');
-        if (k >= 4) parts.push((Math.min(6, k - 2)) + ' kiếm sau lưng');
-        return parts.length ? '  (' + parts.join(', ') + ')' : '';
+        const LOOK = [
+            'linh khí lấm tấm bốc lên',
+            'trận văn xoay dưới chân',
+            'kim đan bay quanh người',
+            'nguyên anh ngồi sau vai',
+            'vòng linh hoả, hạt lửa',
+            'bát quái, gợn sóng không gian, tàn ảnh khi di chuyển',
+            'pháp tướng khổng lồ sau lưng',
+            'toà sen, hào quang mặt trời, hoa rơi',
+            'mây kiếp giáng sét, quạt kiếm nhiễm lôi',
+        ];
+        return LOOK[k] ? '  (' + LOOK[k] + ')' : '';
     }
 
     private rebuildSkills() {
@@ -243,6 +252,14 @@ export class PreviewScreen implements GameApi {
         this.fx.clearAll();
         for (const p of this.projs) { p.node.active = false; this.projPool[p.kind].push(p.node); }
         this.projs.length = 0;
+        // tượng đá: bỏ trạng thái của chiêu cũ (bị làm chậm / đang trôi về chỗ / số sát thương còn bay)
+        for (const d of this.dummies) {
+            d.slowT = 0; d.flashT = 0; d.kx = 0; d.ky = 0; d.hitT = {};
+            d.x = d.hx; d.y = d.hy;
+            d.node.setPosition(d.x, d.y);
+        }
+        for (const t of this.texts) t.label.node.destroy();
+        this.texts.length = 0;
         const list = this.sel < 0 ? this.defs : [this.defs[this.sel]];
         for (const d of list) {
             if (!d.make) continue;
@@ -298,6 +315,8 @@ export class PreviewScreen implements GameApi {
     }
 
     // ---------------- GameApi ----------------
+    visible(_e: Enemy): boolean { return true; } // sân tập luôn nằm trọn trong khung
+
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null {
         let best: Enemy | null = null, bd = maxR * maxR;
         for (const e of this.dummies) {
@@ -366,7 +385,7 @@ export class PreviewScreen implements GameApi {
         this.time += dt;
         const t = this.time;
         if (this.avatar) this.avatar.update(dt, t, false, 0, 0);
-        this.aura.node.setPosition(0, 0);
+        this.aura.setPosition(0, 0);
         this.aura.update(dt, this.realm, t);
         for (const s of this.skills) s.update(dt, this);
         this.updateProjectiles(dt);

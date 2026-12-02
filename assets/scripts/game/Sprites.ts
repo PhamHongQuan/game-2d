@@ -29,9 +29,12 @@ export class Sprites {
         return Promise.all([Sprites.loadAtlas(), Sprites.loadFont()]).then((r) => r[0]);
     }
 
-    static loadAtlas(): Promise<boolean> {
+    /** onProgress: 0..1 theo tiến độ tải thật của atlas */
+    static loadAtlas(onProgress?: (k: number) => void): Promise<boolean> {
         return new Promise((resolve) => {
-            resources.load('sprites/atlas', ImageAsset, (err, img) => {
+            resources.load('sprites/atlas', ImageAsset, (finished: number, total: number) => {
+                if (onProgress && total > 0) onProgress(finished / total);
+            }, (err, img) => {
                 if (err || !img) {
                     console.warn('[Sprites] Không nạp được atlas, dùng hình vẽ tạm.', err);
                     resolve(false);
