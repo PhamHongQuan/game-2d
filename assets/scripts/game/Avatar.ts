@@ -44,6 +44,12 @@ export class Avatar {
     private trailT = 0;
     private tmpW = new Vec3();
     private tmpC = new Color();
+    private skin = '';
+    /** tư thế hành động đang diễn (đè lên khung bước đi): 'atk' chém, 'jmp' nhún nhảy, 'raise' giơ tay lên trời */
+    private pose: string | null = null;
+    private poseT = 0;
+    /** nâng thân lên khỏi mặt đất (px) — Tuyệt Kỹ bay lên */
+    lift = 0;
 
     /** null nếu atlas không có sprite của nhân vật */
     static create(parent: Node, charId: string): Avatar | null {
@@ -54,6 +60,7 @@ export class Avatar {
     private constructor(parent: Node, name: string) {
         for (const r of REALMS) this.cols.push(hex(r.c1));
         this.base = name;
+        this.skin = name;
         this.node = mkNode('Avatar', parent);
         const sh = Sprites.make(this.node, 'fx_shadow', 48, 48, 0, -24);
         sh.color = SHADOW_COL;
@@ -90,6 +97,7 @@ export class Avatar {
         this.realm = k;
         const skin = k > 0 && Sprites.has(this.base + '_cg' + k + '_d0') ? this.base + '_cg' + k : this.base;
         this.anim = Sprites.dirAnim(skin) || this.anim;
+        this.skin = skin;
         if (this.glow) this.glow.node.active = k >= 1;
         // mỗi cảnh giới một biểu hiện riêng, không cộng dồn
         this.avatarSpirit.node.active = k === 3;
@@ -111,19 +119,30 @@ export class Avatar {
         this.applyFrame();
     }
 
+    /** diễn tư thế pose trong dur giây (nếu atlas có khung) — dùng cho đòn chém, Tuyệt Kỹ */
+    act(pose: 'atk' | 'jmp' | 'raise', dur: number) {
+        if (!Sprites.has(this.base + '_' + (pose === 'raise' ? pose : pose + '_d'))) return;
+        this.pose = pose;
+        this.poseT = dur;
+        this.applyFrame();
+    }
+    /** đang diễn tư thế nào (null = đi/đứng bình thường) */
+    get acting(): string | null { return this.poseT > 0 ? this.pose : null; }
+
     /**
      * dir: 0 xuống, 1 lên, 2 trái, 3 phải; frame: khung bước đi 0..3 (đứng yên = 0)
      */
     update(dt: number, t: number, moving: boolean, dir: number, frame: number) {
         this.dir = dir;
         this.frame = frame;
+        if (this.poseT > 0) this.poseT -= dt;
         this.applyFrame();
         const k = this.realm;
         // Nguyên Anh trở lên: thân lơ lửng khỏi mặt đất
         const hover = k >= 3 ? 6 + Math.sin(t * 2.4) * 2.5 : 0;
         const idle = moving ? 0 : Math.sin(t * 2) * 0.8;
-        this.body.setPosition(0, idle + hover);
-        const s = 1 - hover * 0.025;
+        this.body.setPosition(0, idle + hover + this.lift);
+        const s = Math.max(0.4, 1 - (hover + this.lift) * 0.025);
         this.shadow.setScale(s, s, 1);
         if (this.lookFlash > 0) this.lookFlash = Math.max(0, this.lookFlash - dt);
         // viền linh quang theo màu cảnh giới
@@ -215,6 +234,13 @@ export class Avatar {
     }
 
     private applyFrame() {
+        if (this.poseT > 0 && this.pose) {
+            const suf = this.pose === 'raise' ? 'raise' : this.pose + '_' + 'dulr'[this.dir];
+            const n = this.skin + '_' + suf;
+            Sprites.set(this.sprite, Sprites.has(n) ? n : this.base + '_' + suf);
+            if (this.glow && this.glow.node.active) Sprites.set(this.glow, this.base + '_glow_' + suf);
+            return;
+        }
         if (this.anim) Sprites.set(this.sprite, this.anim[this.dir][this.frame]);
         if (this.glow && this.glowAnim && this.glow.node.active) Sprites.set(this.glow, this.glowAnim[this.dir][this.frame]);
     }

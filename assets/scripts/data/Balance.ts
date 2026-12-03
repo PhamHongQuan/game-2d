@@ -15,6 +15,8 @@ export const BALANCE = {
     dmgPer150s: 0.3, // sát thương quái tăng mỗi 150 giây
     spawnStart: 1.1, // giây giữa các đợt sinh quái lúc đầu
     spawnMin: 0.2,
+    lifePrice: 150, // giá Hồi Sinh Đan (thêm 1 mạng) mua trước mỗi ván
+    spawnMul: 0.85, // hệ số mật độ quái (sinh thường + thú triều); 0.85 = bớt 15%
     spawnRamp: 300, // sau ngần này giây thì nhịp sinh quái đạt tối đa
     groupEvery: 100, // cứ mỗi ngần này giây, mỗi đợt thêm 1 con
     eliteEvery: 50,
@@ -30,6 +32,8 @@ export const BALANCE = {
     rangedSpeed: 165,
     rangedDmg: 0.7, // hệ số sát thương đạn so với cắn
     // --- Thiên Kiếp (cuối game) ---
+    finalBossHp: 10, // máu Tâm Ma = máu gốc (FINAL_BOSS.hp) x hệ số này, rồi tăng theo thời gian / số Yêu Vương đã trảm
+    finalBossInvuln: 2.0, // giây bất tử khi Tâm Ma chuyển giai đoạn
     tribulationAt: 1200, // từ giây này quái mạnh lên rất nhanh để ván nào cũng có hồi kết
     tribulationRamp: 240, // hệ số nhân = 1 + ((t - tribulationAt) / tribulationRamp)^2
     // --- vàng ---

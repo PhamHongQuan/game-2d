@@ -12,7 +12,7 @@ export interface SaveData {
     sfxOn: boolean;
     ascended: number; // số lần phi thăng (đánh bại Tâm Ma sau Độ Kiếp)
     weekly: { week: number; time: number }; // kỷ lục thử thách tuần (week: số tuần, time: giây sống)
-    kiemDaoBest: number; // tầng Kiếm Đạo cao nhất từng đạt (Kiếm Tu), mỗi tầng cho bonus nhỏ mọi ván sau
+    kiemDaoBest: number; // không còn dùng (bonus vĩnh viễn Kiếm Đạo đã bỏ); giữ để đọc save cũ
     dex: { [id: string]: { seen: boolean; kills: number } }; // Yêu Quái Đồ Giám: đã gặp chưa, số lần diệt
 }
 

@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Sprite } from 'cc';
-import { mkNode, hex, rgba, arcPath } from '../core/UI';
+import { mkNode, mkGfx, hex, rgba, arcPath } from '../core/UI';
 import { Art } from './Art';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
@@ -39,6 +39,45 @@ export interface SkillDef {
     make?: (def: SkillDef) => Skill; // cho chủ động
 }
 
+/** biểu tượng vẽ bằng Graphics cho chiêu chưa có icon trong atlas */
+export function skillGlyph(parent: Node, id: string, col: Color, r: number, y = 0) {
+    const g = mkGfx('Glyph', parent, 0, y);
+    const k = r / 32;
+    g.fillColor = new Color(col.r, col.g, col.b, 70);
+    g.circle(0, 0, r); g.fill();
+    g.fillColor = new Color(col.r, col.g, col.b, 255);
+    g.strokeColor = new Color(col.r, col.g, col.b, 255);
+    g.lineWidth = Math.max(2, 3 * k);
+    if (id === 'kiem_ha') { // Kiếm Hà: ba ngọn lửa trên mũi kiếm
+        for (const x of [-10, 0, 10]) {
+            const hh = (x === 0 ? 22 : 16) * k;
+            g.moveTo((x - 6) * k, -4 * k); g.lineTo(x * k, -4 * k + hh); g.lineTo((x + 6) * k, -4 * k); g.close(); g.fill();
+        }
+        g.rect(-12 * k, -10 * k, 24 * k, 4 * k); g.fill();
+    } else if (id === 'huyet_kiem') { // Huyết Kiếm: giọt máu
+        g.moveTo(0, 20 * k); g.lineTo(-9 * k, 2 * k); g.lineTo(9 * k, 2 * k); g.close(); g.fill();
+        g.circle(0, 3 * k, 9 * k); g.fill();
+    } else if (id === 'doan_hon') { // Đoạn Hồn: vòng xoắn linh hồn
+        g.arc(0, 0, 12 * k, 0, Math.PI * 1.7, false); g.stroke();
+        g.arc(0, 0, 6 * k, Math.PI, Math.PI * 2.7, false); g.stroke();
+    } else if (id === 'thoi_khong') { // Thời Không: đồng hồ
+        g.circle(0, 0, 15 * k); g.stroke();
+        g.moveTo(0, 0); g.lineTo(0, 9 * k); g.stroke();
+        g.moveTo(0, 0); g.lineTo(7 * k, -4 * k); g.stroke();
+    } else {
+        g.circle(0, 0, 8 * k); g.fill();
+    }
+}
+
+/** icon chiêu cỡ size tại (x, y): sprite trong atlas nếu có, không thì hình vẽ bằng Graphics theo màu chiêu */
+export function skillIcon(parent: Node, def: SkillDef, size: number, x = 0, y = 0): Node {
+    const icon = 'icon_' + def.id;
+    if (Sprites.has(icon)) return Sprites.make(parent, icon, size, size, x, y).node;
+    const n = mkNode('SkillIcon', parent, x, y, size, size);
+    skillGlyph(n, def.id, hex(def.color), size / 2);
+    return n;
+}
+
 export class Skill {
     def: SkillDef;
     level = 1;
@@ -58,7 +97,7 @@ class PhiKiem extends Skill {
     update(dt: number, g: GameApi) {
         this.timer -= dt;
         if (this.timer > 0) return;
-        const t = g.nearestEnemy(g.px, g.py, 650);
+        const t = g.nearestEnemy(g.px, g.py, 480);
         if (!t) { this.timer = 0.1; return; }
         const lv = this.level;
         this.timer = this.cd = (0.95 - 0.08 * (lv - 1)) * g.stats.cdMult;
@@ -420,7 +459,7 @@ class LoiKiem extends Skill {
             start = null;
             let bd = 480 * 480;
             for (const e of g.enemiesInRadius(g.px, g.py, 480)) {
-                if (hit[e.id] || !g.visible(e)) continue;
+                if (hit[e.id] || !g.inReach(e)) continue;
                 const d = (e.x - g.px) * (e.x - g.px) + (e.y - g.py) * (e.y - g.py);
                 if (d < bd) { bd = d; start = e; }
             }
@@ -449,7 +488,7 @@ class LoiKiem extends Skill {
             fx.spr(SPARK, x, y, 64, 0.2, { tint: this.col });
             let best: Enemy | null = null, bd = 1e9;
             for (const e of g.enemiesInRadius(x, y, range)) {
-                if (hit[e.id] || !g.visible(e)) continue; // sét không lan ra ngoài màn hình
+                if (hit[e.id] || !g.inReach(e)) continue; // sét không lan ra mép màn hình
                 const d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
                 if (d < bd) { bd = d; best = e; }
             }

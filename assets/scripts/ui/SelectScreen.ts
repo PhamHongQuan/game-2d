@@ -164,7 +164,7 @@ export class SelectScreen {
         const wkBest = Save.data.weekly.week === wk ? fmtTime(Save.data.weekly.time) : 'chưa có';
         // lưới ô kiểu Windows Phone (cột phải): 1 ô vuông lớn, 1 ô ngang, 2 ô vuông nhỏ
         const cx = w / 2 - 137, top = 200, u = 112, gp = 10, big = 2 * u + gp;
-        this.tile(cx, top - big / 2, big, big, 'THỬ THÁCH TUẦN', 'kỷ lục: ' + wkBest + ' · bản đồ cố định cả tuần', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawCalendar), 120, 26);
+        this.tile(cx, top - big / 2, big, big, 'THỬ THÁCH TUẦN', (Save.data.weekly.week === wk ? 'Kỷ lục ' + wkBest + '. ' : 'Chưa có kỷ lục. ') + 'Bản đồ cố định cả tuần', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawCalendar), 120, 26);
         this.tile(cx, top - big - gp - u / 2, big, u, 'BẢNG XẾP HẠNG', '', '#2c4566', () => this.showComingSoon('Bảng xếp hạng'), iconDrawn(drawPodium), 72, 18);
         const yRow = top - big - gp - u - gp - u / 2;
         this.tile(cx - (u + gp) / 2, yRow, u, u, 'SHOP', '', '#6b4e22', () => this.showComingSoon('Shop'), iconDrawn(drawStore), 64, 15);
@@ -172,15 +172,15 @@ export class SelectScreen {
         // luân hồi: bậc hiện tại và mức khó tăng thêm, dưới lưới
         const tier = tierOf();
         if (tier > 0) {
-            mkLabel(this.root, 'Luân hồi bậc ' + tier + ' · quái máu +' + Math.round(TIER_HP * tier * 100) + '% · thưởng vàng +' + Math.round(TIER_GOLD * tier * 100) + '% · sát thương +' + Math.round(TIER_DMG * tier * 100) + '%', 14, hex('#ff9ad5'), cx, -292, { bold: true, outline: true, width: big });
+            mkLabel(this.root, 'Luân hồi bậc ' + tier + ': máu quái +' + Math.round(TIER_HP * tier * 100) + '%, thưởng vàng +' + Math.round(TIER_GOLD * tier * 100) + '%, sát thương +' + Math.round(TIER_DMG * tier * 100) + '%', 14, hex('#ff9ad5'), cx, -292, { bold: true, outline: true, width: big });
         }
 
         const sd = Save.data;
         const rec = sd.runs > 0
-            ? 'Kỷ lục: sống ' + fmtTime(sd.bestTime) + ' · cao nhất ' + REALMS[sd.bestRealm].name + ' (cấp ' + sd.bestLevel + ') · ' + sd.runs + ' lần tu luyện'
+            ? 'Kỷ lục: sống ' + fmtTime(sd.bestTime) + ', cao nhất ' + REALMS[sd.bestRealm].name + ' (cấp ' + sd.bestLevel + '), đã tu luyện ' + sd.runs + ' lần'
             : 'Chưa có kỷ lục — hãy bắt đầu tu luyện!';
         mkLabel(this.root, rec, 17, rgba(200, 210, 230), 0, -h / 2 + 52);
-        mkLabel(this.root, 'Di chuyển: WASD / phím mũi tên / kéo chuột (cảm ứng)  ·  Chiêu thức tự thi triển  ·  P / ESC: tạm dừng', 15, rgba(150, 160, 185), 0, -h / 2 + 24);
+        mkLabel(this.root, 'Di chuyển: WASD, phím mũi tên hoặc kéo chuột.   Chiêu thức tự thi triển.   P hoặc ESC: tạm dừng.', 15, rgba(150, 160, 185), 0, -h / 2 + 24);
 
         // có ván đang chơi dở (đóng trình duyệt giữa chừng) -> hỏi chơi tiếp
         const run = Save.loadRun();
@@ -219,7 +219,7 @@ export class SelectScreen {
 
         const tier = tierOf();
         if (tier > 0) {
-            mkLabel(this.root, 'Luân hồi bậc ' + tier + ' · quái máu +' + Math.round(TIER_HP * tier * 100) + '% · thưởng vàng +' + Math.round(TIER_GOLD * tier * 100) + '% · sát thương +' + Math.round(TIER_DMG * tier * 100) + '%', 12, hex('#ff9ad5'), 0, yW + 56, { bold: true, outline: true, width: w - 40 });
+            mkLabel(this.root, 'Luân hồi bậc ' + tier + ': máu quái +' + Math.round(TIER_HP * tier * 100) + '%, thưởng vàng +' + Math.round(TIER_GOLD * tier * 100) + '%, sát thương +' + Math.round(TIER_DMG * tier * 100) + '%', 12, hex('#ff9ad5'), 0, yW + 56, { bold: true, outline: true, width: w - 40 });
         }
     }
 
@@ -315,36 +315,23 @@ export class SelectScreen {
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
         const P = this.portrait;
-        // màn dọc: mỗi cảnh giới 2 dòng (tên, rồi 5 nút tầng xếp kín ngang) để vừa khung hẹp
-        const pw = P ? Math.min(680, w - 24) : 680, rowH = P ? 60 : 36;
-        const ph = 170 + REALMS.length * rowH + 56; // thêm chỗ cho nút vượt Độ Kiếp
+        // mỗi cảnh giới một nút, luôn vào ở giai đoạn Sơ Kỳ; xếp lưới 3 cột (màn dọc 2 cột)
+        const cols = P ? 2 : 3, rows = Math.ceil(REALMS.length / cols);
+        const pw = P ? Math.min(520, w - 24) : 640, rowH = 58, gap = 12;
+        const ph = 170 + rows * rowH + 56; // thêm chỗ cho nút thiên kiếp / vượt Độ Kiếp
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         const charId = CHARACTERS[this.charIdx].id;
         mkLabel(ov, 'CHẾ ĐỘ DEV: CHỌN CẢNH GIỚI', P ? 20 : 26, hex('#ffd76a'), 0, ph / 2 - 40, P ? { bold: true, outline: true, width: pw - 24, align: 'center' } : { bold: true, outline: true });
-        mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '   ·   chiêu ngẫu nhiên, không ghi kỷ lục', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 74, P ? { width: pw - 24, align: 'center' } : undefined);
+        mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '. Vào ở Sơ Kỳ, bất tử, chiêu ngẫu nhiên, không ghi kỷ lục.', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 74, { width: pw - 32, align: 'center' });
+        const bw = (pw - 40 - (cols - 1) * gap) / cols;
         REALMS.forEach((r, ri) => {
-            const y = ph / 2 - 120 - ri * rowH;
-            if (P) {
-                mkLabel(ov, r.name, 15, hex('#f4ecd8'), -pw / 2 + 16, y, { anchorX: 0, bold: true });
-                const bw = (pw - 24 - 4 * 6) / STAGES.length;
-                STAGES.forEach((st, si) => {
-                    const lv = ri * LEVELS_PER_REALM + si + 1;
-                    const bx = -pw / 2 + 12 + bw / 2 + si * (bw + 6);
-                    mkButton(ov, st.replace(' ', '\n'), bx, y - 24, bw, 34, '#2a3448', () => {
-                        ov.destroy();
-                        onStart('dev:' + lv + ':' + charId);
-                    }, 11);
-                });
-                return;
-            }
-            mkLabel(ov, r.name, 17, hex('#f4ecd8'), -pw / 2 + 24, y, { anchorX: 0, bold: true });
-            STAGES.forEach((st, si) => {
-                const lv = ri * LEVELS_PER_REALM + si + 1;
-                mkButton(ov, st, -pw / 2 + 170 + si * 100 + 46, y, 92, 30, '#2a3448', () => {
-                    ov.destroy();
-                    onStart('dev:' + lv + ':' + charId);
-                }, 14);
-            });
+            const c = ri % cols, rr = Math.floor(ri / cols);
+            const lv = ri * LEVELS_PER_REALM + 1; // Sơ Kỳ của cảnh giới này
+            const bx = -pw / 2 + 20 + bw / 2 + c * (bw + gap), by = ph / 2 - 124 - rr * rowH;
+            mkButton(ov, r.name, bx, by, bw, 46, '#2a3448', () => {
+                ov.destroy();
+                onStart('dev:' + lv + ':' + charId);
+            }, P ? 16 : 18);
         });
         // vượt Độ Kiếp: vào thẳng Độ Kiếp Đại Viên Mãn rồi phi thăng luôn
         const lvFinal = (REALMS.length - 1) * LEVELS_PER_REALM + LEVELS_PER_REALM;
@@ -391,7 +378,7 @@ export class SelectScreen {
         const c = getCharacter(run.char);
         const lv = run.level || 1, rk = Math.min(REALMS.length - 1, run.realm || 0);
         mkLabel(ov, c.name, 22, WHITE, 0, ph / 2 - 84, { bold: true });
-        const info = REALMS[rk].name + ' · ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + ')   ·   ' + fmtTime(run.time || 0) + '   ·   Diệt ' + (run.kills || 0);
+        const info = REALMS[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + '), đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
         mkLabel(ov, info, P ? 13 : 18, hex(REALMS[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
         mkButton(ov, 'Tiếp tục tu luyện', 0, -24, Math.min(320, pw - 40), 56, '#2f6b4a', () => onStart('__continue__'), P ? 16 : 21);
         mkButton(ov, 'Bỏ ván này (không nhận vàng)', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
@@ -476,7 +463,7 @@ export class SelectScreen {
             sg.fill();
         }
         yy -= 3 * 20 + 26;
-        mkLabel(card, 'Đánh thường: ' + c.basicName + '   ·   Chiêu: ' + c.skillName, 14, hex('#ffd76a'), 0, yy);
+        mkLabel(card, 'Đánh thường: ' + c.basicName, 14, hex('#ffd76a'), 0, yy);
 
         const by = -ch / 2 + 36;
         if (unlocked) {
@@ -485,10 +472,10 @@ export class SelectScreen {
             mkButton(card, 'XEM TRƯỚC', -(cw - 60) / 2 + pw / 2, by, pw, 52, '#3a4a78', () => this.openPreview(c), 18);
             mkButton(card, 'BẮT ĐẦU TU LUYỆN', (cw - 60) / 2 - sw / 2, by, sw, 52, '#2f6b4a', start, 20);
         } else if (!c.available) {
-            mkButton(card, 'SẮP RA MẮT · ' + c.price + ' vàng', 0, by, cw - 60, 52, '#444', () => { }, 18, false);
+            mkButton(card, 'SẮP RA MẮT (' + c.price + ' vàng)', 0, by, cw - 60, 52, '#444', () => { }, 18, false);
         } else {
             const canBuy = Save.data.gold >= c.price;
-            mkButton(card, 'MỞ KHOÁ · ' + c.price + ' vàng', 0, by, cw - 60, 52, '#8a6a20', () => {
+            mkButton(card, 'MỞ KHOÁ (' + c.price + ' vàng)', 0, by, cw - 60, 52, '#8a6a20', () => {
                 if (Save.data.gold < c.price) return;
                 Save.data.gold -= c.price;
                 Save.data.unlocked.push(c.id);
@@ -496,10 +483,7 @@ export class SelectScreen {
                 onStart('__refresh__');
             }, 19, canBuy);
         }
-        // màn ngang: bấm thẻ cũng vào ván. Màn dọc: chỉ nút BẮT ĐẦU TU LUYỆN mới vào ván
-        if (unlocked && !this.portrait) {
-            card.on(Node.EventType.TOUCH_END, () => onStart(c.id), this);
-        }
+        // chỉ nút BẮT ĐẦU TU LUYỆN mới vào ván (bấm vào thẻ không làm gì)
         return card;
     }
 

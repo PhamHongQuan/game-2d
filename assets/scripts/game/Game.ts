@@ -1,10 +1,10 @@
 import { Node, Graphics, Color, Label, Sprite, UITransform, input, Input, EventKeyboard, KeyCode, EventTouch, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, arcPath, WHITE } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, TIER_HP, TIER_DMG, TIER_GOLD } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
 import { REALMS, STAGES, realmOfLevel, stageOfLevel, xpForLevel } from '../data/Realms';
 import type { CharacterDef } from '../data/Characters';
-import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef } from '../data/Enemies';
+import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
 import type { EnemyDef } from '../data/Enemies';
 import { Art, makePalette } from './Art';
@@ -16,7 +16,7 @@ import { Audio } from '../core/Audio';
 import { Obstacles, isSolid } from './Obstacles';
 import { Avatar } from './Avatar';
 import { hash2, collectDecor, setWorldSeed, biomeAt, waterTile, groundTile, meadowAt, inDeepWater, DETAIL, BIOME_FOREST, BIOME_NAMES, TILE } from './World';
-import { SKILLS, Skill, SkillDef, getSkillDef } from './Skills';
+import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
 import type { Enemy, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
 
@@ -33,6 +33,8 @@ interface Projectile {
     x: number; y: number; vx: number; vy: number;
     dmg: number; pierce: number; life: number; radius: number;
     hostile: boolean; hit: Set<number>; alive: boolean;
+    trailT?: number; // Phi Kiếm: hẹn giờ thả bóng vệt sáng
+    child?: boolean; // kiếm con tách ra, không tách tiếp
 }
 
 interface Pickup {
@@ -69,18 +71,51 @@ const PROJ_ANGLE: { [k: string]: number } = { sword: -90, orbit: -90, orb: -90, 
 /** key: 'up:<id>' nâng cấp, 'new:<id>' học mới, 'item:<i>' vật phẩm -> dựng lại được khi tải ván đã lưu */
 interface Choice { key: string; title: string; tag: string; desc: string; color: string; kind: string; icon: string; apply: () => void; sub?: () => Choice[]; }
 
-type State = 'play' | 'levelup' | 'pause' | 'story' | 'over';
+type State = 'play' | 'levelup' | 'pause' | 'story' | 'over' | 'offer';
 type StoryId = 'dokiep' | 'tamma' | 'phithang' | 'kiemdao';
 const RUN_SAVE_EVERY = 3; // giây giữa 2 lần tự lưu ván
 const KIEP_WAVES = 9; // Cửu Trọng Thiên Kiếp
 // Kiếm Đạo (chỉ Kiếm Tu): điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
-const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm'];
-const KIEM_DAO_AT = [50, 150, 300, 600]; // điểm cần để lên tầng 1..4
-const KIEM_DAO_DESC = ['', 'Phi Kiếm +10% sát thương', 'Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương Phi Kiếm, tối đa +15%', 'Hồi chiêu -15%'];
-const KIEM_DAO_BEST = 0.02; // bonus vĩnh viễn mỗi tầng đã từng đạt
+const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
+const KIEM_DAO_AT = [25, 70, 140, 260, 450]; // số quái hạ bằng Phi Kiếm cần để lên tầng 1..4
+const KIEM_DAO_DESC = ['', 'Phi Kiếm +10% sát thương', 'Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương Phi Kiếm, tối đa +15%', 'Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm con bay sang quái gần đó; Tuyệt Kỹ tích nhanh gấp đôi'];
+/** màu Phi Kiếm theo tầng Kiếm Đạo (0..4): trắng -> lam nhạt -> lam -> kim -> bạch kim rực */
+const SWORD_TINT = [new Color(255, 255, 255, 255), new Color(205, 240, 255, 255), new Color(150, 215, 255, 255), new Color(255, 236, 160, 255), new Color(255, 250, 235, 255), new Color(255, 214, 110, 255)];
+/** độ dài vệt sáng (giây) sau Phi Kiếm theo tầng */
+const SWORD_TRAIL = [0, 0.1, 0.16, 0.22, 0.3, 0.36];
+const STREAK_MAX = 5; // tầng Kiếm Thế: 5 cú trúng liên tiếp = +15% (tối đa)
+const KIEM_COL = new Color(159, 216, 255, 255);
+/** Tuyệt Kỹ Kiếm Tu — Thiên Kiếm Phá Không: mốc thời gian (giây thật) */
+const REACH = 0.78; // vùng tự nhắm mục tiêu = 78% nửa khung nhìn (xem inReach)
+const ULT_RAISE = 0.3; // nhún người lấy đà -> giơ kiếm lên trời
+const ULT_LAUNCH = 1.15; // phóng kiếm lên trời
+const ULT_RAIN0 = 1.3, ULT_RAIN1 = 3.3; // mưa kiếm
+const ULT_DIVE = 3.35; // bay lên rồi bổ xuống, cự kiếm giáng
+const ULT_IMPACT = 3.6;
+const ULT_END = 4.3;
+const ULT_FALL = 0.22; // thời gian một thanh kiếm rơi từ trời xuống
+const ULT_DARK = new Color(8, 12, 28, 255);
+const ease01 = (k: number) => k * k * (3 - 2 * k);
+const ULT_GOLD = new Color(255, 236, 160, 255);
+const STREAK_GOLD = new Color(255, 215, 90, 255);
 const ASCEND_GOLD = 500;
 const LIGHTNING_COL = new Color(255, 240, 150, 255);
 const HEART_COL = new Color(255, 90, 74, 255); // đỏ quỷ tướng
+const VENOM_COL = new Color(120, 230, 90, 255);
+const VORTEX_COL = new Color(150, 110, 230, 255);
+const ASCEND_COL = new Color(255, 233, 168, 255); // tiên quang
+const DOMAIN_COL = new Color(40, 8, 30, 255); // Ma Vực
+/** Tâm Ma: bộ chiêu luân phiên theo giai đoạn (máu >66%, 33-66%, <33%) */
+const HEART_ROT = [
+    ['slash', 'lightning', 'summon', 'slash', 'lightning'],
+    ['domain', 'slash', 'blink', 'lightning', 'summon', 'slash', 'blink'],
+    ['cross', 'blink', 'domain', 'lightning', 'blink', 'slash', 'summon', 'cross'],
+];
+const HEART_GAP = [3.2, 2.7, 2.1]; // giây giữa hai chiêu
+const HEART_SKILL: { [k: string]: string } = {
+    slash: 'Song Đao Trảm', cross: 'Bát Phương Đao Vực', lightning: 'Tâm Ma Thiên Lôi',
+    summon: 'Tâm Ma Phân Thân', domain: 'Ma Vực Thu Hồn', blink: 'Thuấn Ảnh Sát',
+};
 const BIOME_COLS = [hex('#9fe8a8'), hex('#ffd38a'), hex('#c8ccd8'), hex('#e6f6ff')];
 
 export type ExitAction = 'menu' | 'retry';
@@ -126,6 +161,7 @@ export class Game implements GameApi {
     private moving = false;
     private walkT = 0;
     private iframe = 0;
+    private pullE: Enemy | null = null; private pullT = 0; // Tử Khí Hấp Hồn: bị hút về phía Yêu Vương
     private hurtT = 0;
 
     private hp = 0;
@@ -210,17 +246,45 @@ export class Game implements GameApi {
     private kiemTier = 0; // tầng Kiếm Đạo hiện tại (0..4)
     private swordStreak = 0; // số cú Phi Kiếm trúng liên tiếp (reset khi bị đánh)
     private kiemLabel: Label = null as any;
+    private kiemStatsL: Label = null as any; // bảng chỉ số Kiếm Đạo trên HUD
+    private streakL: Label | null = null; // số chuỗi trúng trên đầu nhân vật (tầng Kiếm Thế)
+    private kiemRing: Graphics | null = null; // vòng kiếm khí quanh người (tầng Kiếm Tâm)
+    private heartSword: Sprite | null = null; // bóng kiếm vàng sau vai (tầng Nhân Kiếm Hợp Nhất)
+    /** thanh Tuyệt Kỹ 0..1 (Kiếm Tu): đầy thì bấm Space / nút tròn để thi triển */
+    private ult = 0;
+    /** mạng phụ (Hồi Sinh Đan) mua bằng vàng trước khi vào trận, tối đa 1 mỗi ván */
+    private extraLife = 0;
+    private lifeL: Label = null as any;
+    private ultBtn: Node | null = null;
+    private ultG: Graphics | null = null;
+    private ultHint: Label | null = null;
+    private ultReadyT = 0;
+    private playerLayerIdx = 0; // thứ tự lớp nhân vật trước khi Tuyệt Kỹ đưa lên trên cùng
+    /** đang thi triển Tuyệt Kỹ: t = giây thật; drops = [x, y, giờ chạm đất, ...] */
+    private ultCast: {
+        t: number; g: Graphics; drops: number[]; spawned: number; total: number;
+        held: Sprite | null; title: Label; sub: Label; tx: number; ty: number; dove: boolean; hit: boolean;
+    } | null = null;
     private tier = 0; // bậc luân hồi (0 = chưa phi thăng lần nào)
     private saveT = RUN_SAVE_EVERY;
     private bossSpawns = 0;
     // ---- cốt truyện Độ Kiếp: 0 chưa, 1 Cửu Trọng Thiên Kiếp, 2 đánh Tâm Ma, 3 đã phi thăng ----
     private arc = 0;
     // trận Tâm Ma: đấu trường tròn riêng (tâm, bán kính, đếm giờ rơi hồi máu); null = đang ở bản đồ thường
-    private arena: { cx: number; cy: number; r: number; healT: number } | null = null;
+    private arena: { cx: number; cy: number; r: number } | null = null;
+    /** Ma Vực của Tâm Ma: bóng tối ép từ mép đấu trường vào, đứng ngoài vòng sáng là mất máu */
+    private domain: { t: number; life: number; dmg: number; hurtT: number } | null = null;
+    /** Tâm Ma hấp hối -> nổ tan -> tiên quang giáng xuống, xong mới hiện bảng Phi Thăng */
+    private dying: {
+        t: number; e: Enemy; popT: number; rayT: number; waveT: number; boom: boolean; beam: boolean; titled: boolean;
+        bx: number; by: number; lx: number; ly: number; g: Graphics; motes: number[]; title: Label[];
+    } | null = null;
+    private bossBarL: Label | null = null;
     private kiepWave = 0;
     private kiepT = 0;
     private storyPending: StoryId | null = null;
     private storyId: StoryId | null = null;
+    private kiemPrev: KiemPreview | null = null; // khung xem trước tầng Kiếm Đạo trong bảng thông báo
     // ---- vòng hồi chiêu trên thanh kỹ năng ----
     private cdSlots: { g: Graphics; s: Skill; size: number }[] = [];
     /** nhấn giữ ô chiêu để xem chi tiết: chiêu đang giữ, thời gian đã giữ, khung chi tiết đang hiện */
@@ -315,20 +379,112 @@ export class Game implements GameApi {
         if (this.dev) this.devRandomSkills();
 
         this.buildHud();
+        this.buildUltButton();
         this.refreshSkillBar();
         this.bindInput();
         if (resume) this.restore(resume);
         else {
-            this.showBanner(REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
+            if (this.dev) this.devWarmup();
+            this.showBanner(REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
             this.saveRun(); // Phi Kiếm đánh thường đã có sẵn; chiêu mới chỉ mở khi lên cấp
+            if (!this.dev) this.openLifeOffer();
         }
+    }
+
+    /**
+     * Chế độ dev: đặt đồng hồ trận về thời điểm người chơi thật thường đạt tới cấp này
+     * (Độ Kiếp Đại Viên Mãn ~ 19 phút, ngay trước thiên kiếp), để máu quái, nhịp sinh quái và loại quái giống thật;
+     * rồi rải sẵn một bầy quái quanh màn hình như đang giữa trận, không phải chờ quái ra từng con.
+     */
+    private devWarmup() {
+        const B = BALANCE;
+        const t = Math.min(B.tribulationAt - 60, (this.level - 1) * 26);
+        this.time = t;
+        this.nextElite = t + 10;
+        this.nextTide = t + B.tideEvery / 2;
+        this.nextBoss = t + 60;
+        const interval = Math.max(B.spawnMin, B.spawnStart - (B.spawnStart - B.spawnMin) * t / B.spawnRamp) / B.spawnMul;
+        const perWave = 1 + Math.floor(t / B.groupEvery);
+        const n = Math.min(120, Math.round(perWave / interval * 8)); // lượng quái sinh ra trong ~8 giây ở nhịp hiện tại
+        const pool = this.currentPool();
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * TAU, r = this.spawnDist() * (0.55 + Math.random() * 0.45);
+            this.spawnEnemy(this.pickDef(pool), false, false, this.px + Math.cos(a) * r, this.py + Math.sin(a) * r);
+        }
+        this.spawnT = interval;
+    }
+
+    /** trước khi vào trận: hỏi có muốn dùng vàng mua 1 Hồi Sinh Đan (thêm 1 mạng) không — mỗi ván 1 lần */
+    private openLifeOffer() {
+        this.state = 'offer';
+        const w = this.w, h = this.h, P = this.portrait, price = BALANCE.lifePrice, gold = Save.data.gold;
+        const ov = mkNode('LifeOffer', this.overlay, 0, 0, w, h);
+        const dim = ov.addComponent(Graphics);
+        dim.fillColor = rgba(4, 6, 12, 200);
+        dim.rect(-w / 2, -h / 2, w, h);
+        dim.fill();
+        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        const pw = Math.min(520, w - 40), ph = P ? 330 : 320, bw = Math.min(210, (pw - 60) / 2);
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), hex('#ff7a8a'), 3);
+        if (Sprites.has('item_heal')) Sprites.make(ov, 'item_heal', 56, 56, 0, ph / 2 - 46);
+        mkLabel(ov, 'HỒI SINH ĐAN', P ? 26 : 32, hex('#ff9aa8'), 0, ph / 2 - 98, { bold: true, outline: true });
+        mkLabel(ov, 'Thêm 1 mạng cho ván này: khi sinh lực về 0, bạn hồi sinh tại chỗ với đầy sinh lực. Chỉ mua được 1 lần, trước khi vào trận.',
+            P ? 15 : 17, rgba(230, 232, 245), 0, ph / 2 - 150, { width: pw - 48 });
+        mkLabel(ov, 'Kho vàng: ' + gold, P ? 15 : 17, hex('#ffd34d'), 0, -ph / 2 + 104, { bold: true });
+        const can = gold >= price;
+        mkButton(ov, can ? 'Mua (' + price + ' vàng)' : 'Không đủ vàng (' + price + ')', -bw / 2 - 10, -ph / 2 + 50, bw, 50, can ? '#2f6b4a' : '#444', () => this.closeLifeOffer(true), P ? 15 : 18, can);
+        mkButton(ov, 'Vào trận luôn', bw / 2 + 10, -ph / 2 + 50, bw, 50, '#3a4466', () => this.closeLifeOffer(false), P ? 15 : 18);
+        if (!P) mkLabel(ov, can ? 'Enter: mua.   Esc: vào trận luôn.' : 'Esc hoặc Enter: vào trận.', 13, rgba(150, 150, 170), 0, -ph / 2 - 18);
+        this.panelNode = ov;
+    }
+
+    private closeLifeOffer(buy: boolean) {
+        if (this.state !== 'offer') return;
+        if (buy) {
+            const price = BALANCE.lifePrice;
+            if (Save.data.gold < price) return;
+            Save.data.gold -= price;
+            Save.save();
+            this.extraLife = 1;
+            Audio.play('heal');
+            this.floatText(this.px, this.py + 60, '+1 MẠNG', hex('#ff9aa8'), 24);
+        } else Audio.play('click');
+        if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
+        this.state = 'play';
+        this.saveRun();
+    }
+
+    /** dùng Hồi Sinh Đan: hồi đầy sinh lực, bất tử chốc lát, đẩy lùi / diệt quái quanh người */
+    private revive() {
+        this.extraLife = 0;
+        this.hp = this.stats.maxHp;
+        this.iframe = 3;
+        const c = hex('#ff9aa8');
+        for (const e of this.enemiesInRadius(this.px, this.py, 280)) {
+            if (e.boss) continue;
+            e.noLoot = true;
+            this.damageEnemy(e, 1e6);
+        }
+        for (const p of this.projectiles) if (p.alive && p.hostile) p.life = 0;
+        this.fx.ring(this.px, this.py, 10, 300, c, 0.8, 8);
+        this.fx.burst(this.px, this.py, c, 50, 320, 4, 0.9);
+        this.fx.spr(RUNEBURST, this.px, this.py, 256, 0.9, { s1: 1.6, tint: c });
+        this.flashT = 0.5;
+        this.flashColor.set(255, 200, 210, 255);
+        this.shake(10);
+        Audio.play('breakthrough');
+        this.showBanner('HỒI SINH', 'Hồi Sinh Đan phát huy dược lực, sinh lực hồi đầy', c);
+        if (this.avatar) this.avatar.lookFlash = 1;
+        this.saveRun();
     }
 
     // =====================================================================
     // Vòng lặp
     // =====================================================================
     update(rawDt: number) {
-        const dt = Math.min(rawDt, 1 / 30);
+        const realDt = Math.min(rawDt, 1 / 30);
+        // cảnh Tâm Ma chết: khựng hình rồi quay chậm (thế giới và hiệu ứng chạy chậm, cảnh quay vẫn theo giờ thật)
+        const dt = this.dying ? realDt * this.deathTimeScale(this.dying.t) : this.ultCast ? realDt * this.ultTimeScale(this.ultCast.t) : realDt;
         if (this.state === 'over') {
             this.fx.update(dt);
             return;
@@ -338,6 +494,7 @@ export class Game implements GameApi {
             this.pressT += dt;
             if (this.pressT >= 0.35) this.showSkillTip(this.pressSkill);
         }
+        if (this.kiemPrev) this.kiemPrev.update(realDt);
         if (this.state !== 'play') return;
 
         this.time += dt;
@@ -358,8 +515,13 @@ export class Game implements GameApi {
         this.updateGround();
         this.updateCanopyFade(dt);
         this.updateHud(dt);
+        this.updateKiemFx(dt);
+        this.drawBossBar();
         this.ambient.setLowHp(this.hp / this.stats.maxHp, dt);
         if (this.arc === 1 && this.state === 'play') this.updateKiep(dt);
+        if (this.dying) this.updateDeath(realDt);
+        if (this.ultCast && this.state === 'play') this.updateUlt(realDt);
+        else if (this.state === 'play') this.gainUlt(dt / 150); // tự tích chậm theo thời gian
 
         if (this.storyPending && this.state === 'play') {
             const id = this.storyPending;
@@ -370,7 +532,7 @@ export class Game implements GameApi {
             this.saveT -= dt;
             if (this.saveT <= 0) this.saveRun();
         }
-        if (this.pendingLevels > 0 && this.state === 'play') {
+        if (this.pendingLevels > 0 && this.state === 'play' && !this.dying && !this.ultCast) {
             this.levelUpDelay -= dt;
             if (this.levelUpDelay <= 0) this.openLevelUp();
         }
@@ -458,8 +620,19 @@ export class Game implements GameApi {
         if (k[KeyCode.KEY_W] || k[KeyCode.ARROW_UP]) my += 1;
         if (k[KeyCode.KEY_S] || k[KeyCode.ARROW_DOWN]) my -= 1;
         if (this.joyActive) { mx += this.joyX; my += this.joyY; }
-        const len = Math.sqrt(mx * mx + my * my);
+        if (this.ultCast) { mx = 0; my = 0; } // đứng yên vận công
+        let len = Math.sqrt(mx * mx + my * my);
         if (len > 1) { mx /= len; my /= len; }
+        // bị Tử Khí Hấp Hồn hút: kéo về phía Yêu Vương bằng 60% tốc chạy, chạy ngược chiều vẫn thoát được
+        if (this.pullT > 0) {
+            this.pullT -= dt;
+            const e = this.pullE;
+            if (e && e.alive && !this.ultCast) {
+                const dx = e.x - this.px, dy = e.y - this.py, d = Math.hypot(dx, dy) || 1;
+                if (d > e.radius + 20) { mx += dx / d * 0.6; my += dy / d * 0.6; }
+            }
+            len = Math.sqrt(mx * mx + my * my);
+        }
         this.moving = len > 0.08;
         const ox = this.px, oy = this.py;
         this.px += mx * this.stats.speed * dt;
@@ -510,7 +683,13 @@ export class Game implements GameApi {
     }
 
     private hurt(d: number) {
-        if (this.iframe > 0 || this.state !== 'play') return;
+        if (this.iframe > 0 || this.state !== 'play' || this.dying) return;
+        if (this.dev) { // chế độ dev: bất tử, chỉ hiện số sát thương để biết đòn có trúng
+            const shown = Math.max(1, Math.round(d - this.stats.armor));
+            if (Math.random() < 0.3) this.floatText(this.px, this.py + 30, '-' + shown + ' (bất tử)', rgba(255, 160, 160), 16);
+            this.iframe = BALANCE.iframe;
+            return;
+        }
         const dmg = Math.max(1, Math.round(d - this.stats.armor));
         this.hp -= dmg;
         this.swordStreak = 0;
@@ -522,6 +701,7 @@ export class Game implements GameApi {
         Audio.play('hurt');
         this.floatText(this.px, this.py + 30, '-' + dmg, hex('#ff5050'), 22);
         if (this.hp <= 0) {
+            if (this.extraLife > 0) { this.revive(); return; }
             this.hp = 0;
             this.finish('dead');
         }
@@ -557,7 +737,7 @@ export class Game implements GameApi {
         this.hp = this.stats.maxHp;
         const R = REALMS[this.realm];
         const c = this.realmCols[this.realm];
-        this.showBanner('ĐỘT PHÁ · ' + R.name.toUpperCase(), R.desc, c);
+        this.showBanner('ĐỘT PHÁ ' + R.name.toUpperCase(), R.desc, c);
         Audio.play('breakthrough');
         if (this.realm >= 2) Audio.play('lightning');
         this.flashT = 0.6;
@@ -618,7 +798,7 @@ export class Game implements GameApi {
         this.spawnT -= dt;
         if (this.spawnT <= 0) {
             const B = BALANCE;
-            this.spawnT = Math.max(B.spawnMin, B.spawnStart - (B.spawnStart - B.spawnMin) * t / B.spawnRamp);
+            this.spawnT = Math.max(B.spawnMin, B.spawnStart - (B.spawnStart - B.spawnMin) * t / B.spawnRamp) / B.spawnMul;
             if (this.arc === 1) this.spawnT *= 2; // đang độ kiếp: quái thưa hơn để còn né lôi
             const n = 1 + Math.floor(t / B.groupEvery);
             const pool = this.currentPool();
@@ -705,7 +885,7 @@ export class Game implements GameApi {
         let hp = def.hp * hpScale;
         if (elite) hp *= 7;
         if (boss) hp = def.bossKind === 'heart'
-            ? def.hp * (1 + t / 900) * (1 + this.bossKills * 0.25)
+            ? def.hp * BALANCE.finalBossHp * (1 + t / 900) * (1 + this.bossKills * 0.25)
             : def.hp * (1 + this.bossKills * 0.9) * (1 + t / 600);
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai hơn
         const e: Enemy = {
@@ -758,40 +938,383 @@ export class Game implements GameApi {
         }
     }
 
-    /** chiêu riêng của Huyết Nhãn Ma Vương (gọi Huyết Bức) và Tâm Ma (thiên lôi + gọi yêu thú tinh anh) */
-    private bossSpecial(e: Enemy) {
-        const t = this.time;
-        const heart = e.def.bossKind === 'heart';
-        const rage = heart && e.hp < e.maxHp * 0.5; // dưới nửa máu: cuồng hoá
-        if (!(e.hitT['_sum'] > 0)) e.hitT['_sum'] = t + 6;
-        if (!(e.hitT['_st'] > 0)) e.hitT['_st'] = t + 3;
-        if (t >= e.hitT['_sum']) {
-            e.hitT['_sum'] = t + (heart ? (rage ? 10 : 14) : 10);
-            const n = heart ? 4 : 8;
-            const pool = this.currentPool();
-            for (let i = 0; i < n; i++) {
-                const a = i * TAU / n;
-                const def = heart ? this.pickDef(pool) : ENEMIES[1];
-                this.spawnEnemy(def, heart, false, e.x + Math.cos(a) * 110, e.y + Math.sin(a) * 110);
+    /** cảnh báo đường lao (vạch sáng đậm dần) rồi lao theo hướng người chơi lúc hết giờ */
+    private chargeAt(e: Enemy, warn: number, dur: number, col: Color) {
+        e.hitT['_root'] = this.time + warn;
+        this.fx.add(warn, (g, k) => {
+            const tx = this.px - e.x, ty = this.py - e.y, d = Math.hypot(tx, ty) || 1;
+            g.lineWidth = 4 + 8 * k;
+            g.strokeColor = this.fx.col(col, 70 + 150 * k);
+            g.moveTo(e.x, e.y);
+            g.lineTo(e.x + tx / d * 460, e.y + ty / d * 460);
+            g.stroke();
+        }, () => {
+            if (!e.alive || this.state !== 'play') return;
+            const tx = this.px - e.x, ty = this.py - e.y, d = Math.hypot(tx, ty) || 1;
+            e.dashT = dur; e.dashX = tx / d; e.dashY = ty / d;
+            this.fx.ring(e.x, e.y, 10, 90, col, 0.4, 5);
+            Audio.play('slash');
+        });
+    }
+
+    /** vũng độc: đứng trong vũng thì mất máu theo nhịp */
+    private addPool(x: number, y: number, r: number, life: number, dmg: number, col: Color) {
+        let next = 0;
+        this.fx.add(life, (g, k) => {
+            const a = k < 0.1 ? k / 0.1 : k > 0.85 ? (1 - k) / 0.15 : 1;
+            g.fillColor = this.fx.col(col, 70 * a);
+            g.circle(x, y, r); g.fill();
+            g.lineWidth = 3;
+            g.strokeColor = this.fx.col(col, 170 * a);
+            g.circle(x, y, r * (0.92 + 0.08 * Math.sin(this.time * 6))); g.stroke();
+            if (Math.random() < 0.25) this.fx.particle(x + (Math.random() - 0.5) * r * 1.4, y + (Math.random() - 0.5) * r, 0, 30, 0.6, 3, col, 0);
+            if (this.time >= next && Math.hypot(this.px - x, this.py - y) < r + PLAYER_R * 0.5) {
+                next = this.time + 0.5;
+                this.hurt(dmg);
             }
-            this.fx.ring(e.x, e.y, 20, 160, hex(e.def.c1), 0.5, 6);
-            this.floatText(e.x, e.y + e.radius + 40, heart ? 'Tâm Ma phân thân!' : 'Huyết Bức hộ giá!', hex(e.def.c1), 22);
+        });
+    }
+
+    /** sau `t` giây (theo nhịp trận) chạy f, nếu Yêu Vương còn sống và trận đang đánh */
+    private later(e: Enemy, t: number, f: () => void) {
+        this.fx.add(t, () => { }, () => { if (e.alive && this.state === 'play') f(); });
+    }
+
+    /** một chiêu của Yêu Vương: hiện tên chiêu trên đầu rồi thi triển (dx, dy: hướng tới người chơi) */
+    private bossSkill(e: Enemy, sk: string, dx: number, dy: number) {
+        const col = hex(e.def.c1), t = this.time, n = BALANCE.bossOrbs + this.bossKills * 2;
+        const aim = Math.atan2(dy, dx);
+        this.floatText(e.x, e.y + e.radius + 64, BOSS_SKILL_NAME[sk] || sk, col, 24);
+        switch (sk) {
+            case 'fireRing': // vòng hoả châu toả ra
+                this.orbRing(e, n, Math.random() * TAU, 150);
+                Audio.play('orb');
+                break;
+            case 'hellCircle': { // vòng lửa bao quanh người chơi, chỉ giữa vòng là an toàn
+                const cx = this.px, cy = this.py, m = 10;
+                for (let i = 0; i < m; i++) {
+                    const a = i * TAU / m;
+                    this.addStrike(cx + Math.cos(a) * 165, cy + Math.sin(a) * 165, 56, 1.1, e.dmg * 1.2, false, col, 'boom');
+                }
+                break;
+            }
+            case 'breath': { // phun lửa hình nón về phía người chơi, đứng tại chỗ khi phun
+                e.hitT['_root'] = t + 1.5;
+                this.fx.add(0.35, (g, k) => { // báo trước: hình nón đỏ nhạt
+                    g.fillColor = this.fx.col(col, 30 + 60 * k);
+                    g.moveTo(e.x, e.y);
+                    g.lineTo(e.x + Math.cos(aim - 0.45) * 420, e.y + Math.sin(aim - 0.45) * 420);
+                    g.lineTo(e.x + Math.cos(aim + 0.45) * 420, e.y + Math.sin(aim + 0.45) * 420);
+                    g.close(); g.fill();
+                });
+                for (let i = 0; i < 16; i++) {
+                    this.later(e, 0.35 + i * 0.065, () => {
+                        for (let j = 0; j < 2; j++) {
+                            const a = aim + (Math.random() * 2 - 1) * 0.45;
+                            this.spawnProjectile({ kind: 'bossorb', x: e.x, y: e.y, angle: a, speed: 230 + Math.random() * 60, dmg: e.dmg * BALANCE.bossOrbDmg, pierce: 0, life: 2.2, radius: 9, hostile: true });
+                        }
+                        if (i % 4 === 0) Audio.play('orb', 0.5);
+                    });
+                }
+                break;
+            }
+            case 'meteor': // thiên hoả rơi vào chỗ người chơi đang đứng và quanh đó
+                for (let i = 0; i < 5; i++) {
+                    const a = Math.random() * TAU, d = i === 0 ? 0 : 70 + Math.random() * 110;
+                    this.addStrike(this.px + Math.cos(a) * d, this.py + Math.sin(a) * d, 74, 0.95 + i * 0.18, e.dmg * 1.3, false, col, 'boom');
+                }
+                break;
+            case 'scythe': // lưỡi hái quét hình quạt 5 nhát
+                e.hitT['_root'] = t + 1.05;
+                for (let i = -2; i <= 2; i++) this.addSlash(e.x, e.y, aim + i * 0.3, 380, 26, 0.8, e.dmg * 1.3, col);
+                break;
+            case 'shadowStep': { // tan vào khói, hiện ra cạnh người chơi rồi lao tới
+                this.fx.spr(SMOKE, e.x, e.y, 192, 0.6);
+                const a = Math.random() * TAU;
+                e.x = this.px + Math.cos(a) * 230; e.y = this.py + Math.sin(a) * 230;
+                e.node.setPosition(e.x, e.y);
+                this.fx.spr(SMOKE, e.x, e.y, 192, 0.6);
+                this.fx.ring(e.x, e.y, 10, 140, col, 0.45, 6);
+                Audio.play('impact');
+                this.chargeAt(e, 0.55, 0.5, col);
+                break;
+            }
+            case 'raiseDead': // gọi Cương Thi đội đất chui lên quanh người chơi
+                for (let i = 0; i < 4; i++) {
+                    const a = i * TAU / 4 + Math.random() * 0.5;
+                    const x = this.px + Math.cos(a) * 250, y = this.py + Math.sin(a) * 250;
+                    this.fx.spr(SMOKE, x, y, 128, 0.6);
+                    this.fx.ring(x, y, 6, 70, col, 0.4, 4);
+                    const m = this.spawnEnemy(ENEMIES[2], false, false, x, y);
+                    if (m) m.noLoot = true;
+                }
+                Audio.play('boss', 0.5);
+                break;
+            case 'soulSpiral': { // 3 vòng huyết châu lệch góc nối nhau thành xoắn ốc
+                const off = Math.random() * TAU;
+                for (let k = 0; k < 3; k++) this.later(e, 0.01 + k * 0.22, () => this.orbRing(e, Math.max(8, n - 2), off + k * 0.22, 165));
+                break;
+            }
+            case 'stomp': // dậm chân: cả vùng quanh Ngưu Ma rung chuyển
+                e.hitT['_root'] = t + 1.2;
+                this.addStrike(e.x, e.y, 210, 1.0, e.dmg * 1.4, false, col, 'boom');
+                this.later(e, 1.0, () => { this.shake(14); this.fx.ring(e.x, e.y, 30, 340, col, 0.6, 8); });
+                break;
+            case 'charge3': // ba lần húc liên tiếp, mỗi lần ngắm lại
+                for (let i = 0; i < 3; i++) this.later(e, 0.01 + i * 1.0, () => this.chargeAt(e, 0.45, 0.45, col));
+                e.shootT += 2; // chiêu dài, nghỉ thêm
+                break;
+            case 'venom': // phun 3 cục độc, rơi xuống thành vũng độc
+                for (let i = 0; i < 3; i++) {
+                    const a = Math.random() * TAU, d = i === 0 ? 0 : 80 + Math.random() * 90;
+                    const x = this.px + Math.cos(a) * d, y = this.py + Math.sin(a) * d;
+                    this.fx.add(0.9, (g, k) => {
+                        g.lineWidth = 2;
+                        g.strokeColor = this.fx.col(VENOM_COL, 120 + 120 * k);
+                        g.circle(x, y, 72); g.stroke();
+                        g.fillColor = this.fx.col(VENOM_COL, 30 + 50 * k);
+                        g.circle(x, y, 72 * k); g.fill();
+                        // cục độc bay vòng cung từ miệng rắn
+                        const bx = e.x + (x - e.x) * k, by = e.y + (y - e.y) * k + Math.sin(k * Math.PI) * 140;
+                        g.fillColor = this.fx.col(VENOM_COL, 255);
+                        g.circle(bx, by, 10); g.fill();
+                    }, () => {
+                        if (this.state !== 'play') return;
+                        this.fx.burst(x, y, VENOM_COL, 14, 200, 4, 0.5);
+                        this.addPool(x, y, 72, 5, e.dmg * 0.5, VENOM_COL);
+                    });
+                }
+                Audio.play('orb');
+                break;
+            case 'fangs': // 3 loạt độc nha bắn thẳng vào người chơi
+                for (let v = 0; v < 3; v++) {
+                    this.later(e, 0.01 + v * 0.35, () => {
+                        const a0 = Math.atan2(this.py - e.y, this.px - e.x);
+                        for (let j = -2; j <= 2; j++) this.spawnProjectile({ kind: 'bossorb', x: e.x, y: e.y, angle: a0 + j * 0.12, speed: 330, dmg: e.dmg * BALANCE.bossOrbDmg, pierce: 0, life: 3, radius: 8, hostile: true });
+                        Audio.play('orb', 0.6);
+                    });
+                }
+                break;
+            case 'twinSpin': { // hai đầu rồng xoay vòng phun châu theo 4 tay xoắn
+                e.hitT['_root'] = t + 2.5;
+                const a0 = Math.random() * TAU;
+                for (let i = 0; i < 16; i++) {
+                    this.later(e, 0.01 + i * 0.15, () => {
+                        for (let j = 0; j < 4; j++) this.spawnProjectile({ kind: 'bossorb', x: e.x, y: e.y, angle: a0 + i * 0.26 + j * Math.PI / 2, speed: 150, dmg: e.dmg * BALANCE.bossOrbDmg, pierce: 0, life: 5, radius: 9, hostile: true });
+                        if (i % 3 === 0) Audio.play('orb', 0.4);
+                    });
+                }
+                e.shootT += 1;
+                break;
+            }
+            case 'tideCross': // sóng nước chém hình chữ thập, rồi chữ X
+                e.hitT['_root'] = t + 1.9;
+                for (let k = 0; k < 4; k++) this.addSlash(e.x, e.y, k * Math.PI / 2, 700, 30, 0.9, e.dmg * 1.3, col);
+                this.later(e, 0.7, () => { for (let k = 0; k < 4; k++) this.addSlash(e.x, e.y, Math.PI / 4 + k * Math.PI / 2, 700, 30, 0.9, e.dmg * 1.3, col); });
+                break;
+            case 'boneSpikes': // 3 hàng gai xương trồi lên nối tiếp từ chân rồng về phía người chơi
+                e.hitT['_root'] = t + 1.4;
+                for (const da of [-0.5, 0, 0.5]) {
+                    for (let j = 1; j <= 7; j++) {
+                        const r = j * 70;
+                        this.addStrike(e.x + Math.cos(aim + da) * r, e.y + Math.sin(aim + da) * r, 40, 0.6 + j * 0.08, e.dmg * 1.2, false, col, 'spike');
+                    }
+                }
+                break;
+            case 'soulVortex': // xoáy tử khí hút người chơi về phía rồng, hết xoáy thì nổ vòng cốt châu
+                e.hitT['_root'] = t + 2.8;
+                this.pullE = e; this.pullT = 2.5;
+                this.fx.add(2.5, (g, k) => {
+                    for (let i = 0; i < 3; i++) {
+                        const a = this.time * 3 + i * TAU / 3;
+                        g.lineWidth = 5;
+                        g.strokeColor = this.fx.col(VORTEX_COL, 160 * (1 - k * 0.5));
+                        arcPath(g, e.x, e.y, 120 + 60 * Math.sin(this.time * 2 + i), a, a + 1.6, 12);
+                        g.stroke();
+                    }
+                    if (Math.random() < 0.6) {
+                        const a = Math.random() * TAU, r = 260 + Math.random() * 120;
+                        this.fx.particle(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, -Math.cos(a) * r * 1.6, -Math.sin(a) * r * 1.6, 0.5, 3, VORTEX_COL, 0);
+                    }
+                }, () => {
+                    if (!e.alive || this.state !== 'play') return;
+                    this.orbRing(e, n + 4, Math.random() * TAU, 190);
+                    this.fx.ring(e.x, e.y, 20, 260, VORTEX_COL, 0.5, 8);
+                    this.shake(8);
+                });
+                Audio.play('thunder', 0.6);
+                e.shootT += 1;
+                break;
         }
-        if (heart && t >= e.hitT['_st']) {
-            e.hitT['_st'] = t + (rage ? 2.2 : 3.4);
-            const n = rage ? 5 : 3;
+    }
+
+    /**
+     * Tâm Ma: 3 giai đoạn theo máu. Mỗi lần sang giai đoạn mới thì bất tử một lúc, phát sóng chấn và đổi bộ chiêu.
+     * Chiêu dùng luân phiên (HEART_ROT), mỗi chiêu hiện tên trên đầu và có báo trước trên mặt đất.
+     */
+    private heartAI(e: Enemy) {
+        const t = this.time;
+        const ratio = e.hp / e.maxHp;
+        const phase = ratio > 0.66 ? 1 : ratio > 0.33 ? 2 : 3;
+        if (!(e.hitT['_ph'] > 0)) {
+            // mới vào trận (hoặc vừa tải lại): giai đoạn theo máu hiện tại, không diễn lại cảnh chuyển giai đoạn
+            e.hitT['_ph'] = phase; e.hitT['_si'] = 0; e.hitT['_sk'] = t + 2.5;
+        }
+        if (phase > e.hitT['_ph']) {
+            e.hitT['_ph'] = phase;
+            e.hitT['_inv'] = t + BALANCE.finalBossInvuln;
+            e.hitT['_sk'] = t + BALANCE.finalBossInvuln + 0.6;
+            e.hitT['_si'] = 0;
+            this.showBanner(phase === 2 ? 'TÂM MA CUỒNG HOÁ' : 'TÂM MA NHẬP MA',
+                phase === 2 ? 'Giai đoạn 2/3: Ma Vực mở ra' : 'Giai đoạn 3/3: một mất một còn', HEART_COL);
+            Audio.play('boss');
+            this.shake(12);
+            this.flashT = 0.5;
+            this.flashColor.set(HEART_COL.r, HEART_COL.g, HEART_COL.b, 255);
+            this.fx.ring(e.x, e.y, 30, 380, HEART_COL, 0.7, 10);
+            this.fx.spr(RUNEBURST, e.x, e.y, 256, 0.9, { s1: 1.6, tint: HEART_COL });
+            // sóng chấn: đứng gần thì bị hất văng và mất máu
+            const dx = this.px - e.x, dy = this.py - e.y, d = Math.hypot(dx, dy) || 1;
+            if (d < 220) { this.hurt(e.dmg); this.px += dx / d * 120; this.py += dy / d * 120; }
+        }
+        if (e.hitT['_inv'] > t && !(e.hitT['_ifx'] > t)) { // vầng bất tử
+            e.hitT['_ifx'] = t + 0.25;
+            this.fx.ring(e.x, e.y, e.radius, e.radius + 50, ASCEND_COL, 0.3, 4);
+        }
+        if (t < e.hitT['_sk'] || e.dashT > 0 || e.hitT['_root'] > t) return;
+        const rot = HEART_ROT[phase - 1];
+        let sk = rot[e.hitT['_si'] % rot.length];
+        e.hitT['_si']++;
+        if (sk === 'domain' && (this.domain || !this.arena)) sk = 'lightning';
+        e.hitT['_sk'] = t + HEART_GAP[phase - 1];
+        this.heartSkill(e, sk, phase);
+    }
+
+    private heartSkill(e: Enemy, sk: string, phase: number) {
+        this.floatText(e.x, e.y + e.radius + 64, HEART_SKILL[sk], HEART_COL, 26);
+        const aim = Math.atan2(this.py - e.y, this.px - e.x);
+        if (sk === 'slash' || sk === 'cross') {
+            // song đao: 2 nhát chéo về phía người chơi; bát phương: 8 nhát toả quanh thân
+            const rays: number[] = [];
+            if (sk === 'cross') for (let k = 0; k < 8; k++) rays.push(aim + k * Math.PI / 4);
+            else rays.push(aim - 0.22, aim + 0.22);
+            const warn = phase === 3 ? 0.7 : 0.9;
+            e.hitT['_root'] = this.time + warn + 0.25;
+            for (const a of rays) this.addSlash(e.x, e.y, a, 640, 36, warn, e.dmg * 1.5);
+        } else if (sk === 'lightning') {
+            const n = 2 + phase * 2;
             for (let i = 0; i < n; i++) {
-                const a = Math.random() * TAU, d = i === 0 ? 0 : 60 + Math.random() * 140;
+                const a = Math.random() * TAU, d = i === 0 ? 0 : 60 + Math.random() * 160;
                 this.addStrike(this.px + Math.cos(a) * d, this.py + Math.sin(a) * d, 64, 1.0 + i * 0.12, e.dmg * 1.2, false, HEART_COL);
             }
+        } else if (sk === 'summon') {
+            // phân thân: yêu thú tinh anh, chết không rớt gì (tránh thành nguồn đan dược / vàng)
+            const n = 2 + phase, pool = this.currentPool();
+            for (let i = 0; i < n; i++) {
+                const a = i * TAU / n;
+                const m = this.spawnEnemy(this.pickDef(pool), true, false, e.x + Math.cos(a) * 110, e.y + Math.sin(a) * 110);
+                if (m) m.noLoot = true;
+            }
+            this.fx.ring(e.x, e.y, 20, 160, HEART_COL, 0.5, 6);
+        } else if (sk === 'domain') {
+            this.startDomain(phase === 3 ? 6.5 : 5.5, e.dmg * 0.7);
+        } else if (sk === 'blink') {
+            // tan vào khói, hiện ra cạnh người chơi, khựng lại một nhịp rồi lao tới
+            this.fx.spr(SMOKE, e.x, e.y, 192, 0.6);
+            const a = Math.random() * TAU;
+            let nx = this.px + Math.cos(a) * 240, ny = this.py + Math.sin(a) * 240;
+            const A = this.arena;
+            if (A) {
+                const dx = nx - A.cx, dy = ny - A.cy, d = Math.hypot(dx, dy), m = A.r - e.radius;
+                if (d > m) { nx = A.cx + dx / d * m; ny = A.cy + dy / d * m; }
+            }
+            e.x = nx; e.y = ny;
+            e.node.setPosition(nx, ny);
+            this.fx.spr(SMOKE, nx, ny, 192, 0.6);
+            this.fx.ring(nx, ny, 10, 140, HEART_COL, 0.45, 6);
+            Audio.play('impact');
+            const warn = phase === 3 ? 0.4 : 0.55;
+            e.hitT['_root'] = this.time + warn;
+            this.fx.add(warn, (g, k) => {
+                const tx = this.px - e.x, ty = this.py - e.y, d = Math.hypot(tx, ty) || 1;
+                g.lineWidth = 3 + 5 * k;
+                g.strokeColor = this.fx.col(HEART_COL, 80 + 150 * k);
+                g.moveTo(e.x, e.y);
+                g.lineTo(e.x + tx / d * 420, e.y + ty / d * 420);
+                g.stroke();
+            }, () => {
+                if (!e.alive || this.state !== 'play') return;
+                const tx = this.px - e.x, ty = this.py - e.y, d = Math.hypot(tx, ty) || 1;
+                e.dashT = 0.5; e.dashX = tx / d; e.dashY = ty / d;
+                Audio.play('slash');
+                if (phase === 3) this.orbRing(e, 12, Math.random() * TAU, 170);
+            });
         }
+    }
+
+    /** nhát đao dài: dải đỏ báo trước đậm dần, hết giờ thì chém; người chơi đứng trong dải thì trúng */
+    private addSlash(x: number, y: number, a: number, len: number, hw: number, warn: number, dmg: number, col: Color = HEART_COL) {
+        const cx = Math.cos(a), cy = Math.sin(a), nx = -cy, ny = cx;
+        const quad = (g: Graphics, w: number) => {
+            g.moveTo(x + nx * w, y + ny * w);
+            g.lineTo(x + cx * len + nx * w, y + cy * len + ny * w);
+            g.lineTo(x + cx * len - nx * w, y + cy * len - ny * w);
+            g.lineTo(x - nx * w, y - ny * w);
+            g.close();
+        };
+        const fx = this.fx;
+        fx.add(warn, (g, k) => {
+            g.fillColor = fx.col(col, 35 + 50 * k);
+            quad(g, hw); g.fill();
+            g.fillColor = fx.col(col, 140 + 90 * k);
+            quad(g, Math.max(1, hw * k)); g.fill();
+        }, () => {
+            if (this.state === 'over' || this.dying) return;
+            Audio.play('slash');
+            this.shake(5);
+            fx.add(0.3, (g, k) => {
+                g.fillColor = fx.col(col, 200 * (1 - k));
+                quad(g, hw * 1.6 * (1 - k) + 1); g.fill();
+                g.fillColor = fx.col(WHITE, 255 * (1 - k));
+                quad(g, hw * 0.5 * (1 - k) + 1); g.fill();
+            });
+            const px = this.px - x, py = this.py - y;
+            const along = px * cx + py * cy, side = Math.abs(px * nx + py * ny);
+            if (along > -PLAYER_R && along < len && side < hw + PLAYER_R * 0.5) this.hurt(dmg);
+        });
+    }
+
+    /** Ma Vực: bóng tối ép từ mép đấu trường vào còn nửa bán kính, giữ một lúc rồi rút; đứng ngoài vòng sáng thì mất máu */
+    private startDomain(life: number, dmg: number) {
+        const A = this.arena;
+        if (!A) return;
+        this.domain = { t: 0, life, dmg, hurtT: 0.6 };
+        Audio.play('thunder');
+        this.fx.add(life, (g, k) => {
+            const rr = this.domainR(k * life, life);
+            g.lineWidth = A.r - rr + 90;
+            g.strokeColor = this.fx.col(DOMAIN_COL, 200);
+            g.circle(A.cx, A.cy, (A.r + 90 + rr) / 2);
+            g.stroke();
+            g.lineWidth = 5;
+            g.strokeColor = this.fx.col(HEART_COL, 230);
+            g.circle(A.cx, A.cy, rr);
+            g.stroke();
+        });
+    }
+
+    /** bán kính vùng an toàn của Ma Vực tại thời điểm t (thu vào 1,5 giây, giữ, nhả ra 0,6 giây cuối) */
+    private domainR(t: number, life: number): number {
+        const A = this.arena!;
+        const k = t < 1.5 ? t / 1.5 : t > life - 0.6 ? Math.max(0, (life - t) / 0.6) : 1;
+        return A.r * (1 - 0.5 * k);
     }
 
     /**
      * Lôi kích có báo trước: vòng sáng trên mặt đất lớn dần, hết giờ thì thiên lôi đánh xuống.
      * Người chơi đứng trong vòng thì mất máu; hitEnemies = lôi kiếp cũng đánh cả yêu thú.
      */
-    private addStrike(x: number, y: number, r: number, delay: number, dmg: number, hitEnemies: boolean, col: Color) {
+    private addStrike(x: number, y: number, r: number, delay: number, dmg: number, hitEnemies: boolean, col: Color, style: 'bolt' | 'boom' | 'spike' = 'bolt') {
         const fx = this.fx;
         fx.add(delay, (gr, k) => {
             gr.fillColor = fx.col(col, 25 + 70 * k);
@@ -803,13 +1326,21 @@ export class Game implements GameApi {
             gr.stroke();
         }, () => {
             if (this.state === 'over') return;
-            fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x + (Math.random() - 0.5) * 40, y + 240, x, y], WHITE, 0.3, 5);
-            fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x, y], col, 0.25, 3);
+            if (style === 'bolt') {
+                fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x + (Math.random() - 0.5) * 40, y + 240, x, y], WHITE, 0.3, 5);
+                fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x, y], col, 0.25, 3);
+                Audio.play('lightning');
+            } else if (style === 'boom') {
+                fx.spr(ROCK, x, y, Math.max(96, r * 1.6), 0.6);
+                Audio.play('impact', 0.7);
+            } else { // gai xương trồi lên
+                fx.spr('proj_sword', x, y + 16, 56, 0.4, { s1: 1.2, tint: col });
+                if (Math.random() < 0.4) Audio.play('impact', 0.4);
+            }
             fx.flash(x, y + 4, r * 0.8, col, 0.25);
             fx.ring(x, y, 8, r * 1.2, col, 0.35, 5);
             fx.burst(x, y, col, 10, 240, 3, 0.4);
-            Audio.play('lightning');
-            this.shake(3);
+            this.shake(style === 'spike' ? 1.5 : 3);
             const dx = this.px - x, dy = this.py - y;
             if (dx * dx + dy * dy < (r + PLAYER_R * 0.5) * (r + PLAYER_R * 0.5)) this.hurt(dmg + this.stats.armor);
             if (hitEnemies) for (const en of this.enemiesInRadius(x, y, r)) if (!en.boss) this.damageEnemy(en, 400);
@@ -857,7 +1388,9 @@ export class Game implements GameApi {
     /** vào trận Tâm Ma: đấu trường tròn quanh chỗ đứng hiện tại, ẩn bản đồ thường */
     private enterArena() {
         const R = 460;
-        this.arena = { cx: this.px, cy: this.py, r: R, healT: 8 };
+        this.arena = { cx: this.px, cy: this.py, r: R };
+        // trận Tâm Ma không có vật phẩm: dọn sạch đồ còn nằm trên đất
+        for (const p of this.pickups) if (p.alive) { p.alive = false; p.node.active = false; this.pickupPool[p.kind].push(p.node); }
         this.obstacles.clear();
         for (const n of [this.groundLayer, this.detailLayer, this.decorLayer, this.frontLayer]) if (n) n.active = false;
         const g = this.groundG;
@@ -871,7 +1404,7 @@ export class Game implements GameApi {
         g.circle(this.px, this.py, R); g.stroke();
     }
 
-    /** trong đấu trường: người chơi và quái không ra khỏi vòng; cứ mỗi 12 giây rơi một Hồi Nguyên Đan */
+    /** trong đấu trường: người chơi và quái không ra khỏi vòng; Ma Vực của Tâm Ma gây sát thương ngoài vòng sáng */
     private updateArena(dt: number) {
         const A = this.arena!;
         const inside = (x: number, y: number, pad: number): [number, number] => {
@@ -883,11 +1416,14 @@ export class Game implements GameApi {
             if (!e.alive) continue;
             [e.x, e.y] = inside(e.x, e.y, e.radius);
         }
-        A.healT -= dt;
-        if (A.healT <= 0 && this.state === 'play') {
-            A.healT = 12;
-            const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * A.r * 0.6;
-            this.spawnPickup('heal', 0, A.cx + Math.cos(a) * d, A.cy + Math.sin(a) * d);
+        if (this.domain) {
+            const D = this.domain;
+            D.t += dt;
+            if (D.t >= D.life) this.domain = null;
+            else if (Math.hypot(this.px - A.cx, this.py - A.cy) > this.domainR(D.t, D.life)) {
+                D.hurtT -= dt;
+                if (D.hurtT <= 0) { D.hurtT = 0.5; this.hurt(D.dmg); }
+            } else D.hurtT = Math.min(D.hurtT, 0.25);
         }
     }
 
@@ -898,7 +1434,7 @@ export class Game implements GameApi {
         const d = this.arena ? this.arena.r * 0.45 : this.spawnDist() * 0.6;
         const e = this.spawnEnemy(FINAL_BOSS, false, true, cx + Math.cos(a) * d, cy + Math.sin(a) * d);
         if (!e) return;
-        this.showBanner('TÂM MA HIỆN HÌNH', FINAL_BOSS.name, HEART_COL);
+        this.showBanner('TÂM MA HIỆN HÌNH', 'Tâm Ma ' + FINAL_BOSS.name, HEART_COL);
         Audio.play('boss');
         this.flashT = 0.6;
         this.flashColor.set(HEART_COL.r, HEART_COL.g, HEART_COL.b, 255);
@@ -920,17 +1456,16 @@ export class Game implements GameApi {
             lines: [
                 'Đạo thiên lôi thứ chín tan đi. Trong làn khói kiếp, một quỷ tướng khổng lồ cầm song đao chậm rãi bước ra, đôi mắt giống hệt ' + name + '.',
                 '"Ta là tham niệm, sân hận và sợ hãi của ngươi suốt con đường tu đạo. Muốn phi thăng ư? Trước hết hãy giết chính mình."',
-                'Tâm Ma gọi thiên lôi, bắn ma châu và phân thân. Dưới nửa máu nó sẽ cuồng hoá.',
+                'Tâm Ma có ba giai đoạn: song đao trảm, thiên lôi, phân thân; rồi Ma Vực nuốt dần đấu trường, thuấn ảnh lao tới; cuối cùng là bát phương đao vực. Nhìn dải đỏ và vòng sáng trên mặt đất mà né.',
             ],
         };
         if (id === 'kiemdao') {
             const t = this.kiemTier, nxt = KIEM_DAO_AT[t];
             return {
-                title: 'KIẾM ĐẠO · ' + KIEM_DAO_NAMES[t].toUpperCase(), color: hex('#9fd8ff'), btn: 'Tiếp tục tu luyện',
+                title: 'KIẾM ĐẠO TẦNG ' + t + ': ' + KIEM_DAO_NAMES[t].toUpperCase(), color: hex('#9fd8ff'), btn: 'Tiếp tục tu luyện',
                 lines: [
                     'Tầng ' + t + ': ' + KIEM_DAO_DESC[t] + '.',
-                    nxt === undefined ? 'Kiếm đạo đã đạt tầng tối đa.' : 'Điểm hiện tại ' + this.kiemDao + ', tầng kế ' + KIEM_DAO_NAMES[t + 1] + ' cần ' + nxt + ' điểm.',
-                    'Ván sau: Phi Kiếm thêm +' + Math.round(KIEM_DAO_BEST * 100 * Math.max(t, Save.data.kiemDaoBest)) + '% sát thương từ bonus vĩnh viễn.',
+                    nxt === undefined ? 'Kiếm đạo đã đạt tầng tối đa.' : 'Đã hạ ' + this.kiemDao + ' quái bằng Phi Kiếm. Hạ đủ ' + nxt + ' quái để lên tầng ' + (t + 1) + ': ' + KIEM_DAO_NAMES[t + 1] + '.',
                 ],
             };
         }
@@ -958,29 +1493,39 @@ export class Game implements GameApi {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
-        // màn hình dọc: chữ và khung co theo chiều rộng, khung cao thêm nếu nội dung dài
+        // khung cao vừa khít nội dung (đo chiều cao thật của từng đoạn), không chừa khoảng trống cố định
         const P = this.portrait;
         const pw = Math.min(760, w - 40);
-        let ph = 440;
-        if (P) {
-            let need = 150;
-            for (const line of st.lines) {
-                const tmp = mkLabel(ov, line, 15, rgba(230, 232, 245), 0, 0, { width: pw - 60, anchorY: 1 });
-                need += Math.max(24, labelHeight(tmp)) + 12;
-                tmp.node.destroy();
-            }
-            ph = Math.max(360, Math.min(h * 0.9, need));
-        }
+        const fsz = P ? 15 : 19, tw = pw - (P ? 60 : 80), minLine = P ? 24 : 30, gap = P ? 12 : 14;
+        const bottomPad = P ? 22 : 38; // màn ngang chừa chỗ cho gợi ý phím dưới nút
+        const heights = st.lines.map((line) => {
+            const tmp = mkLabel(ov, line, fsz, WHITE, 0, 0, { width: tw, anchorY: 1 });
+            const lh = Math.max(minLine, labelHeight(tmp));
+            tmp.node.destroy();
+            return lh;
+        });
+        const textH = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, heights.length - 1);
+        // lên tầng Kiếm Đạo: thêm khung xem trước hoạt ảnh của tầng đó giữa tiêu đề và lời dẫn
+        const prevH = id === 'kiemdao' && this.char.id === 'kiem_tu' && this.kiemTier > 0 ? (P ? 130 : 150) : 0;
+        const prevGap = prevH ? 16 : 0;
+        const need = 100 + prevH + prevGap + textH + 28 + 56 + bottomPad;
+        const ph = Math.min(h * 0.92, Math.max(P ? 240 : 260, need));
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), st.color, 3);
         mkLabel(ov, st.title, P ? 26 : 40, st.color, 0, ph / 2 - 48, { bold: true, outline: true, width: pw - 40 });
         let y = ph / 2 - 100;
-        for (const line of st.lines) {
-            const l = mkLabel(ov, line, P ? 15 : 19, rgba(230, 232, 245), 0, y, { width: pw - (P ? 60 : 80), anchorY: 1 });
-            y -= Math.max(P ? 24 : 30, labelHeight(l)) + (P ? 12 : 14);
+        if (prevH) {
+            const bw = pw - (P ? 40 : 80);
+            const box = mkNode('KiemPreview', ov, 0, y + 8 - prevH / 2, bw, prevH);
+            this.kiemPrev = new KiemPreview(box, this.kiemTier, this.realm, bw, prevH);
+            y -= prevH + prevGap;
         }
-        mkButton(ov, st.btn, 0, -ph / 2 + 46, Math.min(320, pw - 40), 56, '#5a4a20', () => this.closeStory(), P ? 17 : 21);
-        if (!P) mkLabel(ov, 'Enter / Space', 14, rgba(150, 150, 170), 0, -ph / 2 + 10); // màn dọc: không có bàn phím nên bỏ gợi ý
+        st.lines.forEach((line, i) => {
+            mkLabel(ov, line, fsz, rgba(230, 232, 245), 0, y, { width: tw, anchorY: 1 });
+            y -= heights[i] + gap;
+        });
+        mkButton(ov, st.btn, 0, -ph / 2 + bottomPad + 28, Math.min(320, pw - 40), 56, '#5a4a20', () => this.closeStory(), P ? 17 : 21);
+        if (!P) mkLabel(ov, 'Enter / Space', 14, rgba(150, 150, 170), 0, -ph / 2 + 16); // màn dọc: không có bàn phím nên bỏ gợi ý
         this.panelNode = ov;
         this.saveRun();
     }
@@ -989,6 +1534,7 @@ export class Game implements GameApi {
         if (this.state !== 'story') return;
         const id = this.storyId;
         this.storyId = null;
+        this.kiemPrev = null;
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         this.state = 'play';
         Audio.play('pick');
@@ -1000,7 +1546,7 @@ export class Game implements GameApi {
     }
 
     private beastTide() {
-        const n = Math.min(60, 24 + Math.floor(this.time / 20));
+        const n = Math.round(Math.min(60, 24 + Math.floor(this.time / 20)) * BALANCE.spawnMul);
         const d = this.spawnDist() * 0.85;
         const def = this.time > 360 ? ENEMIES[5] : ENEMIES[1];
         for (let i = 0; i < n; i++) {
@@ -1046,28 +1592,30 @@ export class Game implements GameApi {
                 if (e.dashT > 0) {
                     e.dashT -= dt;
                     mx = e.dashX; my = e.dashY; spd *= BALANCE.bossDash;
-                } else if (e.dashCd <= 0 && d < 520) {
-                    e.dashCd = BALANCE.bossDashCd;
-                    e.dashT = 0.55;
-                    e.dashX = dx; e.dashY = dy;
-                    this.fx.ring(e.x, e.y, 10, 80, hex('#ff5a3a'), 0.4, 5);
                 }
-                if (e.shootT <= 0) {
+                if (e.def.bossKind !== 'heart') {
+                    // Yêu Vương: 2 chiêu riêng dùng luân phiên
+                    if (e.shootT <= 0 && e.dashT <= 0 && d < 640) {
+                        e.shootT = BALANCE.bossShootCd;
+                        const list = BOSS_SKILLS[e.def.id] || ['fireRing', 'soulSpiral'];
+                        const i = e.hitT['_bi'] || 0;
+                        e.hitT['_bi'] = i + 1;
+                        this.bossSkill(e, list[i % list.length], dx, dy);
+                    }
+                } else if (e.shootT <= 0) {
                     e.shootT = BALANCE.bossShootCd;
                     const n = BALANCE.bossOrbs + this.bossKills * 2;
                     const off = Math.random() * TAU;
-                    if (e.def.bossKind === 'beast') this.orbRing(e, n, off, 150);
-                    else {
-                        // huyết châu / ma châu xoắn ốc: 3 vòng lệch góc nối tiếp nhau
-                        const rings = e.def.bossKind === 'heart' ? 4 : 3;
-                        for (let k = 0; k < rings; k++) {
+                    { // Tâm Ma: ma châu xoắn ốc, 4 vòng lệch góc nối tiếp nhau
+                        for (let k = 0; k < 4; k++) {
                             this.fx.add(0.01 + k * 0.22, () => { }, () => {
                                 if (e.alive && this.state === 'play') this.orbRing(e, Math.max(8, n - 2), off + k * 0.22, 165);
                             });
                         }
                     }
                 }
-                if (e.def.bossKind !== 'beast') this.bossSpecial(e);
+                if (e.def.bossKind === 'heart') this.heartAI(e);
+                if (e.hitT['_root'] > this.time && e.dashT <= 0) { mx = 0; my = 0; }
             }
 
             // tách quái khỏi nhau
@@ -1135,7 +1683,7 @@ export class Game implements GameApi {
     /** hoạt ảnh quái: 4 hướng nếu có, dải khung (boss) nếu có, không thì lật trái/phải */
     private animateEnemy(e: Enemy, mx: number, my: number, dt: number) {
         e.animT += dt * (e.slowT > 0 ? 0.6 : 1);
-        if (e.boss) e.body.setPosition(0, Math.sin(e.animT * 2.5) * 3, 0); // Yêu Vương lơ lửng nhẹ
+        if (e.boss) this.animateBoss(e, mx, my);
         if (e.sprite && e.def.sprite) {
             const da = Sprites.dirAnim(e.def.sprite);
             if (da) {
@@ -1146,10 +1694,56 @@ export class Game implements GameApi {
             const st = Sprites.strip(e.def.sprite);
             if (st) Sprites.set(e.sprite, st[Math.floor(e.animT * 10) % st.length]);
         }
-        if (Math.abs(mx) > 0.05) {
+        if (!e.boss && Math.abs(mx) > 0.05) {
             const right = mx > 0 ? 1 : -1;
             e.body.setScale(e.def.facesLeft ? -right : right, 1, 1);
         }
+    }
+
+    /**
+     * Hoạt ảnh dựng bằng code cho boss (hình boss chỉ có 1 khung): thở phập phồng, bước đi nặng nề lắc lư,
+     * gồng người trước khi bắn rồi bật lên lúc nhả chiêu, chồm người khi lao tới, giật lùi khi trúng đòn.
+     * Co giãn lấy chân làm gốc để boss không bị "trôi" khỏi mặt đất.
+     */
+    private animateBoss(e: Enemy, mx: number, my: number) {
+        const t = e.animT, mv = Math.min(1, Math.sqrt(mx * mx + my * my));
+        // boss có hoạt ảnh đi 4 hướng thì hình đã tự quay mặt và tự bước: không lật, không lắc lư giả
+        const walks = !!(e.def.sprite && Sprites.dirAnim(e.def.sprite));
+        let face = walks ? 1 : e.body.scale.x < 0 ? -1 : 1;
+        if (!walks && Math.abs(mx) > 0.05) {
+            const right = mx > 0 ? 1 : -1;
+            face = e.def.facesLeft ? -right : right;
+        }
+        // thở: phồng lên thì hẹp lại
+        const br = Math.sin(t * 2.2);
+        let sx = 1 - 0.025 * br, sy = 1 + 0.04 * br;
+        let y = Math.sin(t * 2.5) * 3, ang = 0;
+        if (e.dashT > 0) {
+            // lao tới: chồm người về phía trước, kéo dài thân
+            ang = -13 * (mx >= 0 ? 1 : -1);
+            sx *= 1.14; sy *= 0.9;
+        } else if (mv > 0.1 && !walks) {
+            // bước đi nặng nề: nhún, lắc lư, mỗi bước nén thân xuống
+            const step = t * 6.5;
+            y += Math.abs(Math.sin(step)) * 7 * mv;
+            ang = Math.sin(step) * 5 * mv;
+            sy *= 1 - 0.06 * mv * (1 - Math.abs(Math.sin(step)));
+        }
+        // gồng người trước khi bắn châu, rồi bật lên lúc nhả
+        const cd = BALANCE.bossShootCd;
+        if (e.shootT > 0 && e.shootT < 0.5) {
+            const k = 1 - e.shootT / 0.5;
+            sy *= 1 - 0.14 * k; sx *= 1 + 0.1 * k;
+            ang += Math.sin(t * 60) * 2 * k; // run lên vì gồng sức
+        } else if (cd - e.shootT < 0.22) {
+            const k = 1 - (cd - e.shootT) / 0.22;
+            sy *= 1 + 0.16 * k; sx *= 1 - 0.06 * k;
+        }
+        if (e.flashT > 0) { sx *= 0.95; sy *= 0.95; } // giật lùi khi trúng đòn
+        y += (sy - 1) * e.def.size * 0.5; // giữ chân chạm đất khi co giãn
+        e.body.setScale(face * sx, sy, 1);
+        e.body.angle = ang;
+        e.body.setPosition(0, y, 0);
     }
 
     private compactEnemies() {
@@ -1161,6 +1755,8 @@ export class Game implements GameApi {
 
     private killEnemy(e: Enemy) {
         this.dexKills[e.def.id] = (this.dexKills[e.def.id] || 0) + 1;
+        this.gainUlt(e.boss ? 0.25 : e.elite ? 0.05 : 0.004);
+        if (e.boss && e.def.bossKind === 'heart') { this.kills++; this.startDeath(e); return; }
         e.alive = false;
         e.node.active = false;
         this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
@@ -1174,21 +1770,11 @@ export class Game implements GameApi {
             this.fx.spr(SMOKE, e.x, e.y + 4, 64, 0.45, { vy: 25 });
         }
 
+        if (e.noLoot || this.arena) return; // trận Tâm Ma (đấu trường) không rơi vật phẩm
         const xp = e.xp;
         this.spawnPickup(xp >= 20 ? 'xp3' : xp >= 5 ? 'xp2' : 'xp1', xp, e.x, e.y);
         const coin = 1 + Math.floor(this.time / 300);
-        if (e.boss && e.def.bossKind === 'heart') {
-            // trảm Tâm Ma -> phi thăng
-            this.arc = 3;
-            Audio.play('bossdie');
-            this.fx.ring(e.x, e.y, 20, 600, hex('#ffe9a8'), 1.2, 10);
-            this.fx.burst(e.x, e.y, HEART_COL, 60, 400, 5, 1.2);
-            this.flashT = 0.6;
-            this.flashColor.set(255, 240, 200, 255);
-            this.shake(14);
-            for (const o of this.enemies) if (o.alive && !o.boss) this.damageEnemy(o, 1e6); // tiên quang quét sạch yêu thú
-            this.storyPending = 'phithang';
-        } else if (e.boss) {
+        if (e.boss) {
             this.bossKills++;
             Audio.play('bossdie');
             if (!this.tribulation && !this.enemies.some((o) => o.alive && o.boss)) Audio.playMusic('battle');
@@ -1212,6 +1798,263 @@ export class Game implements GameApi {
         }
     }
 
+    /** đòn kết liễu Tâm Ma: không ai bị thương nữa, quái còn lại tan biến (không rớt đồ), bắt đầu cảnh chết */
+    private startDeath(e: Enemy) {
+        this.endUlt(); // đang thi triển Tuyệt Kỹ thì dừng để vào cảnh chết
+        this.arc = 3;
+        e.alive = false; // còn hiện trên màn để diễn cảnh chết
+        e.bar.clear();
+        this.domain = null;
+        if (this.bossBarL) this.bossBarL.node.active = false;
+        const g = mkGfx('Cinematic', this.hud);
+        g.node.setSiblingIndex(0); // dưới lớp chớp màn hình và chữ HUD
+        const motes: number[] = [];
+        for (let i = 0; i < 70; i++) motes.push(Math.random(), Math.random(), 0.4 + Math.random() * 0.6);
+        this.dying = { t: 0, e, popT: 0, rayT: 0, waveT: 0, boom: false, beam: false, titled: false, bx: e.x, by: e.y, lx: this.px, ly: this.py, g, motes, title: [] };
+        for (const o of this.enemies) if (o.alive && !o.boss) { o.noLoot = true; this.damageEnemy(o, 1e6); }
+        for (const p of this.projectiles) if (p.alive && p.hostile) p.life = 0;
+        Audio.play('impact');
+        Audio.play('thunder');
+        this.shake(14);
+        this.flashT = 0.6;
+        this.flashColor.set(255, 255, 255, 255);
+        this.fx.ring(e.x, e.y, 10, 260, WHITE, 0.5, 8);
+        this.floatText(e.x, e.y + e.radius + 70, 'KHÔNG... KHÔNG THỂ NÀO!', HEART_COL, 30);
+    }
+
+    /** nhịp thời gian thế giới trong cảnh chết: khựng hình -> quay chậm -> khựng lúc nổ -> bình thường */
+    private deathTimeScale(T: number): number {
+        if (T < 0.3) return 0.04;
+        if (T < 2.9) return 0.35;
+        if (T < 3.05) return 0.05;
+        if (T < 3.8) return 0.5;
+        return 1;
+    }
+
+    /**
+     * Cảnh Tâm Ma chết (~9 giây, giờ thật). Khung điện ảnh trượt vào, camera dí sát Tâm Ma đang quằn quại:
+     * rung, chớp trắng dần, tia tiên quang xé thân, sóng xung kích. 3,0s nổ tung (khựng hình, loé trắng,
+     * hồn ma phình ra rồi tan, đá vụn), camera lùi ra. Sau đó mây kiếp tách đôi, tia nắng thần thánh,
+     * cột tiên quang giáng xuống, người chơi bay lên, kim quang rơi khắp màn hình, chữ PHI THĂNG hiện ra.
+     */
+    private updateDeath(dt: number) {
+        const D = this.dying!;
+        D.t += dt;
+        const e = D.e, T = D.t;
+        this.px = D.lx; this.py = D.ly; // nhân vật đứng yên suốt cảnh kết
+        if (!D.boom) {
+            const amp = 3 + T * 7;
+            e.body.setPosition((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp, 0);
+            const sc = 1 + 0.25 * Math.min(1, T / 2.9);
+            e.node.setScale(sc, sc, 1);
+            if (e.sprite) {
+                // chớp đỏ nhanh dần, gần nổ thì trắng loá
+                const wk = Math.min(1, Math.max(0, (T - 1.6) / 1.2));
+                if (Math.floor(T * (10 + T * 8)) % 2) e.sprite.color = HIT_TINT;
+                else { this.tmpC.set(255, 255 - 20 * wk, 255 - 70 * wk, 255); e.sprite.color = this.tmpC; }
+            }
+            D.popT -= dt;
+            if (D.popT <= 0 && T > 0.3) {
+                D.popT = Math.max(0.05, 0.25 - T * 0.07);
+                const x = e.x + (Math.random() - 0.5) * e.radius * 2.6, y = e.y + (Math.random() - 0.5) * e.radius * 2.6;
+                this.fx.burst(x, y, Math.random() < 0.5 ? HEART_COL : ASCEND_COL, 10, 240, 3, 0.5);
+                this.fx.spr(SPARK, x, y, 96, 0.35, { tint: ASCEND_COL });
+                this.fx.flash(x, y, 40, ASCEND_COL, 0.2);
+                Audio.play('hit');
+                this.shake(2 + T * 2.5);
+            }
+            D.rayT -= dt;
+            if (D.rayT <= 0 && T > 0.3) {
+                // tia tiên quang xé ra từ thân Tâm Ma, càng về sau càng dày
+                D.rayT = Math.max(0.08, 0.35 - T * 0.1);
+                const a = Math.random() * TAU, L = 300 + Math.random() * 260, x = e.x, y = e.y;
+                this.fx.add(1.2, (g, k) => {
+                    const l = L * Math.min(1, k * 5);
+                    g.lineWidth = 14 * (1 - k) + 2;
+                    g.strokeColor = this.fx.col(ASCEND_COL, 120 * (1 - k));
+                    g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+                    g.lineWidth = 4 * (1 - k) + 1;
+                    g.strokeColor = this.fx.col(WHITE, 255 * (1 - k));
+                    g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+                });
+            }
+            D.waveT -= dt;
+            if (D.waveT <= 0 && T > 0.8) {
+                D.waveT = 0.7;
+                this.fx.ring(e.x, e.y, e.radius, e.radius * 4, HEART_COL, 0.6, 5);
+                Audio.play('thunder', 0.6);
+            }
+            if (T >= 2.9) {
+                D.boom = true;
+                Audio.play('bossdie');
+                Audio.play('lightning');
+                Audio.play('impact');
+                this.flashT = 1.2;
+                this.flashColor.set(255, 250, 235, 255);
+                this.shake(26);
+                const x = e.x, y = e.y;
+                // 3 lớp sóng xung kích nối tiếp
+                this.fx.ring(x, y, 20, 900, ASCEND_COL, 1.4, 16);
+                this.fx.ring(x, y, 10, 600, WHITE, 0.9, 10);
+                this.fx.add(0.25, () => { }, () => this.fx.ring(x, y, 10, 1100, HEART_COL, 1.6, 8));
+                this.fx.burst(x, y, HEART_COL, 90, 520, 6, 1.4);
+                this.fx.burst(x, y, ASCEND_COL, 90, 380, 5, 1.8);
+                this.fx.burst(x, y, WHITE, 40, 640, 4, 0.9);
+                this.fx.spr(RUNEBURST, x, y, 384, 1.2, { s1: 2.4, tint: ASCEND_COL });
+                this.fx.spr(CIRCLE, x, y, 256, 1.0, { s1: 4, tint: HEART_COL });
+                for (let i = 0; i < 6; i++) this.fx.spr(ROCK, x + (Math.random() - 0.5) * 200, y + (Math.random() - 0.5) * 200, 192, 1.0);
+                // hồn Tâm Ma phình ra rồi tan vào hư không
+                const frame = Sprites.strip(e.def.sprite || '');
+                if (frame) this.fx.spr(frame[0], x, y + e.def.size * 0.1, e.def.size * 1.25, 1.4, { s1: 2.6, tint: HEART_COL });
+                // trả hình Tâm Ma về kho
+                e.node.active = false;
+                e.node.setScale(1, 1, 1);
+                e.body.setPosition(0, 0, 0);
+                if (e.sprite) e.sprite.color = NORMAL_TINT;
+                this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
+            }
+        }
+        if (T >= 4.0 && !D.beam) {
+            D.beam = true;
+            Audio.play('breakthrough');
+            Audio.play('levelup');
+            const bx = this.px, by = this.py, top = by + this.h / this.zoom;
+            this.fx.add(5.0, (g, k) => {
+                const w = 14 + 120 * Math.min(1, k * 4);
+                const a = k < 0.85 ? 1 : (1 - k) / 0.15;
+                const pulse = 1 + 0.15 * Math.sin(k * 40);
+                g.fillColor = this.fx.col(ASCEND_COL, 60 * a);
+                g.rect(bx - w * 1.6 * pulse, by - 50, w * 3.2 * pulse, top - by + 50); g.fill();
+                g.fillColor = this.fx.col(ASCEND_COL, 110 * a);
+                g.rect(bx - w, by - 40, w * 2, top - by + 40); g.fill();
+                g.fillColor = this.fx.col(WHITE, 220 * a);
+                g.rect(bx - w * 0.3, by - 30, w * 0.6, top - by + 30); g.fill();
+            });
+            this.fx.ring(bx, by, 10, 300, ASCEND_COL, 1.2, 8);
+            this.fx.burst(bx, by, ASCEND_COL, 60, 300, 4, 2.0);
+            this.fx.spr(RUNEBURST, bx, by, 256, 1.4, { s1: 1.8, tint: ASCEND_COL });
+        }
+        if (D.beam) {
+            // người chơi được tiên quang nâng lên, vầng sáng toả theo nhịp
+            const lift = 50 * Math.min(1, (T - 4.0) / 1.5) + 6 * Math.sin(T * 3);
+            this.playerNode.setPosition(this.px, this.py + lift);
+            this.aura.setPosition(this.px, this.py + lift);
+            D.waveT -= dt;
+            if (D.waveT <= 0) {
+                D.waveT = 0.45;
+                this.fx.ring(this.px, this.py + lift, 20, 160, ASCEND_COL, 0.8, 4);
+                this.fx.burst(this.px, this.py + lift, ASCEND_COL, 8, 160, 3, 1.0);
+            }
+        }
+        if (T >= 5.0 && !D.titled) {
+            D.titled = true;
+            const P = this.portrait;
+            const t1 = mkLabel(this.hud, 'PHI THĂNG', P ? 56 : 84, ASCEND_COL, 0, this.h * 0.12, { bold: true, outline: true });
+            const t2 = mkLabel(this.hud, 'Phàm cốt hoá tiên cốt, nhân gian bớt một tu sĩ', P ? 16 : 22, WHITE, 0, this.h * 0.12 - (P ? 52 : 74), { outline: true, width: P ? this.w - 40 : 0 });
+            D.title.push(t1, t2);
+            Audio.play('breakthrough');
+        }
+        for (let i = 0; i < D.title.length; i++) {
+            // chữ to dần từ lớn về đúng cỡ và hiện dần
+            const k = Math.min(1, (T - 5.0 - i * 0.4) / 0.6);
+            const l = D.title[i];
+            const sc = i === 0 ? 1 + 1.2 * (1 - k) * (1 - k) : 1;
+            l.node.setScale(sc, sc, 1);
+            const c = l.color;
+            this.tmpC.set(c.r, c.g, c.b, 255 * Math.max(0, k));
+            l.color = this.tmpC;
+        }
+        this.drawCinematic(D, dt);
+        if (T >= 9.0) {
+            for (const l of D.title) l.node.destroy();
+            D.g.node.destroy();
+            this.dying = null;
+            this.storyPending = 'phithang';
+        }
+    }
+
+    /** lớp điện ảnh trên màn hình: viền tối, khung đen trên dưới, mây kiếp tách đôi, tia nắng thần thánh, kim quang rơi */
+    private drawCinematic(D: NonNullable<Game['dying']>, dt: number) {
+        const g = D.g, w = this.w, h = this.h, T = D.t;
+        g.clear();
+        // viền tối dày dần quanh Tâm Ma lúc hấp hối
+        if (T < 3.2) {
+            const k = Math.min(1, T / 1.2) * (T > 2.9 ? (3.2 - T) / 0.3 : 1);
+            const R = Math.hypot(w, h) / 2;
+            for (let i = 0; i < 6; i++) {
+                g.lineWidth = R * 0.18;
+                g.strokeColor = this.fx.col(DOMAIN_COL, 230 * k * (i + 1) / 6);
+                g.circle(0, 0, R * (0.5 + i * 0.12));
+                g.stroke();
+            }
+        }
+        // sau khi nổ: mây kiếp đen che nửa trên tách đôi sang hai bên, lộ ra trời vàng và tia nắng
+        if (D.boom) {
+            const k = Math.min(1, Math.max(0, (T - 3.4) / 1.6));
+            const open = k * k * (3 - 2 * k);
+            const glow = Math.min(1, Math.max(0, (T - 3.2) / 0.8));
+            g.fillColor = this.fx.col(ASCEND_COL, 70 * glow);
+            g.rect(-w / 2, 0, w, h / 2); g.fill();
+            // tia nắng toả từ đỉnh màn hình, xoay chậm
+            const sx = 0, sy = h / 2 + 60;
+            for (let i = 0; i < 14; i++) {
+                const a = -Math.PI / 2 + (i - 6.5) * 0.17 + Math.sin(T * 0.6 + i) * 0.03;
+                const L = h * 1.3, wd = 0.035 + 0.02 * (i % 3);
+                g.fillColor = this.fx.col(i % 2 ? WHITE : ASCEND_COL, (i % 2 ? 40 : 60) * glow);
+                g.moveTo(sx, sy);
+                g.lineTo(sx + Math.cos(a - wd) * L, sy + Math.sin(a - wd) * L);
+                g.lineTo(sx + Math.cos(a + wd) * L, sy + Math.sin(a + wd) * L);
+                g.close(); g.fill();
+            }
+            if (open < 1) {
+                const off = open * w * 0.6;
+                g.fillColor = this.fx.col(DOMAIN_COL, 240);
+                g.rect(-w / 2 - off, 0, w / 2, h / 2); g.fill();
+                g.rect(off, 0, w / 2, h / 2); g.fill();
+                g.fillColor = this.fx.col(HEART_COL, 90);
+                g.rect(-off - 6, 0, 6, h / 2); g.fill();
+                g.rect(off, 0, 6, h / 2); g.fill();
+            }
+            // kim quang rơi khắp màn hình
+            const m = D.motes;
+            for (let i = 0; i < m.length; i += 3) {
+                m[i + 1] -= dt * 0.12 * m[i + 2];
+                if (m[i + 1] < 0) { m[i + 1] += 1; m[i] = Math.random(); }
+                const x = (m[i] - 0.5) * w + Math.sin(T * 2 + i) * 12, y = (m[i + 1] - 0.5) * h;
+                const sz = 2 + 4 * m[i + 2];
+                g.fillColor = this.fx.col(i % 2 ? WHITE : ASCEND_COL, 230 * glow);
+                g.rect(x - sz / 2, y - sz / 2, sz, sz); g.fill();
+            }
+        }
+        // khung đen điện ảnh trên và dưới
+        const lb = h * 0.1 * Math.min(1, T / 0.5);
+        g.fillColor = rgba(0, 0, 0, 255);
+        g.rect(-w / 2, h / 2 - lb, w, lb); g.fill();
+        g.rect(-w / 2, -h / 2, w, lb); g.fill();
+    }
+
+    /** thanh máu lớn của Tâm Ma trên đầu màn hình, có vạch chia 3 giai đoạn */
+    private drawBossBar() {
+        let fb: Enemy | null = null;
+        if (this.arc === 2) for (const o of this.enemies) if (o.alive && o.boss && o.def.bossKind === 'heart') { fb = o; break; }
+        if (!fb) {
+            if (this.bossBarL) this.bossBarL.node.active = false;
+            return;
+        }
+        const P = this.portrait, T = this.h / 2;
+        const bw = Math.min(560, this.w - 60), bh = P ? 12 : 14, y = T - (P ? 250 : 132);
+        if (!this.bossBarL) this.bossBarL = mkLabel(this.hud, '', this.fs(16), HEART_COL, 0, y + bh + 14, { outline: true, bold: true });
+        this.bossBarL.node.active = true;
+        setText(this.bossBarL, 'Tâm Ma ' + FINAL_BOSS.name + ' (giai đoạn ' + (fb.hitT['_ph'] || 1) + '/3)');
+        const g = this.hudG;
+        g.fillColor = rgba(0, 0, 0, 190);
+        g.rect(-bw / 2 - 3, y - 3, bw + 6, bh + 6); g.fill();
+        g.fillColor = fb.hitT['_inv'] > this.time ? ASCEND_COL : HEART_COL;
+        g.rect(-bw / 2, y, bw * Math.max(0, fb.hp / fb.maxHp), bh); g.fill();
+        g.fillColor = rgba(255, 255, 255, 210);
+        for (const m of [0.33, 0.66]) { g.rect(-bw / 2 + bw * m - 1, y - 3, 2, bh + 6); g.fill(); }
+    }
+
     // ---- GameApi ----
     /** quái nằm trong khung hình (thế giới phóng viewZoom, camera bám người chơi), chừa mép 8px */
     visible(e: Enemy): boolean {
@@ -1219,11 +2062,20 @@ export class Game implements GameApi {
         return Math.abs(e.x - this.px) < this.w / 2 / z - 8 && Math.abs(e.y - this.py) < this.h / 2 / z - 8;
     }
 
+    /**
+     * Vùng tự nhắm mục tiêu của chiêu: khung giữa màn hình (REACH = 78% nửa khung nhìn mỗi chiều),
+     * để quái lấp ló ở mép màn hình không bị chiêu tự động bắn trúng.
+     */
+    inReach(e: Enemy): boolean {
+        const z = this.zoom;
+        return Math.abs(e.x - this.px) < this.w / 2 / z * REACH && Math.abs(e.y - this.py) < this.h / 2 / z * REACH;
+    }
+
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null {
         let best: Enemy | null = null;
         let bd = maxR * maxR;
         for (const e of this.enemies) {
-            if (!e.alive || !this.visible(e)) continue;
+            if (!e.alive || !this.inReach(e)) continue;
             const dx = e.x - x, dy = e.y - y;
             const d = dx * dx + dy * dy;
             if (d < bd) { bd = d; best = e; }
@@ -1244,13 +2096,17 @@ export class Game implements GameApi {
     }
 
     randomEnemyNear(x: number, y: number, r: number): Enemy | null {
-        const list = this.enemiesInRadius(x, y, r).filter(e => this.visible(e));
+        const list = this.enemiesInRadius(x, y, r).filter(e => this.inReach(e));
         if (list.length === 0) return null;
         return list[Math.floor(Math.random() * list.length)];
     }
 
     damageEnemy(e: Enemy, base: number, kx = 0, ky = 0) {
         if (!e.alive) return;
+        if (e.boss && e.hitT['_inv'] > this.time) {
+            if (Math.random() < 0.06) this.floatText(e.x, e.y + e.radius + 6, 'Miễn thương', ASCEND_COL, 16);
+            return;
+        }
         let dmg = base * this.stats.dmgMult;
         const crit = Math.random() < this.stats.crit;
         if (crit) dmg *= 2;
@@ -1283,9 +2139,9 @@ export class Game implements GameApi {
     // =====================================================================
     // Đạn / phi kiếm
     // =====================================================================
-    /** hệ số sát thương Phi Kiếm từ Kiếm Đạo (bonus vĩnh viễn + tầng hiện tại + chuỗi trúng) */
+    /** hệ số sát thương Phi Kiếm từ Kiếm Đạo (tầng hiện tại + chuỗi trúng) */
     private swordMult(): number {
-        let m = 1 + KIEM_DAO_BEST * Save.data.kiemDaoBest;
+        let m = 1;
         if (this.kiemTier >= 1) m *= 1.1;
         if (this.kiemTier >= 3) m *= 1 + Math.min(0.15, 0.03 * this.swordStreak);
         return m;
@@ -1297,6 +2153,359 @@ export class Game implements GameApi {
         return t;
     }
 
+    /** màu Phi Kiếm hiện tại: theo tầng; tầng Kiếm Thế thì càng nhiều chuỗi trúng càng ngả vàng rực */
+    private swordTint(): Color {
+        const t = this.kiemTier;
+        if (t < 3) return SWORD_TINT[t];
+        const k = Math.min(1, this.swordStreak / STREAK_MAX);
+        const a = SWORD_TINT[2], b = SWORD_TINT[Math.min(t, 5)];
+        this.tmpSword.set(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 255);
+        return this.tmpSword;
+    }
+    private tmpSword = new Color();
+
+    /**
+     * Hiệu ứng Kiếm Đạo mỗi khung hình (chỉ Kiếm Tu):
+     * tầng 3 hiện số chuỗi trúng trên đầu nhân vật, tầng 4 có vòng kiếm khí xoay quanh người,
+     * và bảng chỉ số Kiếm Đạo trên HUD.
+     */
+    private updateKiemFx(dt: number) {
+        if (this.char.id !== 'kiem_tu') return;
+        const t = this.kiemTier;
+        // chuỗi trúng (Kiếm Thế)
+        if (t >= 3 && this.swordStreak > 0) {
+            if (!this.streakL) this.streakL = mkLabel(this.playerNode, '', 16, WHITE, 0, 62, { bold: true, outline: true });
+            const n = Math.min(this.swordStreak, STREAK_MAX), full = this.swordStreak >= STREAK_MAX;
+            this.streakL.node.active = true;
+            setText(this.streakL, full ? 'KIẾM THẾ +15%' : 'Chuỗi ×' + n + ' (+' + n * 3 + '%)');
+            this.streakL.color = full ? STREAK_GOLD : WHITE;
+            const sc = full ? 1 + 0.08 * Math.sin(this.time * 10) : 1;
+            this.streakL.node.setScale(sc, sc, 1);
+        } else if (this.streakL) this.streakL.node.active = false;
+        // vòng kiếm khí (Kiếm Tâm): 3 cung sáng xoay quanh người + 6 điểm kiếm khí
+        if (t >= 4) {
+            if (!this.kiemRing) {
+                this.kiemRing = mkGfx('KiemRing', this.playerNode);
+                this.kiemRing.node.setSiblingIndex(0); // nằm dưới nhân vật
+            }
+            const g = this.kiemRing, a0 = this.time * 1.6, R = 44;
+            g.clear();
+            g.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+                const a = a0 + i * TAU / 3;
+                g.strokeColor = this.fx.col(KIEM_COL, 150);
+                arcPath(g, 0, 4, R, a, a + 1.2, 10);
+                g.stroke();
+            }
+            for (let i = 0; i < 6; i++) {
+                const a = -a0 * 0.7 + i * TAU / 6;
+                g.fillColor = this.fx.col(WHITE, 170 + 60 * Math.sin(this.time * 6 + i));
+                g.circle(Math.cos(a) * (R + 8), 4 + Math.sin(a) * (R + 8) * 0.9, 2.5);
+                g.fill();
+            }
+        } else if (this.kiemRing) this.kiemRing.clear();
+        // Nhân Kiếm Hợp Nhất: bóng kiếm vàng lơ lửng sau vai, đung đưa theo nhịp thở
+        if (t >= 5 && Sprites.has('proj_bigsword')) {
+            if (!this.heartSword) {
+                this.heartSword = Sprites.make(this.playerNode, 'proj_bigsword', 72, 72);
+                this.heartSword.node.setSiblingIndex(1); // sau thân nhân vật
+            }
+            const hs = this.heartSword, lift = this.avatar ? this.avatar.lift : 0;
+            hs.node.active = !this.ultCast || this.ultCast.t > ULT_IMPACT;
+            hs.node.setPosition(30 + Math.sin(this.time * 1.3) * 3, 46 + lift + Math.sin(this.time * 2.1) * 4);
+            hs.node.angle = -12 + Math.sin(this.time * 1.7) * 6;
+            this.tmpC.set(255, 220, 120, 150 + 50 * Math.sin(this.time * 3));
+            hs.color = this.tmpC;
+        } else if (this.heartSword) this.heartSword.node.active = false;
+        // bảng chỉ số Kiếm Đạo
+        const lines: string[] = [];
+        const total = Math.round((this.swordMult() - 1) * 100);
+        const nxt = KIEM_DAO_AT[t];
+        if (nxt !== undefined) lines.push('Lên ' + KIEM_DAO_NAMES[t + 1] + ': hạ ' + this.kiemDao + '/' + nxt + ' quái bằng Phi Kiếm');
+        if (t >= 1) lines.push('• Phi Kiếm +' + total + '% sát thương');
+        if (t >= 2) lines.push('• Xuyên thêm 1 mục tiêu');
+        if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.swordStreak, STREAK_MAX) + '/' + STREAK_MAX + ' (+' + Math.round(Math.min(0.15, 0.03 * this.swordStreak) * 100) + '%)');
+        if (t >= 4) lines.push('• Hồi chiêu -15%');
+        if (t >= 5) lines.push('• Kết liễu tách 2 kiếm con', '• Tuyệt Kỹ tích nhanh gấp đôi');
+        setText(this.kiemStatsL, lines.join('\n'));
+    }
+
+    /** Nhân Kiếm Hợp Nhất: Phi Kiếm kết liễu quái thì tách 2 kiếm con (nửa sát thương) bay sang 2 quái gần nhất */
+    private splitSword(dead: Enemy, p: Projectile) {
+        const near = this.enemiesInRadius(dead.x, dead.y, 260).filter(o => o.alive && o !== dead && !p.hit.has(o.id));
+        near.sort((a, b) => ((a.x - dead.x) ** 2 + (a.y - dead.y) ** 2) - ((b.x - dead.x) ** 2 + (b.y - dead.y) ** 2));
+        const base = Math.atan2(p.vy, p.vx);
+        for (let i = 0; i < 2; i++) {
+            const o = near[i];
+            const a = o ? Math.atan2(o.y - dead.y, o.x - dead.x) : base + (i ? 0.6 : -0.6);
+            this.spawnProjectile({ kind: 'sword', x: dead.x, y: dead.y, angle: a, speed: 620, dmg: p.dmg * 0.5, pierce: 0, life: 0.6, radius: 8, child: true });
+        }
+        this.fx.spr(SPARK, dead.x, dead.y, 56, 0.25, { tint: SWORD_TINT[5] });
+    }
+
+    /** tích nộ Tuyệt Kỹ (Kiếm Tu); Kiếm Đạo càng cao tích càng nhanh */
+    private gainUlt(v: number) {
+        if (this.char.id !== 'kiem_tu' || this.ultCast || this.ult >= 1 || this.dying) return;
+        this.ult = Math.min(1, this.ult + v * (1 + 0.15 * this.kiemTier) * (this.kiemTier >= 5 ? 2 : 1));
+        if (this.ult >= 1) {
+            this.ultReadyT = 0;
+            Audio.play('magnet');
+            this.floatText(this.px, this.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (this.portrait ? '' : ' (nhấn Space)'), ULT_GOLD, 22);
+        }
+    }
+
+    /** nhịp thời gian thế giới lúc thi triển: gần như đứng lại khi vận công, khựng hình lúc phóng kiếm và lúc cự kiếm giáng */
+    private ultTimeScale(T: number): number {
+        if (T < ULT_LAUNCH) return 0.12;
+        if (T < ULT_LAUNCH + 0.12) return 0.03;
+        if (T >= ULT_IMPACT && T < ULT_IMPACT + 0.14) return 0.04;
+        return 1;
+    }
+
+    /** sát thương gốc một thanh kiếm rơi, tăng theo thời gian như máu quái để Tuyệt Kỹ không bị lỗi thời */
+    private ultDmg(): number {
+        const B = BALANCE, t = this.time;
+        return 34 * (1 + t / 60 * B.hpPerMin + Math.pow(t / B.hpQuadDiv, 2) * B.hpQuadMul);
+    }
+
+    /**
+     * Thiên Kiếm Phá Không (Kiếm Tu): nhún người lấy đà -> bay lên, giơ cự kiếm lên trời, trời tối sầm, chữ hiện ra
+     * -> phóng kiếm lên trời (khựng hình, loé sáng) -> vạn kiếm mưa xuống khắp màn hình (nhiều hơn theo Kiếm Đạo)
+     * -> vút lên rồi bổ xuống, cự kiếm giáng vào mục tiêu mạnh nhất, sóng xung kích quét mọi kẻ địch trong tầm nhìn.
+     * Bất tử suốt lúc thi triển.
+     */
+    private castUlt() {
+        if (this.char.id !== 'kiem_tu' || this.state !== 'play' || this.dying || this.ultCast) return;
+        if (this.ult < 1) {
+            this.floatText(this.px, this.py + 60, 'Tuyệt Kỹ chưa đầy (' + Math.floor(this.ult * 100) + '%)', rgba(200, 210, 225), 16);
+            return;
+        }
+        this.ult = 0;
+        const g = mkGfx('UltCinematic', this.hud);
+        g.node.setSiblingIndex(0); // dưới lớp chớp màn hình và chữ HUD
+        const P = this.portrait;
+        const title = mkLabel(this.hud, 'THIÊN KIẾM PHÁ KHÔNG', P ? 30 : 52, ULT_GOLD, 0, this.h * (P ? 0.2 : 0.22), { bold: true, outline: true, width: P ? this.w - 30 : 0 });
+        const sub = mkLabel(this.hud, 'Tuyệt kỹ của Kiếm Tu', P ? 15 : 20, KIEM_COL, 0, this.h * (P ? 0.2 : 0.22) - (P ? 34 : 50), { outline: true });
+        title.node.active = sub.node.active = false;
+        this.playerLayerIdx = this.playerLayer.getSiblingIndex();
+        this.ultCast = { t: 0, g, drops: [], spawned: 0, total: 60 + 30 * this.kiemTier, held: null, title, sub, tx: this.px, ty: this.py, dove: false, hit: false };
+        this.playerDir = 0; // quay mặt ra màn hình
+        this.endPress();
+        this.joyActive = false;
+        this.joyG.clear();
+        this.bannerT = 0; // dọn banner (vd. Thú triều) để khỏi đè lên tên chiêu
+        Audio.play('breakthrough');
+        this.fx.ring(this.px, this.py, 10, 120, KIEM_COL, 0.4, 5);
+    }
+
+    private updateUlt(dt: number) {
+        const U = this.ultCast!;
+        const T0 = U.t;
+        U.t += dt;
+        const T = U.t, px = this.px, py = this.py;
+        const passed = (m: number) => T0 < m && T >= m;
+        const ease = (k: number) => k * k * (3 - 2 * k);
+        this.iframe = Math.max(this.iframe, 0.6);
+        const av = this.avatar;
+        // ---- động tác nhân vật ----
+        let lift = 0;
+        if (T < ULT_RAISE) {
+            av?.act('jmp', 0.1); // nhún người lấy đà
+            lift = -3 * Math.sin(T / ULT_RAISE * Math.PI);
+        } else if (T < ULT_DIVE) {
+            av?.act('raise', 0.1); // hai tay giơ kiếm lên trời
+            lift = 34 * ease(Math.min(1, (T - ULT_RAISE) / 0.5)) + Math.sin(T * 3) * 3;
+        } else if (T < ULT_IMPACT) {
+            const k = (T - ULT_DIVE) / (ULT_IMPACT - ULT_DIVE);
+            this.playerDir = 0;
+            if (k < 0.45) { av?.act('jmp', 0.1); lift = 34 + 40 * ease(k / 0.45); } // vút lên
+            else { av?.act('atk', 0.1); lift = 74 * (1 - ease((k - 0.45) / 0.55)); } // bổ xuống
+        } else if (T < ULT_END - 0.3) {
+            av?.act('atk', 0.1); // giữ thế chém sau cú giáng
+        }
+        if (av) av.lift = lift;
+        // nhân vật nổi lên trên cây, tượng, kiếm rơi... và phóng to để thấy rõ động tác
+        const top = this.world.children.length - 1;
+        if (this.playerLayer.getSiblingIndex() !== top) this.playerLayer.setSiblingIndex(top);
+        const big = 1 + 0.4 * ease(Math.min(1, T / 0.3)) * (T > ULT_END - 0.4 ? Math.max(0, (ULT_END - T) / 0.4) : 1);
+        this.playerNode.setScale(big, big, 1);
+        // ---- cự kiếm trên tay: hiện khi giơ lên, toả sáng dần, phóng đi lúc ULT_LAUNCH ----
+        if (T >= ULT_RAISE && T < ULT_LAUNCH) {
+            if (!U.held && Sprites.has('proj_bigsword')) {
+                U.held = Sprites.make(this.playerNode, 'proj_bigsword', 128, 128);
+            }
+            if (U.held) {
+                const k = ease(Math.min(1, (T - ULT_RAISE) / 0.4));
+                U.held.node.setPosition(0, 8 + lift + 50 + 34 * k);
+                U.held.node.setScale(0.4 + 0.6 * k, 0.4 + 0.6 * k, 1);
+                const zap = 0.5 + 0.5 * Math.sin(T * 30);
+                this.tmpC.set(255, 236 + 19 * zap, 160 + 95 * zap, 255); // kim quang chớp nháy
+                U.held.color = this.tmpC;
+                if (Math.random() < 0.5) this.fx.spr(SPARK, px + (Math.random() - 0.5) * 30, py + 8 + lift + 60 + Math.random() * 70, 40, 0.18, { tint: ULT_GOLD });
+            }
+            // linh khí tụ về thân kiếm
+            if (Math.random() < 0.7) {
+                const a = Math.random() * TAU, r = 120 + Math.random() * 80;
+                const hx = px, hy = py + 8 + lift + 80;
+                this.fx.particle(hx + Math.cos(a) * r, hy + Math.sin(a) * r, -Math.cos(a) * r * 6, -Math.sin(a) * r * 6, 0.16, 3, Math.random() < 0.5 ? KIEM_COL : ULT_GOLD, 0);
+            }
+        }
+        if (passed(ULT_RAISE + 0.25)) {
+            U.title.node.active = U.sub.node.active = true;
+            Audio.play('slash');
+            this.shake(5);
+        }
+        if (passed(ULT_LAUNCH)) {
+            if (U.held) { U.held.node.destroy(); U.held = null; }
+            const hy = py + 8 + lift + 70;
+            if (Sprites.has('proj_bigsword')) this.fx.spr('proj_bigsword', px, hy, 144, 0.3, { vy: 2600, tint: ULT_GOLD });
+            this.fx.streak(px, hy, px, hy + this.h / this.zoom, WHITE, 0.35, 10);
+            this.fx.ring(px, hy, 10, 200, ULT_GOLD, 0.45, 6);
+            this.flashT = 0.25;
+            this.flashColor.set(255, 245, 210, 255);
+            this.shake(10);
+            Audio.play('lightning');
+        }
+        // ---- mưa kiếm ----
+        if (T >= ULT_RAIN0 && T < ULT_RAIN1) {
+            const want = Math.min(U.total, Math.floor(U.total * (T - ULT_RAIN0) / (ULT_RAIN1 - ULT_RAIN0)) + 1);
+            const z = this.zoom, hw = this.w / 2 / z - 20, hh = this.h / 2 / z - 20;
+            const tint = this.swordTint();
+            while (U.spawned < want) {
+                U.spawned++;
+                let x = px + (Math.random() * 2 - 1) * hw, y = py + (Math.random() * 2 - 1) * hh;
+                // 45%: nhắm thẳng vào yêu thú trong tầm nhìn
+                if (Math.random() < 0.45) {
+                    const e = this.randomEnemyNear(px, py, Math.max(hw, hh) * 1.5);
+                    if (e) { x = e.x + (Math.random() - 0.5) * 16; y = e.y + (Math.random() - 0.5) * 16; }
+                }
+                if (Math.abs(x - px) < 70 && Math.abs(y - py) < 90) x += x < px ? -90 : 90; // chừa chỗ quanh nhân vật
+                const V = 1500, big = Math.random() < 0.2;
+                this.fx.spr('proj_sword', x, y + V * ULT_FALL + 20, big ? 84 : 60, ULT_FALL, { rot: 180, vy: -V, tint: big ? ULT_GOLD : tint });
+                this.fx.streak(x, y + 340, x, y + 40, KIEM_COL, ULT_FALL + 0.08, big ? 4 : 2);
+                U.drops.push(x, y, T + ULT_FALL);
+            }
+        }
+        // kiếm chạm đất: sát thương vùng nhỏ, kiếm cắm lại chốc lát
+        const base = this.ultDmg();
+        for (let i = 0; i < U.drops.length;) {
+            if (U.drops[i + 2] > T) { i += 3; continue; }
+            const x = U.drops[i], y = U.drops[i + 1];
+            U.drops.splice(i, 3);
+            for (const e of this.enemiesInRadius(x, y, 46)) this.damageEnemy(e, base * (e.boss ? 0.3 : 1), 0, 0);
+            this.fx.spr('proj_sword', x, y + 22, 52, 0.45, { rot: 180, tint: this.swordTint() });
+            this.fx.spr(SPARK, x, y, 48, 0.2);
+            this.fx.ring(x, y, 4, 40, KIEM_COL, 0.25, 2);
+            if (Math.random() < 0.25) { this.shake(3); Audio.play('impact', 0.5); }
+        }
+        // ---- cự kiếm giáng: nhắm boss / yêu thú mạnh nhất trong tầm nhìn ----
+        if (passed(ULT_DIVE)) {
+            let best: Enemy | null = null;
+            for (const e of this.enemies) {
+                if (!e.alive || !this.inReach(e)) continue;
+                const sc = e.boss ? 1e9 : e.elite ? 1e6 : e.hp;
+                if (!best || sc > (best.boss ? 1e9 : best.elite ? 1e6 : best.hp)) best = e;
+            }
+            U.tx = best ? best.x : px;
+            U.ty = best ? best.y : py + 90;
+            const V = 2600, fall = ULT_IMPACT - ULT_DIVE;
+            if (Sprites.has('proj_bigsword')) this.fx.spr('proj_bigsword', U.tx, U.ty + 64 + V * fall, 288, fall, { rot: 180, vy: -V, tint: ULT_GOLD });
+            this.fx.streak(U.tx, U.ty + this.h / this.zoom, U.tx, U.ty + 80, ULT_GOLD, fall + 0.1, 14);
+            Audio.play('slash');
+        }
+        if (passed(ULT_IMPACT)) {
+            const tx = U.tx, ty = U.ty;
+            this.flashT = 0.35;
+            this.flashColor.set(255, 250, 225, 255);
+            this.shake(18);
+            Audio.play('bossdie');
+            Audio.play('thunder');
+            if (Sprites.has('proj_bigsword')) this.fx.spr('proj_bigsword', tx, ty + 120, 288, 1.4, { rot: 180, tint: ULT_GOLD });
+            this.fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10);
+            this.fx.ring(tx, ty, 10, 320, WHITE, 0.45, 6);
+            this.fx.burst(tx, ty, ULT_GOLD, 60, 520, 5, 0.9);
+            this.fx.spr(RUNEBURST, tx, ty, 320, 0.9, { s1: 1.8, tint: ULT_GOLD });
+            this.fx.spr(ROCK, tx, ty, 320, 0.9);
+            this.fx.spr(CIRCLE, tx, ty, 256, 0.5, { s1: 2.2 });
+            // Nhân Kiếm Hợp Nhất: thêm 4 cự kiếm phụ cắm quanh tâm, mỗi thanh nổ một vòng
+            if (this.kiemTier >= 5 && Sprites.has('proj_bigsword')) {
+                for (let i = 0; i < 4; i++) {
+                    const a = i * TAU / 4 + Math.PI / 4, sx = tx + Math.cos(a) * 170, sy = ty + Math.sin(a) * 120;
+                    this.fx.spr('proj_bigsword', sx, sy + 60, 168, 1.1, { rot: 180, tint: SWORD_TINT[5] });
+                    this.fx.ring(sx, sy, 10, 160, ULT_GOLD, 0.5, 5);
+                    for (const e of this.enemiesInRadius(sx, sy, 130)) this.damageEnemy(e, base * 1.5 * (e.boss ? 0.35 : 1));
+                }
+            }
+            // sóng xung kích: mọi kẻ địch trong tầm nhìn, gần tâm thì đau hơn
+            for (const e of this.enemies) {
+                if (!e.alive || !this.visible(e)) continue;
+                const d = Math.hypot(e.x - tx, e.y - ty), near = Math.max(0, 1 - d / 400);
+                const a = Math.atan2(e.y - ty, e.x - tx);
+                this.damageEnemy(e, base * (2.5 + 3.5 * near) * (e.boss ? 0.35 : 1), Math.cos(a) * 700, Math.sin(a) * 700);
+            }
+            for (const p of this.projectiles) if (p.alive && p.hostile) p.life = 0; // đánh tan đạn địch
+        }
+        this.drawUltCinematic(U);
+        if (T >= ULT_END) this.endUlt();
+    }
+
+    /** trời tối sầm + khung điện ảnh + chữ tên chiêu (toạ độ màn hình) */
+    private drawUltCinematic(U: NonNullable<Game['ultCast']>) {
+        const g = U.g, w = this.w, h = this.h, T = U.t;
+        g.clear();
+        const inK = Math.min(1, T / 0.5), outK = T > ULT_IMPACT ? Math.max(0, 1 - (T - ULT_IMPACT) / (ULT_END - ULT_IMPACT)) : 1;
+        const k = inK * outK;
+        // trời tối sầm nhưng chừa vùng sáng quanh nhân vật (vòng đen dày dần ra ngoài)
+        const z = this.zoom, sc = this.playerNode.scale.x, cy = (8 + (this.avatar ? this.avatar.lift : 0)) * z * sc;
+        const R = Math.hypot(w, h) / 2 + 60, r0 = 105 * z * sc, N = 12, step = (R - r0) / N;
+        for (let i = 0; i < N; i++) {
+            g.lineWidth = step + 1;
+            g.strokeColor = this.fx.col(ULT_DARK, 170 * k * Math.min(1, (i + 1) / 5));
+            g.circle(0, cy, r0 + step * (i + 0.5));
+            g.stroke();
+        }
+        // tia sáng chiếu từ trên xuống lúc mưa kiếm
+        if (T >= ULT_LAUNCH && T < ULT_IMPACT) {
+            const r = Math.min(1, (T - ULT_LAUNCH) / 0.3);
+            for (let i = 0; i < 7; i++) {
+                const x = (i - 3) * w * 0.16 + Math.sin(T * 0.8 + i) * 20;
+                g.fillColor = this.fx.col(i % 2 ? KIEM_COL : ULT_GOLD, 22 * r * outK);
+                g.moveTo(x - 30, h / 2); g.lineTo(x + 30, h / 2); g.lineTo(x + 140, -h / 2); g.lineTo(x - 140, -h / 2);
+                g.close(); g.fill();
+            }
+        }
+        // khung điện ảnh
+        const bar = h * (this.portrait ? 0.06 : 0.09) * ease01(Math.min(1, T / 0.35)) * outK;
+        g.fillColor = rgba(0, 0, 0, 255);
+        g.rect(-w / 2, h / 2 - bar, w, bar); g.fill();
+        g.rect(-w / 2, -h / 2, w, bar); g.fill();
+        // chữ: phóng to rồi thu về, mờ dần trước cú giáng
+        if (U.title.node.active) {
+            const tk = T - (ULT_RAISE + 0.25);
+            const sc = 1 + 0.6 * Math.max(0, 1 - tk / 0.18);
+            U.title.node.setScale(sc, sc, 1);
+            const a = 255 * Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.4));
+            this.tmpC.set(ULT_GOLD.r, ULT_GOLD.g, ULT_GOLD.b, a);
+            U.title.color = this.tmpC;
+            this.tmpC.set(KIEM_COL.r, KIEM_COL.g, KIEM_COL.b, a);
+            U.sub.color = this.tmpC;
+        }
+    }
+
+    private endUlt() {
+        const U = this.ultCast;
+        if (!U) return;
+        U.g.node.destroy();
+        U.title.node.destroy();
+        U.sub.node.destroy();
+        if (U.held) U.held.node.destroy();
+        if (this.avatar) this.avatar.lift = 0;
+        this.playerNode.setScale(1, 1, 1);
+        this.playerLayer.setSiblingIndex(this.playerLayerIdx); // trả lớp nhân vật về dưới lớp cây
+        this.ultCast = null;
+        this.iframe = Math.max(this.iframe, 0.8); // vừa đáp đất: bất tử thêm chốc lát
+    }
+
     private addKiemDao(n: number) {
         this.kiemDao += n;
         const t = this.kiemTierOf(this.kiemDao);
@@ -1306,11 +2515,20 @@ export class Game implements GameApi {
             this.flashT = 0.5;
             this.flashColor.set(159, 216, 255, 255);
             Audio.play('breakthrough');
+            this.fx.ring(this.px, this.py, 20, 260, KIEM_COL, 0.7, 8);
+            this.fx.burst(this.px, this.py, KIEM_COL, 40, 300, 4, 0.8);
+            this.fx.spr(RUNEBURST, this.px, this.py, 192, 0.8, { s1: 1.6, tint: KIEM_COL });
+            this.floatText(this.px, this.py + 80, 'KIẾM ĐẠO TẦNG ' + t + ': ' + KIEM_DAO_NAMES[t].toUpperCase(), KIEM_COL, 26);
             this.openStory('kiemdao'); // dừng trận để người chơi đọc rõ tầng mới và lợi ích
         }
     }
 
     spawnProjectile(s: ProjectileSpec) {
+        if (s.kind === 'sword' && !s.hostile && !s.child && this.avatar && !this.ultCast && !this.avatar.acting) {
+            // vung tay phóng kiếm: đứng yên thì quay mặt về phía mục tiêu
+            if (!this.moving) this.playerDir = Sprites.dirOf(Math.cos(s.angle), Math.sin(s.angle), this.playerDir);
+            this.avatar.act('atk', 0.14);
+        }
         const pool = this.projPool[s.kind] || (this.projPool[s.kind] = []);
         let node = pool.pop();
         if (!node) {
@@ -1323,13 +2541,17 @@ export class Game implements GameApi {
             }
         }
         node.active = true;
+        if (s.kind === 'sword' && !s.hostile) {
+            const sp = node.getComponentInChildren(Sprite);
+            if (sp) sp.color = this.swordTint();
+        }
         node.angle = s.angle * 180 / Math.PI + (Sprites.ready ? (PROJ_ANGLE[s.kind] || 0) : 0);
         node.setPosition(s.x, s.y);
         this.projectiles.push({
             node, kind: s.kind, x: s.x, y: s.y,
             vx: Math.cos(s.angle) * s.speed, vy: Math.sin(s.angle) * s.speed,
             dmg: s.dmg, pierce: s.kind === 'sword' && this.kiemTier >= 2 ? s.pierce + 1 : s.pierce, life: s.life, radius: s.radius,
-            hostile: !!s.hostile, hit: new Set<number>(), alive: true,
+            hostile: !!s.hostile, hit: new Set<number>(), alive: true, child: !!s.child,
         });
     }
 
@@ -1341,6 +2563,14 @@ export class Game implements GameApi {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.node.setPosition(p.x, p.y);
+            if (p.kind === 'sword' && !p.hostile && this.kiemTier > 0) {
+                p.trailT = (p.trailT || 0) - dt;
+                if (p.trailT <= 0) {
+                    p.trailT = 0.03;
+                    const tint = this.swordTint();
+                    this.fx.spr('proj_sword', p.x, p.y, PROJ_SIZE.sword, SWORD_TRAIL[this.kiemTier], { rot: p.node.angle, s1: 0.5, tint });
+                }
+            }
             if (p.hostile) {
                 const dx = p.x - this.px, dy = p.y - (this.py + 4);
                 const rr = p.radius + PLAYER_R - 2;
@@ -1362,7 +2592,10 @@ export class Game implements GameApi {
                         this.damageEnemy(e, sword ? p.dmg * this.swordMult() : p.dmg, p.vx / sp * 110, p.vy / sp * 110);
                         if (sword) {
                             this.swordStreak++;
-                            if (!e.alive) this.addKiemDao(1);
+                            if (!e.alive) {
+                                this.addKiemDao(1);
+                                if (this.kiemTier >= 5 && !p.child) this.splitSword(e, p);
+                            }
                         }
                         p.pierce--;
                         if (p.pierce < 0) { p.life = 0; break; }
@@ -1523,8 +2756,17 @@ export class Game implements GameApi {
     private updateCamera(dt: number) {
         this.shakeAmt *= Math.exp(-9 * dt);
         const s = this.shakeAmt > 0.2 ? this.shakeAmt : 0;
-        const z = this.zoom;
-        this.world.setPosition(-this.px * z + (Math.random() - 0.5) * s * 2, -this.py * z + (Math.random() - 0.5) * s * 2);
+        let z = this.zoom, fx = this.px, fy = this.py;
+        const D = this.dying;
+        if (D) {
+            const T = D.t, ease = (k: number) => k * k * (3 - 2 * k);
+            const focus = T < 2.9 ? ease(Math.min(1, T / 1.4)) : Math.max(0, 1 - (T - 2.9) / 0.5);
+            fx += (D.bx - fx) * focus;
+            fy += (D.by - fy) * focus;
+            z *= T < 2.9 ? 1 + 0.6 * ease(Math.min(1, T / 2.6)) : T < 4.2 ? 0.85 + 0.15 * Math.max(0, (T - 3.4) / 0.8) : 1;
+        }
+        this.world.setScale(z, z, 1);
+        this.world.setPosition(-fx * z + (Math.random() - 0.5) * s * 2, -fy * z + (Math.random() - 0.5) * s * 2);
     }
 
     private groundTiles: Sprite[] = [];
@@ -1794,7 +3036,10 @@ export class Game implements GameApi {
     private onKeyDown(e: EventKeyboard) {
         this.keys[e.keyCode] = true;
         const k = e.keyCode;
-        if (this.codex) {
+        if (this.state === 'offer') {
+            if (k === KeyCode.ENTER || k === KeyCode.NUM_ENTER) this.closeLifeOffer(Save.data.gold >= BALANCE.lifePrice);
+            else if (k === KeyCode.ESCAPE || k === KeyCode.SPACE) this.closeLifeOffer(false);
+        } else if (this.codex) {
             if (k === KeyCode.ESCAPE || k === KeyCode.KEY_P) this.closeCodex();
         } else if (this.state === 'story') {
             if (k === KeyCode.ENTER || k === KeyCode.SPACE) this.closeStory();
@@ -1809,6 +3054,8 @@ export class Game implements GameApi {
             this.floatText(this.px, this.py + 50, Audio.toggleSfx() ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT', WHITE, 18);
         } else if (k === KeyCode.ESCAPE || k === KeyCode.KEY_P) {
             this.togglePause();
+        } else if (this.state === 'play' && k === KeyCode.SPACE) {
+            this.castUlt();
         } else if (this.state === 'over' && (k === KeyCode.ENTER || k === KeyCode.SPACE)) {
             this.exit('retry');
         }
@@ -1840,10 +3087,14 @@ export class Game implements GameApi {
         this.joyG = mkGfx('Joystick', this.hud);
         this.lvLabel = mkLabel(this.hud, '', this.fs(14), WHITE, 0, this.portrait ? T - 18 : T - 8, { outline: true, bold: true });
         this.hpLabel = mkLabel(this.hud, '', this.fs(15), WHITE, L + 20 + 130, T - 41, { outline: true, bold: true });
+        this.lifeL = mkLabel(this.hud, '', this.fs(14), hex('#ff9aa8'), L + 20 + 260 + 12, T - 41, { anchorX: 0, outline: true, bold: true }); // mạng phụ
         // màn hình dọc: chữ lớn gấp đôi nên các dòng được xếp cách xa hơn để không đè nhau
         this.realmLabel = mkLabel(this.hud, '', this.portrait ? this.fs(14) : this.fs(22), WHITE, L + (this.portrait ? 28 : 20), this.portrait ? T - 84 : T - 74, { anchorX: 0, outline: true, bold: true });
         this.kiemLabel = mkLabel(this.hud, '', this.portrait ? this.fs(12) : this.fs(16), hex('#9fd8ff'), L + (this.portrait ? 28 : 20), this.portrait ? T - 120 : T - 102, { anchorX: 0, outline: true, bold: true });
         this.kiemLabel.node.active = this.char.id === 'kiem_tu';
+        // bảng chỉ số Kiếm Đạo ngay dưới dòng Kiếm Đạo (neo mép trên, thêm dòng thì mọc xuống)
+        this.kiemStatsL = mkLabel(this.hud, '', this.portrait ? this.fs(11) : this.fs(14), rgba(200, 230, 255), L + (this.portrait ? 28 : 20), this.portrait ? T - 134 : T - 118, { anchorX: 0, anchorY: 1, outline: true });
+        this.kiemStatsL.node.active = this.char.id === 'kiem_tu';
         this.timeLabel = this.portrait
             ? mkLabel(this.hud, '00:00', this.fs(26), WHITE, w / 2 - 14, T - 41, { anchorX: 1, outline: true, bold: true }) // màn dọc: cùng hàng thanh máu, bên phải
             : mkLabel(this.hud, '00:00', this.fs(30), WHITE, 0, T - 46, { outline: true, bold: true });
@@ -1876,34 +3127,47 @@ export class Game implements GameApi {
         }, 17);
     }
 
-    /** biểu tượng vẽ bằng Graphics cho chiêu chưa có icon trong atlas (chỉ dùng màn hình dọc) */
-    private skillGlyph(parent: Node, id: string, col: Color, r: number, y = 0) {
-        const g = mkGfx('Glyph', parent, 0, y);
-        const k = r / 32;
-        g.fillColor = new Color(col.r, col.g, col.b, 70);
-        g.circle(0, 0, r); g.fill();
-        g.fillColor = new Color(col.r, col.g, col.b, 255);
-        g.strokeColor = new Color(col.r, col.g, col.b, 255);
-        g.lineWidth = Math.max(2, 3 * k);
-        if (id === 'kiem_ha') { // Kiếm Hà: ba ngọn lửa trên mũi kiếm
-            for (const x of [-10, 0, 10]) {
-                const hh = (x === 0 ? 22 : 16) * k;
-                g.moveTo((x - 6) * k, -4 * k); g.lineTo(x * k, -4 * k + hh); g.lineTo((x + 6) * k, -4 * k); g.close(); g.fill();
-            }
-            g.rect(-12 * k, -10 * k, 24 * k, 4 * k); g.fill();
-        } else if (id === 'huyet_kiem') { // Huyết Kiếm: giọt máu
-            g.moveTo(0, 20 * k); g.lineTo(-9 * k, 2 * k); g.lineTo(9 * k, 2 * k); g.close(); g.fill();
-            g.circle(0, 3 * k, 9 * k); g.fill();
-        } else if (id === 'doan_hon') { // Đoạn Hồn: vòng xoắn linh hồn
-            g.arc(0, 0, 12 * k, 0, Math.PI * 1.7, false); g.stroke();
-            g.arc(0, 0, 6 * k, Math.PI, Math.PI * 2.7, false); g.stroke();
-        } else if (id === 'thoi_khong') { // Thời Không: đồng hồ
-            g.circle(0, 0, 15 * k); g.stroke();
-            g.moveTo(0, 0); g.lineTo(0, 9 * k); g.stroke();
-            g.moveTo(0, 0); g.lineTo(7 * k, -4 * k); g.stroke();
-        } else {
-            g.circle(0, 0, 8 * k); g.fill();
+    /** nút tròn Tuyệt Kỹ góc dưới phải (Kiếm Tu): vòng ngoài là thanh nộ, đầy thì phát sáng */
+    private buildUltButton() {
+        if (this.char.id !== 'kiem_tu') return;
+        const P = this.portrait, w = this.w, h = this.h;
+        const R = P ? 38 : 44;
+        const n = mkNode('UltBtn', this.hud, P ? w / 2 - 58 : w / 2 - 70, P ? -h / 2 + 170 : -h / 2 + 140, R * 2 + 8, R * 2 + 8);
+        this.ultBtn = n;
+        this.ultG = mkGfx('Ring', n);
+        if (Sprites.has('proj_sword')) {
+            const sp = Sprites.make(n, 'proj_sword', R * 1.3, R * 1.3);
+            sp.node.angle = -45;
         }
+        this.ultHint = mkLabel(n, P ? 'TUYỆT KỸ' : 'SPACE', this.fs(P ? 11 : 13), WHITE, 0, -R - 12, { bold: true, outline: true });
+        n.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; this.castUlt(); }, this);
+    }
+
+    private drawUltButton(dt: number) {
+        const g = this.ultG;
+        if (!g || !this.ultBtn) return;
+        const P = this.portrait, R = P ? 38 : 44, full = this.ult >= 1;
+        this.ultBtn.active = this.state === 'play' || this.state === 'pause';
+        g.clear();
+        g.fillColor = rgba(15, 20, 32, full ? 235 : 190);
+        g.circle(0, 0, R); g.fill();
+        // vòng ngoài: tiến độ (quét từ đỉnh theo chiều kim đồng hồ)
+        g.lineWidth = 5;
+        g.strokeColor = rgba(255, 255, 255, 40);
+        g.circle(0, 0, R); g.stroke();
+        if (this.ult > 0) {
+            g.strokeColor = full ? ULT_GOLD : KIEM_COL;
+            arcPath(g, 0, 0, R, Math.PI / 2, Math.PI / 2 - this.ult * Math.PI * 2, 40);
+            g.stroke();
+        }
+        if (full) {
+            this.ultReadyT += dt;
+            const k = 0.5 + 0.5 * Math.sin(this.ultReadyT * 6);
+            g.lineWidth = 3;
+            g.strokeColor = this.fx.col(ULT_GOLD, 90 + 120 * k);
+            g.circle(0, 0, R + 6 + 3 * k); g.stroke();
+        }
+        if (this.ultHint) this.ultHint.color = full ? ULT_GOLD : rgba(200, 210, 225);
     }
 
     private endPress() {
@@ -1921,7 +3185,7 @@ export class Game implements GameApi {
         const bg = mkGfx('Bg', n); // vẽ trước để nằm dưới chữ
         const rows: [string, number, Color, boolean][] = [
             [d.name, 20, c, true],
-            [(d.kind === 'active' ? 'CHỦ ĐỘNG' : 'BỊ ĐỘNG') + '   ·   Cấp ' + lv + ' / ' + d.maxLevel, 13, hex(d.kind === 'active' ? '#9fd8ff' : '#b9e6a0'), true],
+            ['Chiêu ' + (d.kind === 'active' ? 'chủ động' : 'bị động') + ', cấp ' + lv + '/' + d.maxLevel, 13, hex(d.kind === 'active' ? '#9fd8ff' : '#b9e6a0'), true],
             ['HIỆN TẠI', 12, rgba(160, 170, 190), true],
             [d.desc[lv - 1] || '', 15, WHITE, false],
         ];
@@ -1995,7 +3259,7 @@ export class Game implements GameApi {
             } else {
                 const g = n.addComponent(Graphics);
                 panel(g, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 220), col, 2);
-                if (this.portrait) this.skillGlyph(n, s.def.id, col, size * 0.36);
+                if (this.portrait) skillGlyph(n, s.def.id, col, size * 0.36);
                 else mkLabel(n, s.def.short, 17, lighten(col, 0.4), 0, 5, { bold: true });
             }
             // nhấn giữ để xem chi tiết chiêu
@@ -2050,12 +3314,13 @@ export class Game implements GameApi {
         g.rect(bx, by + bh * 0.55, bw * ratio, bh * 0.45);
         g.fill();
 
-        setText(this.lvLabel, 'Tu vi · Cấp ' + this.level);
+        setText(this.lvLabel, 'Tu vi cấp ' + this.level);
         setText(this.hpLabel, Math.ceil(this.hp) + ' / ' + Math.round(this.stats.maxHp));
-        setText(this.realmLabel, REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)]);
+        setText(this.lifeL, this.extraLife > 0 ? '+1 mạng' : '');
+        setText(this.realmLabel, REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)]);
         const kNext = KIEM_DAO_AT[this.kiemTier];
         const kName = this.kiemTier ? KIEM_DAO_NAMES[this.kiemTier] : 'Chưa lĩnh ngộ';
-        setText(this.kiemLabel, kNext === undefined ? 'Kiếm Đạo · ' + kName + ' · tối đa' : 'Kiếm Đạo · ' + kName + ' · ' + this.kiemDao + ' / ' + kNext);
+        setText(this.kiemLabel, this.kiemTier ? 'Kiếm Đạo tầng ' + this.kiemTier + '/' + KIEM_DAO_AT.length + ': ' + kName + (kNext === undefined ? ' (tối đa)' : '') : 'Kiếm Đạo: ' + kName.toLowerCase());
         this.realmLabel.color = rc;
         setText(this.timeLabel, fmtTime(this.time));
         setText(this.killLabel, 'Diệt yêu: ' + this.kills);
@@ -2080,13 +3345,14 @@ export class Game implements GameApi {
         if (this.flashT > 0) {
             this.flashT -= dt;
             const fc = this.flashColor;
-            this.tmpC.set(fc.r, fc.g, fc.b, 170 * Math.max(0, this.flashT / 0.6));
+            this.tmpC.set(fc.r, fc.g, fc.b, 170 * Math.max(0, Math.min(1.4, this.flashT / 0.6)));
             fg.fillColor = this.tmpC;
             fg.rect(-w / 2, -h / 2, w, h);
             fg.fill();
         }
         this.updateCooldowns();
         this.updateJoystickGfx();
+        this.drawUltButton(dt);
     }
 
     /**
@@ -2261,8 +3527,9 @@ export class Game implements GameApi {
         const P = this.portrait; // màn hình dọc: tiêu đề và thẻ xếp từ trên xuống
         // màn hình dọc: các thẻ nằm ngang một hàng ở nửa dưới màn hình (ngón cái với tới)
         const cardsBottom = -h / 2 + 20;
-        const gap = P ? 8 : 30;
-        const cw = P ? Math.floor((w - 24 - (n - 1) * gap) / n) : (n > 3 ? 262 : 290);
+        // màn ngang: thẻ co theo bề rộng màn hình (bảng đổi chiêu có tới 5 thẻ: 5 x 262 + khe > 1280 thì bị cắt 2 mép)
+        const gap = P ? 8 : n > 3 ? 16 : 30;
+        const cw = P ? Math.floor((w - 24 - (n - 1) * gap) / n) : Math.min(n > 3 ? 262 : 290, Math.floor((w - 48 - (n - 1) * gap) / n));
         let ch = P ? 400 : 390;
         if (P) {
             // màn hình dọc: đo chữ thật của từng thẻ để thẻ đủ cao, chữ không đè lên nhau
@@ -2290,7 +3557,7 @@ export class Game implements GameApi {
             mkButton(ov, '← Quay lại', 0, hb, 220, 48, '#2a3448', () => this.swapBack(), 18);
         } else {
             mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ' · Chọn 1 trong ' + n + (P ? '' : ' (nhấn chuột hoặc phím số)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' công pháp' + (P ? '' : ' (nhấn chuột hoặc phím số)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
         }
 
         for (let i = 0; i < n; i++) {
@@ -2321,7 +3588,7 @@ export class Game implements GameApi {
                     Sprites.make(card, c.icon, 56, 56, 0, iy);
                 } else {
                     // chưa có icon: hiện chữ viết tắt tên chiêu trên nền màu của chiêu
-                    this.skillGlyph(card, c.icon.replace('icon_', ''), col, 30, iy);
+                    skillGlyph(card, c.icon.replace('icon_', ''), col, 30, iy);
                 }
                 const tw = cw - 12;
                 mkLabel(card, kindTxt, this.fs(10), lighten(col, 0.3), 0, ch / 2 - 12, { bold: true, anchorY: 1, width: tw });
@@ -2334,7 +3601,11 @@ export class Game implements GameApi {
                 mkLabel(card, c.desc, this.fs(11), rgba(225, 230, 245), 0, ty, { anchorY: 1, width: tw });
             } else {
                 mkLabel(card, kindTxt, 13, lighten(col, 0.3), 0, ch / 2 - 18, { bold: true });
-                mkLabel(card, c.title, 24, WHITE, 0, ch / 2 - 46, { bold: true, outline: true });
+                const tl = mkLabel(card, c.title, 24, WHITE, 0, ch / 2 - 46, { bold: true, outline: true });
+                // tên dài trong thẻ hẹp: thu nhỏ chữ cho vừa một dòng thay vì tràn ra ngoài thẻ
+                tl.overflow = Label.Overflow.SHRINK;
+                tl.enableWrapText = false;
+                tl.node.getComponent(UITransform)!.setContentSize(cw - 24, 40);
                 // icon công pháp (24px gốc x4)
                 if (Sprites.has(c.icon)) {
                     const ig = mkGfx('IconGlow', card, 0, ch / 2 - 130);
@@ -2400,7 +3671,7 @@ export class Game implements GameApi {
 
     private replaceOptions(def: SkillDef): Choice[] {
         return this.chosenActives().map(sk => ({
-            key: 'repl:' + def.id + ':' + sk.def.id, title: sk.def.name, tag: 'BỊ THAY · Cấp ' + sk.level, desc: 'Thay bằng ' + def.name + '.',
+            key: 'repl:' + def.id + ':' + sk.def.id, title: sk.def.name, tag: 'BỊ THAY (cấp ' + sk.level + ')', desc: 'Thay bằng ' + def.name + '.',
             color: sk.def.color, kind: 'active', icon: 'icon_' + sk.def.id,
             apply: () => this.replaceSkill(sk, def.id),
         }));
@@ -2447,6 +3718,27 @@ export class Game implements GameApi {
         mkButton(st, 'Đóng', 0, -ph / 2 + 40, 160, 46, '#3a4466', () => st.destroy(), 18);
     }
 
+    /** hỏi lại trước khi kết thúc ván từ màn tạm nghỉ */
+    private showQuitConfirm(ov: Node) {
+        const w = this.w, h = this.h, P = this.portrait;
+        const st = mkNode('QuitConfirm', ov, 0, 0, w, h);
+        const dim = st.addComponent(Graphics);
+        dim.fillColor = rgba(5, 8, 15, 200);
+        dim.rect(-w / 2, -h / 2, w, h);
+        dim.fill();
+        st.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        const pw = Math.min(480, w - 40), ph = 270, bw = Math.min(190, (pw - 60) / 2);
+        panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ff8a7a'), 3);
+        mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, hex('#ff8a7a'), 0, ph / 2 - 44, { bold: true, outline: true });
+        mkLabel(st, 'Vàng đã thu được vẫn được cộng, nhưng ván này sẽ không thể tu luyện tiếp.', P ? 15 : 18, WHITE, 0, 10, { width: pw - 48 });
+        mkButton(st, 'Ở lại', -bw / 2 - 10, -ph / 2 + 48, bw, 50, '#2f6b4a', () => st.destroy(), P ? 16 : 20);
+        mkButton(st, 'Kết thúc', bw / 2 + 10, -ph / 2 + 48, bw, 50, '#7a2f2f', () => {
+            if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
+            this.state = 'play';
+            this.finish('quit');
+        }, P ? 16 : 20);
+    }
+
     private togglePause() {
         Audio.play('pause');
         if (this.state === 'play') {
@@ -2464,17 +3756,12 @@ export class Game implements GameApi {
             // màn hình dọc: chữ và nút co theo chiều rộng màn hình, không tràn ra ngoài
             const P = this.portrait, pw = P ? Math.min(300, w - 60) : 300, tw = P ? w - 40 : 0;
             mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true, width: tw });
-            const info = REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)] + '   |   ' + fmtTime(this.time) + '   |   Diệt ' + this.kills;
+            const info = REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ', đã sống ' + fmtTime(this.time) + ', diệt ' + this.kills + ' yêu thú';
             mkLabel(ov, info, P ? 15 : 20, WHITE, 0, 95, { width: tw });
-            mkButton(ov, 'Tiếp tục tu luyện', 0, 30, pw, 54, '#2f6b4a', () => this.togglePause(), P ? 18 : 22);
-            mkButton(ov, 'Kết thúc ván (nhận vàng)', 0, -110, pw, 54, '#7a2f2f', () => {
-                if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
-                this.state = 'play';
-                this.finish('quit');
-            }, P ? 16 : 20);
+            mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, '#2f6b4a', () => this.togglePause(), P ? 18 : 22);
+            mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, '#7a2f2f', () => this.showQuitConfirm(ov), P ? 16 : 20);
             mkButton(ov, 'Cài đặt', 0, -34, pw, 54, '#2a3448', () => this.showPauseSettings(ov), P ? 16 : 20);
-            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P / ESC: tiếp tục   ·   M: bật/tắt nhạc   ·   N: bật/tắt âm thanh', P ? 12 : 16, rgba(170, 180, 200), 0, -186, { width: tw });
-            mkLabel(ov, 'Ván tự động lưu: đóng trình duyệt, mở lại vẫn tu luyện tiếp được.', P ? 12 : 15, rgba(140, 200, 160), 0, -214, { width: tw });
+            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', P ? 12 : 16, rgba(170, 180, 200), 0, -186, { width: tw });
             this.panelNode = ov;
             this.saveRun();
         } else if (this.state === 'pause') {
@@ -2489,7 +3776,8 @@ export class Game implements GameApi {
     // =====================================================================
     private saveRun() {
         this.saveT = RUN_SAVE_EVERY;
-        if (this.state === 'over' || this.dev) return;
+        // đang diễn cảnh Tâm Ma chết thì không lưu: tắt game giữa chừng sẽ quay về trước đòn kết liễu
+        if (this.state === 'over' || this.dev || this.dying) return;
         const r = (v: number) => Math.round(v * 10) / 10;
         const enemies: any[] = [];
         for (const e of this.enemies) {
@@ -2505,7 +3793,7 @@ export class Game implements GameApi {
         }
         const skills = this.actives.concat(this.passives).map(sk => ({ id: sk.def.id, lv: sk.level, t: r(sk.timer), cd: r(sk.cd) }));
         Save.saveRun({
-            v: 1, char: this.char.id, seed: this.seed, weekly: this.weekly, kiemDao: this.kiemDao,
+            v: 1, char: this.char.id, seed: this.seed, weekly: this.weekly, kiemDao: this.kiemDao, ult: Math.round(this.ult * 1000) / 1000, life: this.extraLife,
             time: this.time, px: r(this.px), py: r(this.py), hp: r(this.hp),
             level: this.level, xp: this.xp, xpNeed: this.xpNeed, realm: this.realm,
             kills: this.kills, bossKills: this.bossKills, bossSpawns: this.bossSpawns, goldRun: this.goldRun,
@@ -2529,6 +3817,8 @@ export class Game implements GameApi {
         this.realm = num(d.realm, realmOfLevel(this.level));
         this.kiemDao = num(d.kiemDao, 0);
         this.kiemTier = this.kiemTierOf(this.kiemDao);
+        this.ult = Math.max(0, Math.min(1, num(d.ult, 0)));
+        this.extraLife = num(d.life, 0) > 0 ? 1 : 0;
         this.kills = num(d.kills, 0);
         this.bossKills = num(d.bossKills, 0);
         this.bossSpawns = num(d.bossSpawns, this.bossKills);
@@ -2661,7 +3951,6 @@ export class Game implements GameApi {
         let record = false;
         if (this.time > sd.bestTime) { sd.bestTime = this.time; record = true; }
         if (this.level > sd.bestLevel) { sd.bestLevel = this.level; sd.bestRealm = this.realm; }
-        if (this.kiemTier > (sd.kiemDaoBest || 0)) sd.kiemDaoBest = this.kiemTier;
         let weeklyRecord = false;
         if (this.weekly) {
             const wk = weekIndex();
@@ -2694,7 +3983,7 @@ export class Game implements GameApi {
 
         const rows: [string, string][] = [
             ['Thời gian sống sót', fmtTime(this.time)],
-            ['Cảnh giới đạt được', REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)] + ' (cấp ' + this.level + ')'],
+            ['Cảnh giới đạt được', REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ' (cấp ' + this.level + ')'],
             ['Yêu thú đã diệt', '' + this.kills],
             ['Vàng nhặt được', '+' + this.goldRun],
             ['Thưởng thời gian', '+' + timeGold],
@@ -2704,7 +3993,7 @@ export class Game implements GameApi {
         ];
         if (ascend) rows.push(['Thưởng phi thăng', '+' + ascendGold]);
         if (this.tier > 0) rows.push(['Thưởng luân hồi bậc ' + this.tier, '+' + tierGold]);
-        if (this.weekly) rows.push(['Thử thách tuần' + (weeklyRecord ? ' · kỷ lục mới' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
+        if (this.weekly) rows.push(['Thử thách tuần' + (weeklyRecord ? ' (kỷ lục mới)' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
         let y = ph / 2 - 120;
         const colW = (pw - 80) * (P ? 0.56 : 1);
         for (const r of rows) {
@@ -2718,5 +4007,174 @@ export class Game implements GameApi {
         mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, '#2f6b4a', () => this.exit('retry'), P ? 16 : 21);
         mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, '#3a4466', () => this.exit('menu'), P ? 16 : 21);
         this.panelNode = ov;
+    }
+}
+
+/**
+ * Khung xem trước tầng Kiếm Đạo (trong bảng thông báo lên tầng): Kiếm Tu đứng bên trái vung tay phóng Phi Kiếm
+ * vào 3 yêu lang bên phải, lặp mãi. Hiện đúng hiệu ứng của tầng vừa đạt (cộng dồn các tầng trước):
+ *  1 kiếm ngả lam + vệt sáng · 2 xuyên thêm 1 mục tiêu · 3 chuỗi trúng tăng dần, kiếm ngả vàng
+ *  4 vòng kiếm khí quanh người, phóng nhanh hơn · 5 kết liễu thì tách 2 kiếm con, bóng cự kiếm vàng sau vai.
+ */
+class KiemPreview {
+    private T = 0;
+    private cyc = -1;
+    private player: Sprite;
+    private idle: string;
+    private atk: string;
+    private ex: number[] = [];
+    private foes: Sprite[] = [];
+    private flash: number[] = [];
+    private dead: number[] = []; // > 0: đang tan biến (giây còn lại), < 0: đã chết chờ hồi sinh
+    private sword: Sprite;
+    private ghosts: Sprite[] = [];
+    private kids: { sp: Sprite; vx: number; vy: number; t: number }[] = [];
+    private ring: Graphics;
+    private streakL: Label | null = null;
+    private hits = 0; // số mục tiêu Phi Kiếm đã trúng trong lượt này
+    private streak = 0;
+    private c = new Color();
+    private readonly px: number;
+    private readonly y0 = -8;
+
+    constructor(parent: Node, private tier: number, realm: number, private W: number, private H: number) {
+        const bg = mkGfx('Bg', parent);
+        panel(bg, -W / 2, -H / 2, W, H, 12, rgba(8, 12, 22, 235), KIEM_COL, 1);
+        this.px = -W / 2 + Math.min(110, W * 0.18);
+        const base = 'char_kiem_tu', skin = realm > 0 && Sprites.has(base + '_cg' + realm + '_r0') ? base + '_cg' + realm : base;
+        this.idle = skin + '_r0';
+        this.atk = Sprites.has(skin + '_atk_r') ? skin + '_atk_r' : base + '_atk_r';
+        this.ring = mkGfx('Ring', parent);
+        if (tier >= 5 && Sprites.has('proj_bigsword')) {
+            const bs = Sprites.make(parent, 'proj_bigsword', 72, 72, this.px - 14, this.y0 + 40);
+            bs.node.angle = 14;
+            bs.color = new Color(255, 214, 110, 200);
+        }
+        this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
+        const n = 3, x0 = this.px + Math.max(150, W * 0.28), span = Math.min(W / 2 - 50 - x0, 190);
+        for (let i = 0; i < n; i++) {
+            const x = x0 + span * i / (n - 1);
+            this.ex.push(x);
+            this.foes.push(Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, x, this.y0 - 4));
+            this.flash.push(0); this.dead.push(0);
+        }
+        const trail = SWORD_TRAIL[Math.min(tier, SWORD_TRAIL.length - 1)];
+        if (trail > 0) for (let i = 0; i < 4; i++) this.ghosts.push(Sprites.make(parent, 'proj_sword', 40, 40));
+        this.sword = Sprites.make(parent, 'proj_sword', 40, 40);
+        this.sword.node.angle = -90; // mũi chĩa sang phải
+        for (const gh of this.ghosts) gh.node.angle = -90;
+        this.sword.node.active = false;
+        if (tier >= 3) this.streakL = mkLabel(parent, '', 15, WHITE, this.px, this.y0 + 52, { bold: true, outline: true });
+    }
+
+    private tint(): Color {
+        const t = this.tier;
+        if (t < 3) return SWORD_TINT[t];
+        const k = Math.min(1, this.streak / STREAK_MAX), a = SWORD_TINT[2], b = SWORD_TINT[Math.min(t, 5)];
+        this.c.set(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 255);
+        return this.c;
+    }
+
+    update(dt: number) {
+        if (!this.player.isValid) return;
+        this.T += dt;
+        const t = this.tier, period = t >= 4 ? 0.95 : 1.25;
+        const cyc = Math.floor(this.T / period), tc = this.T - cyc * period;
+        if (cyc !== this.cyc) {
+            this.cyc = cyc;
+            this.hits = 0;
+            // yêu lang đã chết thì hồi sinh ở lượt sau
+            for (let i = 0; i < this.dead.length; i++) if (this.dead[i] < 0) this.dead[i] = 0;
+            if (t >= 3) this.streak = this.streak >= STREAK_MAX + 2 ? 0 : this.streak; // giữ mức tối đa thêm 2 lượt rồi đếm lại
+        }
+        // nhân vật: vung tay lúc phóng kiếm
+        Sprites.set(this.player, tc < 0.16 ? this.atk : this.idle);
+        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
+        // Phi Kiếm bay sang phải
+        const v = 560, launch = 0.1, sx = this.px + 26 + v * (tc - launch);
+        const pierce = t >= 2 ? 1 : 0;
+        const flying = tc >= launch && this.hits <= pierce && sx < this.W / 2 - 20;
+        this.sword.node.active = flying;
+        const tint = this.tint();
+        if (flying) {
+            this.sword.node.setPosition(sx, this.y0 + 4);
+            this.sword.color = tint;
+            for (let i = 0; i < this.foes.length; i++) {
+                if (this.dead[i] !== 0 || sx < this.ex[i] - 16 || (this.hits > i)) continue;
+                if (i < this.hits) continue;
+                // trúng mục tiêu thứ i (theo thứ tự từ gần đến xa)
+                this.hits = i + 1;
+                this.flash[i] = 0.14;
+                if (t >= 3) this.streak++;
+                const last = this.hits > pierce;
+                if (t >= 5 && last) this.kill(i, sx);
+                break;
+            }
+        }
+        const trail = SWORD_TRAIL[Math.min(t, SWORD_TRAIL.length - 1)];
+        this.ghosts.forEach((gh, k) => {
+            gh.node.active = flying;
+            if (!flying) return;
+            gh.node.setPosition(sx - (k + 1) * trail * v / 4, this.y0 + 4);
+            this.c.set(tint.r, tint.g, tint.b, 150 * (1 - (k + 1) / 5));
+            gh.color = this.c;
+        });
+        // yêu lang: loé trắng khi trúng, tan biến khi bị kết liễu
+        for (let i = 0; i < this.foes.length; i++) {
+            const f = this.foes[i];
+            if (this.flash[i] > 0) this.flash[i] -= dt;
+            let a = 255;
+            if (this.dead[i] > 0) { this.dead[i] -= dt; a = 255 * Math.max(0, this.dead[i] / 0.4); if (this.dead[i] <= 0) this.dead[i] = -1; }
+            else if (this.dead[i] < 0) a = 0;
+            this.c.set(255, this.flash[i] > 0 ? 120 : 255, this.flash[i] > 0 ? 120 : 255, a);
+            f.color = this.c;
+        }
+        // kiếm con (tầng 5)
+        for (let i = this.kids.length - 1; i >= 0; i--) {
+            const k = this.kids[i];
+            k.t -= dt;
+            if (k.t <= 0) { k.sp.node.destroy(); this.kids.splice(i, 1); continue; }
+            const p = k.sp.node.position;
+            k.sp.node.setPosition(p.x + k.vx * dt, p.y + k.vy * dt);
+            this.c.set(255, 214, 110, 255 * Math.min(1, k.t / 0.15));
+            k.sp.color = this.c;
+        }
+        // chuỗi trúng (tầng 3+)
+        if (this.streakL) {
+            const n = Math.min(this.streak, STREAK_MAX), full = this.streak >= STREAK_MAX;
+            setText(this.streakL, n === 0 ? '' : full ? 'KIẾM THẾ +15%' : 'Chuỗi ×' + n + ' (+' + n * 3 + '%)');
+            this.streakL.color = full ? STREAK_GOLD : WHITE;
+        }
+        // vòng kiếm khí (tầng 4+)
+        const g = this.ring;
+        g.clear();
+        if (t >= 4) {
+            const a0 = this.T * 1.6, R = 40, cx = this.px, cy = this.y0 + 2;
+            g.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+                const a = a0 + i * TAU / 3;
+                g.strokeColor = rgba(159, 216, 255, 150);
+                arcPath(g, cx, cy, R, a, a + 1.2, 10);
+                g.stroke();
+            }
+            for (let i = 0; i < 6; i++) {
+                const a = -a0 * 0.7 + i * TAU / 6;
+                g.fillColor = rgba(255, 255, 255, 170 + 60 * Math.sin(this.T * 6 + i));
+                g.circle(cx + Math.cos(a) * (R + 8), cy + Math.sin(a) * (R + 8) * 0.9, 2.5);
+                g.fill();
+            }
+        }
+    }
+
+    /** tầng 5: kết liễu mục tiêu -> tan biến, tách 2 kiếm con bay chéo lên / xuống */
+    private kill(i: number, x: number) {
+        this.dead[i] = 0.4;
+        const parent = this.player.node.parent!;
+        for (const s of [1, -1]) {
+            const sp = Sprites.make(parent, 'proj_sword', 30, 30, x, this.y0 + 4);
+            const a = s * 0.6;
+            sp.node.angle = -90 + a * 180 / Math.PI;
+            this.kids.push({ sp, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, t: 0.35 });
+        }
     }
 }

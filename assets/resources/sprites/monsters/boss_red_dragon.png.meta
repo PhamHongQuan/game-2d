@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "99580149-5243-4256-852c-56e3a5a07e4d",
+  "uuid": "56d39028-d08a-438d-81b4-f21c51664c2a",
   "files": [
     ".json",
     ".png"
@@ -10,8 +10,8 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "99580149-5243-4256-852c-56e3a5a07e4d@6c48a",
-      "displayName": "ymon_dino",
+      "uuid": "56d39028-d08a-438d-81b4-f21c51664c2a@6c48a",
+      "displayName": "boss_red_dragon",
       "id": "6c48a",
       "name": "texture",
       "userData": {
@@ -22,7 +22,7 @@
         "mipfilter": "none",
         "anisotropy": 0,
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "99580149-5243-4256-852c-56e3a5a07e4d",
+        "imageUuidOrDatabaseUri": "56d39028-d08a-438d-81b4-f21c51664c2a",
         "visible": false
       },
       "ver": "1.0.22",
@@ -37,6 +37,6 @@
     "type": "texture",
     "fixAlphaTransparencyArtifacts": false,
     "hasAlpha": true,
-    "redirect": "99580149-5243-4256-852c-56e3a5a07e4d@6c48a"
+    "redirect": "56d39028-d08a-438d-81b4-f21c51664c2a@6c48a"
   }
 }

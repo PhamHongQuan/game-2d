@@ -36,7 +36,7 @@ interface Particle {
 }
 
 const MAX_PARTICLES = 900;
-const MAX_SPR = 160;
+const MAX_SPR = 260; // Tuyệt Kỹ mưa kiếm cần nhiều sprite cùng lúc
 
 function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
 

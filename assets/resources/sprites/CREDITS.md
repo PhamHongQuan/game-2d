@@ -6,8 +6,9 @@
   boss (TenguRed), nền cỏ, cây anh đào, trúc, đá, vật phẩm, kiếm, đạn, hiệu ứng (Slash, Thunder, Smoke, Rock, Magic).
 - Linh thạch, vòng tinh anh: tự vẽ cho dự án này.
 
-- **50+ Monsters Pack 2D** — isaiah658, giấy phép **CC0**. https://opengameart.org/content/50-monsters-pack-2d
-  Dùng cho 8 Yêu Vương theo cảnh giới (`assets/resources/sprites/monsters/`, các file `ymon_*.png`).
+- Yêu Vương theo cảnh giới (`assets/resources/sprites/monsters/boss_*.png`, hoạt ảnh đi 4 hướng x 3 bước): lấy từ game mã nguồn mở **Stendhal** (Arianne Project, https://github.com/arianne/stendhal, thư mục `data/sprites/monsters`), giấy phép **GPL 2.0 / CC-BY-SA** theo từng tác giả trong kho Stendhal.
+  - `boss_balrog` (balrog), `boss_red_dragon` (red_dragon), `boss_black_death` (black_death), `boss_high_lich` (high_lich), `boss_mino_king` (mino_king), `boss_king_cobra` (king_cobra), `boss_twin_head_dragon` (twin_head_dragon), `boss_bone_dragon` (bone_dragon).
+  - Đã sắp lại thành lưới ô vuông 3 cột x 4 hàng (xuống, lên, trái, phải) để game cắt khung.
 
 # Âm thanh
 

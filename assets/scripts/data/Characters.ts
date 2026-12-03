@@ -24,9 +24,9 @@ export const CHARACTERS: CharacterDef[] = [
     {
         id: 'kiem_tu',
         name: 'Lý Kiếm Phong',
-        title: 'Kiếm Tu · Thanh Vân Kiếm Tông',
+        title: 'Kiếm tu Thanh Vân Kiếm Tông',
         desc: 'Thiếu niên kiếm tu, thân pháp cân bằng, lấy kiếm ngự địch. Càng tu luyện, kiếm trận càng dày đặc.',
-        build: 'Hướng build: Phi kiếm số lượng · Kiếm trận cận chiến · Lôi kiếm bạo kích',
+        build: 'Hướng build: phi kiếm số lượng, kiếm trận cận chiến, lôi kiếm bạo kích',
         price: 0,
         available: true,
         robe: '#e9eef5', robe2: '#5b8fd6', hair: '#1b1b2a', accent: '#f0c75e',
@@ -40,9 +40,9 @@ export const CHARACTERS: CharacterDef[] = [
     {
         id: 'phu_tu',
         name: 'Tô Linh Nhi',
-        title: 'Phù Tu · Ngũ Hành Phù Tông',
+        title: 'Phù tu Ngũ Hành Phù Tông',
         desc: 'Thiếu nữ tinh thông phù lục ngũ hành. Thân thể yếu nhưng pháp thuật diện rộng cực mạnh.',
-        build: 'Hướng build: Hoả phù thiêu đốt · Băng phù khống chế · Lôi phù dây chuyền',
+        build: 'Hướng build: hoả phù thiêu đốt, băng phù khống chế, lôi phù dây chuyền',
         price: 3000,
         available: false,
         robe: '#f3d9e4', robe2: '#d64b6a', hair: '#2b1a24', accent: '#ffd36b',

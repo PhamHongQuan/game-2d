@@ -101,6 +101,23 @@ for d in 'dulr':
     for f in range(4):
         SPR['char_kiem_tu_glow_%s%d' % (d, f)] = _glow(SPR['char_kiem_tu_%s%d' % (d, f)])
 SPR['char_kiem_tu_glow'] = SPR['char_kiem_tu_glow_d0']
+# >>> tư thế Kiếm Tu
+# tư thế hành động (Tuyệt Kỹ, chém): char_kiem_tu[_cg<k>|_glow]_<atk|jmp>_<d|u|l|r> và ..._raise (giơ hai tay lên trời)
+POSE_SRC = 'Actor/Characters/SamuraiBlue/SeparateAnim/'
+def _pose_imgs():
+    out = {}
+    for pose, fn in (('atk', 'Attack.png'), ('jmp', 'Jump.png')):
+        sh = L(*(POSE_SRC + fn).split('/'))
+        for di, d in enumerate('dulr'):
+            out['%s_%s' % (pose, d)] = square(sh.crop((di * 16, 0, di * 16 + 16, 16)))
+    out['raise'] = square(L(*(POSE_SRC + 'Item.png').split('/')))
+    return out
+for _key, _img in _pose_imgs().items():
+    SPR['char_kiem_tu_' + _key] = _img
+    SPR['char_kiem_tu_glow_' + _key] = _glow(_img)
+    for k in range(1, len(REALM_PAL)):
+        SPR['char_kiem_tu_cg%d_%s' % (k, _key)] = _recolor(_img, REALM_PAL[k])
+# <<< tư thế Kiếm Tu
 # ---------------- yêu thú ----------------
 actor4('mon_lang', 'Actor/Monsters/Beast/Beast.png')
 actor4('mon_doi', 'Actor/Monsters/Butterfly/SpriteSheet.png')
@@ -495,6 +512,27 @@ mk('than_thuc', '#2878b8', lambda b: b.alpha_composite(ring(10, (170, 230, 255, 
 mk('tinh_tam', '#3aa8b8', lambda b: center(b, outline(fit(SPR['decor_lotus'], 18, 18))))
 mk('phap_tuong', '#d89a20', lambda b: center(b, fit(tint(fxs('fx_aura_1'), (255, 210, 90)), 22, 22)), lambda b: center(b, fit(tint(fxs('fx_runeburst_2'), (255, 240, 180)), 14, 14)))
 mk('thien_nhan', '#c8a020', lambda b: center(b, eye()))
+# >>> icon bổ sung (tools/add_icons.py chạy lại đúng khối này để ghép vào atlas có sẵn)
+FIRE_PAL = {'O': (90, 20, 10, 255), 'R': (240, 100, 40, 255), 'Y': (255, 205, 70, 255), 'W': (255, 248, 215, 255)}
+FLAME = ['...O....', '..ORO...', '..OYRO..', '.ORYYRO.', '.ORYWYRO', 'ORYWWYRO', 'ORYWWYRO', '.ORYWYRO', '..ORYRO.', '...OOO..']
+BLOOD = ['..O..', '.ORO.', '.ORO.', 'ORRRO', 'ORWRO', 'ORRRO', '.OOO.']
+BLOOD_PAL = {'O': OUTL, 'R': (205, 30, 55, 255), 'W': (255, 160, 170, 255)}
+HOURGLASS = ['OOOOOOOOOOO', 'OGGGGGGGGGO', 'OOOOOOOOOOO', '.OBBBBBBBO.', '.OBSSSSSBO.', '..OBSSSBO..', '...OBSBO...', '....OSO....',
+             '...OBSBO...', '..OBBSBBO..', '.OBBBSBBBO.', '.OBBSSSBBO.', '.OSSSSSSSO.', 'OOOOOOOOOOO', 'OGGGGGGGGGO', 'OOOOOOOOOOO']
+HOURGLASS_PAL = {'O': OUTL, 'G': (240, 196, 80, 255), 'B': (175, 228, 255, 255), 'S': (245, 205, 110, 255)}
+# Kiếm Hà Liệt Diễm: trường kiếm chéo bốc lửa
+mk('kiem_ha', '#d8602a', lambda b: center(b, pix(FLAME, FIRE_PAL), -4, -3), lambda b: center(b, fit(pix(FLAME, FIRE_PAL), 6, 8), 2, -6),
+   lambda b: center(b, fit(pix(FLAME, FIRE_PAL), 5, 6), -8, 2),
+   lambda b: b.alpha_composite(diag_jian()))
+# Huyết Kiếm Ấn: kiếm cắm xuống giữa ấn máu, giọt máu rơi
+mk('huyet_kiem', '#b82840', lambda b: b.alpha_composite(ring(10, (255, 110, 130, 200))), lambda b: b.alpha_composite(ring(7, (255, 110, 130, 120))),
+   lambda b: center(b, outline(mini_jian(False)), 0, -1), lambda b: center(b, pix(BLOOD, BLOOD_PAL), 7, 6))
+# Đoạn Hồn Kiếm: hồn ma tím bị một đường kiếm chém ngang
+mk('doan_hon', '#7044b8', lambda b: center(b, outline(fit(tint(fxs('fx_spirit_2'), (215, 175, 255)), 14, 16)), -3, 0),
+   lambda b: center(b, outline(fit(fxs('fx_slash_1'), 18, 18)), 2, 0))
+# Thời Không Đình Trệ: đồng hồ cát trong vòng thời gian
+mk('thoi_khong', '#2a78b0', lambda b: b.alpha_composite(ring(10, (170, 225, 255, 150))), lambda b: center(b, pix(HOURGLASS, HOURGLASS_PAL)))
+# <<< icon bổ sung
 # vật phẩm thay thế khi hết công pháp để chọn
 mk('item_heal', '#c84848', lambda b: center(b, outline(L('Items', 'Potion', 'LifePot.png').resize((14, 17), Image.NEAREST))))
 def coin():

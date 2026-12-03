@@ -51,6 +51,7 @@ export interface Enemy {
     dashX: number;
     dashY: number;
     hitT: { [key: string]: number };
+    noLoot?: boolean; // quái do Tâm Ma gọi ra / bị tiên quang quét: chết không rớt gì
 }
 
 export interface ProjectileSpec {
@@ -64,6 +65,8 @@ export interface ProjectileSpec {
     life: number;
     radius: number;
     hostile?: boolean;
+    /** kiếm con tách ra (Nhân Kiếm Hợp Nhất) — không tách tiếp */
+    child?: boolean;
 }
 
 /** Những gì kỹ năng được phép dùng từ Game */
@@ -79,6 +82,8 @@ export interface GameApi {
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null;
     /** quái có đang nằm trong khung hình không */
     visible(e: Enemy): boolean;
+    /** trong vùng tự nhắm mục tiêu (khung giữa màn hình, không tính mép) */
+    inReach(e: Enemy): boolean;
     enemiesInRadius(x: number, y: number, r: number): Enemy[];
     randomEnemyNear(x: number, y: number, r: number): Enemy | null;
     damageEnemy(e: Enemy, base: number, kx?: number, ky?: number): void;

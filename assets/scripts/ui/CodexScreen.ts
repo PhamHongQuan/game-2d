@@ -1,6 +1,6 @@
 import { Node, Graphics, Color, Label, EventTouch } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
-import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
+import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
 import { REALMS } from '../data/Realms';
@@ -40,12 +40,14 @@ function mmss(sec: number): string {
 
 function monsterEntry(d: EnemyDef, boss: boolean): Entry {
     const info: string[] = [];
-    info.push('Sinh lực gốc: ' + d.hp + '   ·   Sát thương: ' + d.dmg + '   ·   Tốc độ: ' + d.speed);
+    info.push('Sinh lực gốc ' + d.hp + ', sát thương ' + d.dmg + ', tốc độ ' + d.speed);
     if (boss) {
         if (d.bossKind === 'heart') info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp');
         else {
             if (d.realm !== undefined) info.push('Cảnh giới: ' + REALMS[d.realm].name);
             info.push('Xuất hiện: mỗi ' + mmss(BALANCE.bossEvery) + ' khi đang ở cảnh giới này');
+            const sk = BOSS_SKILLS[d.id];
+            if (sk) info.push('Chiêu: ' + sk.map(k => BOSS_SKILL_NAME[k]).join(', '));
         }
     } else {
         info.push('Xuất hiện: từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến ' + mmss(d.maxTime) : ' trở đi'));

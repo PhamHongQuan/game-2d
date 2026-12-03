@@ -6,8 +6,13 @@ import { mkNode, setUiFont } from '../core/UI';
  * Nạp atlas pixel art (assets/resources/sprites/atlas.png) và tạo SpriteFrame.
  * Lọc NEAREST để giữ nét pixel sắc. Nếu nạp lỗi, game tự dùng hình vẽ bằng code (Art.ts).
  */
-/** hình quái rời (không nằm trong atlas): nạp từ assets/resources/sprites/monsters, tên = tên file */
-const EXTRA_SPRITES = ['ymon_fox', 'ymon_seahorse', 'ymon_owl', 'ymon_spike', 'ymon_bison', 'ymon_cobra', 'ymon_dino', 'ymon_longneck'];
+/**
+ * Tấm hoạt ảnh Yêu Vương (Stendhal, không nằm trong atlas): assets/resources/sprites/monsters/<tên>.png.
+ * Lưới 3 cột x 4 hàng ô vuông; hàng = hướng xuống, lên, trái, phải; cột = 3 bước đi.
+ * Cắt thành khung <tên>_<d|u|l|r><0..3> (bước 0,1,2,1) để dùng chung Sprites.dirAnim như quái trong atlas.
+ */
+const BOSS_SHEETS = ['boss_balrog', 'boss_red_dragon', 'boss_black_death', 'boss_high_lich', 'boss_mino_king', 'boss_king_cobra', 'boss_twin_head_dragon', 'boss_bone_dragon'];
+const SHEET_STEP = [0, 1, 2, 1];
 
 /** lệch tối đa khi làm nét cỡ sprite (20%) */
 const SNAP_TOL = 0.2;
@@ -61,18 +66,26 @@ export class Sprites {
                     sf.offset = new Vec2(0, 0);
                     Sprites.frames[name] = sf;
                 }
-                const extra = EXTRA_SPRITES.map((name) => new Promise<void>((done) => {
+                const extra = BOSS_SHEETS.map((name) => new Promise<void>((done) => {
                     resources.load('sprites/monsters/' + name, ImageAsset, (err, img) => {
                         if (!err && img) {
                             const t = new Texture2D();
                             t.image = img;
                             t.setFilters(Texture2D.Filter.NEAREST, Texture2D.Filter.NEAREST);
                             t.setMipFilter(Texture2D.Filter.NONE);
-                            const f = new SpriteFrame();
-                            f.texture = t;
-                            f.originalSize = new Size(img.width, img.height);
-                            Sprites.frames[name] = f;
-                        } else console.warn('[Sprites] Không nạp được hình quái ' + name, err);
+                            const cell = Math.floor(img.width / 3);
+                            'dulr'.split('').forEach((d, row) => {
+                                SHEET_STEP.forEach((col, i) => {
+                                    const f = new SpriteFrame();
+                                    f.texture = t;
+                                    f.rect = new Rect(col * cell, row * cell, cell, cell);
+                                    f.originalSize = new Size(cell, cell);
+                                    f.offset = new Vec2(0, 0);
+                                    Sprites.frames[name + '_' + d + i] = f;
+                                });
+                            });
+                            Sprites.frames[name] = Sprites.frames[name + '_d0'];
+                        } else console.warn('[Sprites] Không nạp được hình Yêu Vương ' + name, err);
                         done();
                     });
                 }));
