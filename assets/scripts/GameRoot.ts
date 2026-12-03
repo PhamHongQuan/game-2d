@@ -64,6 +64,8 @@ export class GameRoot extends Component {
             this.scheduleOnce(() => {
                 if (id === '__refresh__') this.showSelect();
                 else if (id === '__continue__') this.continueGame();
+                else if (id.indexOf('weekly:') === 0) this.startGame(id.slice(7), undefined, true);
+                else if (id.indexOf('dev:') === 0) { const [, lv, cid] = id.split(':'); this.startGame(cid, undefined, false, +lv); }
                 else this.startGame(id);
             }, 0);
         });
@@ -73,19 +75,19 @@ export class GameRoot extends Component {
     private continueGame() {
         const run = Save.loadRun();
         if (!run) { this.showSelect(); return; }
-        this.startGame(run.char, run);
+        this.startGame(run.char, run, !!run.weekly);
     }
 
-    private startGame(id: string, resume?: any) {
+    private startGame(id: string, resume?: any, weekly = false, devLevel = 0) {
         this.clear();
         const char = getCharacter(id);
         Audio.playMusic('battle');
         this.game = new Game(this.node, this.w, this.h, char, (a: ExitAction) => {
             this.scheduleOnce(() => {
-                if (a === 'retry') this.startGame(id);
+                if (a === 'retry') this.startGame(id, undefined, weekly, devLevel);
                 else this.showSelect();
             }, 0);
-        }, resume);
+        }, resume, weekly, devLevel);
     }
 
     update(dt: number) {

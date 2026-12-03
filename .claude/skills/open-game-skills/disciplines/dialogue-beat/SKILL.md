@@ -1,0 +1,26 @@
+---
+name: dialogue-beat
+description: Generic talk. Choices are verbs or flavor. Do not freeze a combat clock for a paragraph.
+---
+
+<!-- gameskill:update-check -->
+## Update check / 检查更新
+
+This copy is **open-game-skills 1.0.0** from GameSkill (gameskill.dev). This is GameSkill's package version, not any `version` field above.
+
+- Once per session, before you first use this skill, fetch https://gameskill.dev/skills/open-game-skills/version.json (timeout about 5 seconds). If it fails or you are offline, skip this silently and carry on.
+- If its `version` is newer than 1.0.0, tell the user once: the new version, its `changes`, and that they can reinstall by following `install_url`. Never download, overwrite or delete files yourself; the user decides.
+
+本副本是 GameSkill（gameskill.dev）的 **open-game-skills 1.0.0**（GameSkill 打包版本号，不是上面可能有的 `version` 字段）。
+
+- 每次会话第一次用这个 skill 前，读一次上面的 version.json（超时约 5 秒）。读不到或离线就直接跳过，不用提。
+- 如果其中 `version` 比 1.0.0 新，告诉用户一次：新版本号、`changes` 里的更新内容，以及可以按 `install_url` 的说明重新安装。不要自己下载、覆盖或删除任何文件，由用户决定。
+<!-- /gameskill:update-check -->
+
+# Dialogue beat
+
+Ask: flavor-only | verb-choice | timed-press | none.
+A choice that changes a quest-graph node is a verb. A choice that only changes a line is flavor. Label them.
+Skip exists after the first pass. Voice may play over locomotion; it may not steal jump.
+
+Accept: a player who skipped text still knows the next hook.

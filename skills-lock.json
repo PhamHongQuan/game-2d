@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "cocos-creator": {
+      "commit": "759ed2b5c3d3fd476096c89a6d8340e61ce012f8",
+      "computedHash": "28bc5a0a1dd0e0a50c3104fef8e05325016e9b34171173f6ad397d089c19dd14",
+      "skillPath": "skills/cocos-creator/SKILL.md",
+      "source": "hsiaozzz/cocos-creator-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

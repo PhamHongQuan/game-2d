@@ -15,7 +15,7 @@ export interface CharacterDef {
     weapon: 'sword' | 'talisman';
     base: PlayerStats;
     bars: number[]; // Sinh lực, Tốc độ, Công kích, Phòng ngự (0..1) để hiển thị
-    startSkills: string[]; // [đánh thường, chiêu cơ bản]
+    startSkills: string[]; // [đánh thường] luôn có; chiêu khác mở khi lên cấp
     basicName: string;
     skillName: string;
 }
@@ -33,7 +33,7 @@ export const CHARACTERS: CharacterDef[] = [
         weapon: 'sword',
         base: { maxHp: 120, speed: 190, armor: 1, dmgMult: 1, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.3, pickup: 70, crit: 0.05, projBonus: 0 },
         bars: [0.65, 0.6, 0.7, 0.5],
-        startSkills: ['phi_kiem', 'kiem_khi'],
+        startSkills: ['phi_kiem'],
         basicName: 'Phi Kiếm',
         skillName: 'Kiếm Khí Trảm',
     },

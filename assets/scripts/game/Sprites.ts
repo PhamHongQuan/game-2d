@@ -6,6 +6,12 @@ import { mkNode, setUiFont } from '../core/UI';
  * Nạp atlas pixel art (assets/resources/sprites/atlas.png) và tạo SpriteFrame.
  * Lọc NEAREST để giữ nét pixel sắc. Nếu nạp lỗi, game tự dùng hình vẽ bằng code (Art.ts).
  */
+/** hình quái rời (không nằm trong atlas): nạp từ assets/resources/sprites/monsters, tên = tên file */
+const EXTRA_SPRITES = ['ymon_fox', 'ymon_seahorse', 'ymon_owl', 'ymon_spike', 'ymon_bison', 'ymon_cobra', 'ymon_dino', 'ymon_longneck'];
+
+/** lệch tối đa khi làm nét cỡ sprite (20%) */
+const SNAP_TOL = 0.2;
+
 export class Sprites {
     static ready = false;
     static frames: { [name: string]: SpriteFrame } = {};
@@ -55,8 +61,25 @@ export class Sprites {
                     sf.offset = new Vec2(0, 0);
                     Sprites.frames[name] = sf;
                 }
-                Sprites.ready = true;
-                resolve(true);
+                const extra = EXTRA_SPRITES.map((name) => new Promise<void>((done) => {
+                    resources.load('sprites/monsters/' + name, ImageAsset, (err, img) => {
+                        if (!err && img) {
+                            const t = new Texture2D();
+                            t.image = img;
+                            t.setFilters(Texture2D.Filter.NEAREST, Texture2D.Filter.NEAREST);
+                            t.setMipFilter(Texture2D.Filter.NONE);
+                            const f = new SpriteFrame();
+                            f.texture = t;
+                            f.originalSize = new Size(img.width, img.height);
+                            Sprites.frames[name] = f;
+                        } else console.warn('[Sprites] Không nạp được hình quái ' + name, err);
+                        done();
+                    });
+                }));
+                Promise.all(extra).then(() => {
+                    Sprites.ready = true;
+                    resolve(true);
+                });
             });
         });
     }
@@ -101,8 +124,23 @@ export class Sprites {
         return Sprites.ready && !!Sprites.frames[name];
     }
 
-    /** tạo node con có Sprite với kích thước hiển thị w x h */
+    /**
+     * Làm nét: đưa cỡ hiển thị về bội số nguyên của cỡ gốc trong atlas (mỗi điểm ảnh gốc
+     * thành đúng k điểm ảnh, không bị nửa vời). Chỉ làm khi lệch không quá SNAP_TOL để hình không đổi cỡ nhiều.
+     */
+    static snapSize(name: string, w: number, h: number): [number, number] {
+        const r = ATLAS_FRAMES[name];
+        if (!r) return [w, h];
+        const snap = (v: number, n: number) => {
+            const c = Math.max(1, Math.round(v / n)) * n;
+            return Math.abs(c - v) <= SNAP_TOL * v ? c : v;
+        };
+        return [snap(w, r[2]), snap(h, r[3])];
+    }
+
+    /** tạo node con có Sprite với kích thước hiển thị w x h (đã làm nét) */
     static make(parent: Node, name: string, w: number, h: number, x = 0, y = 0): Sprite {
+        [w, h] = Sprites.snapSize(name, w, h);
         const n = mkNode(name, parent, x, y, w, h);
         const sp = n.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;

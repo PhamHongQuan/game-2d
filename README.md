@@ -42,8 +42,8 @@ Mọi màn hình được dựng bằng code, nên project chỉ cần **1 scene
   - Khi đột phá: hồi đầy máu, tăng chỉ số, có sóng linh lực, thiên lôi giáng xuống (từ Kết Đan), và **aura mới**.
   - Aura tích luỹ dần: quầng sáng → vòng trận → kim đan bay quanh → nguyên anh sau vai → linh hoả → bát quái trận → vòng trận kép → hào quang sau đầu → lôi điện quấn thân.
   - Ngoại hình Kiếm Tu đổi theo cảnh giới: y phục đổi màu (lục → hoàng → tử → xích → lam → hồng → bạch y tóc bạc → kim bạch y tóc trắng), viền linh quang màu cảnh giới từ Trúc Cơ, lơ lửng từ Nguyên Anh, quạt kiếm sau lưng từ Hoá Thần (2 → 6 thanh). Bộ màu sinh trong `tools/build_atlas.py` (`REALM_PAL`).
-- **Kiếm Tu**: lúc đầu chỉ có Phi Kiếm (đánh thường) và Kiếm Khí Trảm (chiêu cơ bản). Lên cấp thì **chọn 1 trong 3**:
-  - Chủ động: Hộ Thể Kiếm Trận, Vạn Kiếm Quy Tông, Thiên Lôi Kiếm Quyết, Kiếm Vực (tối đa 6 chiêu chủ động, mỗi chiêu 6 cấp).
+- **Kiếm Tu**: luôn có Phi Kiếm (đánh thường). Vào ván **chọn 1 trong 2 chiêu khởi đầu** (ngẫu nhiên từ Kiếm Khí Trảm, Hộ Thể Kiếm Trận, Vạn Kiếm Quy Tông, Thiên Lôi Kiếm Quyết, Kiếm Vực). Lên cấp thì **chọn 1 trong 3**:
+  - Chủ động: tối đa 4 chiêu chủ động (không tính Phi Kiếm), mỗi chiêu 6 cấp. Khi đã đủ 4, chiêu mới hiện thẻ **ĐỔI CHIÊU**: chọn chiêu nào trong 4 cái đang có sẽ bị thay.
   - Bị động: Phân Kiếm Thuật, Kim Cang Bất Hoại Thể, Truy Phong Bộ, Kiếm Ý Thông Huyền, Ngộ Tính, Thanh Mộc Quyết, Thần Thức, Tĩnh Tâm Quyết, Pháp Tướng Thiên Địa, Thiên Nhãn (tối đa 6).
 - **Yêu thú**: Yêu Lang, Huyết Bức, Cương Thi, Âm Hồn (bắn xa), Thạch Yêu, Huyết Xà. Ngoài ra có tinh anh (mỗi 50 giây), **Thú Triều** (mỗi 2 phút), **Thiên Cẩu Yêu Vương** (phút 5, rồi mỗi 3 phút), và **Thiên Kiếp** từ phút 20 (quái cuồng bạo, ván nào cũng có hồi kết).
 - **Vật phẩm rơi**: linh thạch (tu vi), đồng xu vàng, Hồi Nguyên Đan, Thu Linh Phù (hút toàn bộ linh thạch).

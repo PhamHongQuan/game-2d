@@ -147,7 +147,8 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
         panel(g, -w / 2, -h / 2, w, h, 10, c, hover && enabled ? hex('#ffe9a8') : rgba(255, 255, 255, 70), 2);
     };
     draw(false);
-    mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, 0, { bold: true });
+    // font pixel có khoảng đệm dưới lớn nên chữ tụt xuống; nâng nhẹ theo cỡ chữ để căn giữa thị giác
+    mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, Math.round(fontSize * 0.1), { bold: true });
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
         e.propagationStopped = true;
         Audio.play(enabled ? 'click' : 'locked');

@@ -14,6 +14,10 @@ const ROCK = ['fx_rock_8', 'fx_rock_9', 'fx_rock_10', 'fx_rock_11', 'fx_rock_12'
 const CIRCLE = ['fx_circle_0', 'fx_circle_1', 'fx_circle_2', 'fx_circle_3'];
 const CSLASH = ['fx_cslash_0', 'fx_cslash_1', 'fx_cslash_2', 'fx_cslash_3'];
 const SMOKE = ['fx_smoke_0', 'fx_smoke_1', 'fx_smoke_2', 'fx_smoke_3', 'fx_smoke_4', 'fx_smoke_5'];
+const RUNEBURST = ['fx_runeburst_0', 'fx_runeburst_1', 'fx_runeburst_2', 'fx_runeburst_3', 'fx_runeburst_4', 'fx_runeburst_5'];
+const SHIELD = ['fx_shield_0', 'fx_shield_1', 'fx_shield_2', 'fx_shield_3', 'fx_shield_4', 'fx_shield_5'];
+const RUNES = ['fx_runes_0', 'fx_runes_1', 'fx_runes_2', 'fx_runes_3', 'fx_runes_4'];
+const AURA = ['fx_aura_0', 'fx_aura_1', 'fx_aura_2', 'fx_aura_3'];
 
 function angDiff(a: number, b: number): number {
     let d = a - b;
@@ -601,6 +605,174 @@ class KiemVuc extends Skill {
 
 // ======================= DANH SÁCH =======================
 
+/** Kiếm Hà Liệt Diễm: dải kiếm lửa thẳng về phía kẻ địch gần nhất, xuyên qua mọi quái trên đường */
+class KiemHa extends Skill {
+    private col = hex('#ff9a5a');
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = g.nearestEnemy(g.px, g.py, 520);
+        if (!t) { this.timer = 0.15; return; }
+        this.timer = this.cd = (3.0 - 0.2 * (lv - 1) - (lv >= 6 ? 0.4 : 0)) * g.stats.cdMult;
+        const len = (340 + 30 * (lv - 1)) * g.stats.areaMult;
+        const half = 26 + 3 * (lv - 1);
+        const a = Math.atan2(t.y - g.py, t.x - g.px);
+        const ux = Math.cos(a), uy = Math.sin(a);
+        const dmg = 26 + 9 * (lv - 1) + (lv >= 6 ? 14 : 0);
+        for (const e of g.enemiesInRadius(g.px, g.py, len + 40)) {
+            const vx = e.x - g.px, vy = e.y - g.py;
+            const along = vx * ux + vy * uy;
+            const across = Math.abs(-vx * uy + vy * ux);
+            if (along < 0 || along > len + e.radius || across > half + e.radius) continue;
+            g.damageEnemy(e, dmg, ux * 240, uy * 240);
+        }
+        // vệt chém pixel dọc theo dải kiếm, mỗi đoạn lệch nhẹ để trông như lửa cuộn
+        const n = Math.ceil(len / 64);
+        for (let i = 0; i <= n; i++) {
+            const d = len * i / n;
+            g.fx.spr(SLASH, g.px + ux * d, g.py + uy * d, 70 + 4 * lv, 0.3, { rot: a * 180 / Math.PI, tint: this.col });
+        }
+        g.shake(4);
+        Audio.play('shoot');
+    }
+}
+
+/** Huyết Kiếm Ấn: đánh dấu một kẻ địch, mỗi 0,5 giây gây sát thương và hút máu về người chơi */
+class HuyetKiem extends Skill {
+    private target: Enemy | null = null;
+    private left = 0;
+    private tick = 0;
+    private sealT = 0;
+    private linkT = 0;
+    private col = hex('#e0506a');
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.target) {
+            const e = this.target;
+            this.left -= dt;
+            this.tick -= dt;
+            this.sealT -= dt;
+            this.linkT -= dt;
+            if (this.left <= 0 || !e.alive) { this.target = null; return; }
+            // ấn máu dưới chân quái, làm mới mỗi giây
+            if (this.sealT <= 0) {
+                this.sealT = 1.0;
+                g.fx.spr(RUNEBURST, e.x, e.y, 96, 1.0, { tint: this.col });
+            }
+            // tia máu bốc lên dọc đường từ quái về người chơi
+            if (this.linkT <= 0) {
+                this.linkT = 0.12;
+                const k = Math.random();
+                g.fx.spr(SPARK, e.x + (g.px - e.x) * k, e.y + (g.py + 6 - e.y) * k, 28, 0.3, { tint: hex('#ff3050') });
+            }
+            if (this.tick <= 0) {
+                this.tick = 0.5;
+                g.damageEnemy(e, 8 + 3 * (this.level - 1));
+                g.heal(1 + 0.5 * this.level);
+                Audio.play('heal', 0.3); // nhịp hút máu, nhỏ vì lặp lại
+                // giọt máu bay từ quái về người chơi
+                for (let i = 0; i < 6; i++) {
+                    const sx = e.x + (Math.random() - 0.5) * e.radius * 2, sy = e.y + (Math.random() - 0.5) * e.radius * 2;
+                    g.fx.particle(sx, sy, (g.px - sx) * 1.6, (g.py + 6 - sy) * 1.6, 0.5, 5, this.col, 0);
+                }
+                g.fx.spr(CIRCLE, g.px, g.py, 64, 0.3, { tint: hex('#ff8fa0') });
+            }
+            return;
+        }
+        if (this.timer > 0) return;
+        const t = g.nearestEnemy(g.px, g.py, 560);
+        if (!t) { this.timer = 0.15; return; }
+        this.target = t;
+        this.left = 4 + 0.5 * (this.level - 1);
+        this.tick = 0;
+        this.sealT = 0;
+        this.linkT = 0;
+        this.timer = this.cd = (6 - 0.4 * (this.level - 1)) * g.stats.cdMult;
+        Audio.play('pick', 0.7); // ấn máu hiện ra
+    }
+}
+
+/** Đoạn Hồn Kiếm: sau 1,2 giây chém kẻ địch gần nhất, sát thương theo % sinh lực tối đa của nó (Yêu Vương chịu một nửa) */
+class DoanHon extends Skill {
+    private target: Enemy | null = null;
+    private wait = 0;
+    private total = 1.2;
+    private col = hex('#c9a0ff');
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.target) {
+            const e = this.target;
+            if (!e.alive) { this.target = null; return; }
+            this.wait -= dt;
+            // hạt tím bay vào tâm trong lúc tụ lực
+            const k = Math.max(0, this.wait) / this.total;
+            for (let i = 0; i < 2; i++) {
+                const a = Math.random() * TAU, d = 60 + 30 * k;
+                const sx = e.x + Math.cos(a) * d, sy = e.y + Math.sin(a) * d;
+                g.fx.particle(sx, sy, (e.x - sx) * 3, (e.y - sy) * 3, 0.3, 3, this.col, 0);
+            }
+            if (this.wait > 0) return;
+            const lv = this.level;
+            const pct = (0.10 + 0.03 * (lv - 1) + (lv >= 6 ? 0.05 : 0)) * (e.boss ? 0.5 : 1);
+            g.damageEnemy(e, e.maxHp * pct);
+            Audio.play('impact', 2); // tiếng nổ mạnh khi chém
+            Audio.play('slash');
+            // vệt chém lớn ngang quái
+            g.fx.spr(CSLASH, e.x, e.y, 150, 0.35, { rot: Math.random() * 360, tint: this.col });
+            g.shake(6);
+            this.target = null;
+            return;
+        }
+        if (this.timer > 0) return;
+        const t = g.nearestEnemy(g.px, g.py, 560);
+        if (!t) { this.timer = 0.15; return; }
+        this.target = t;
+        this.wait = this.total;
+        this.timer = this.cd = (7 - 0.4 * (this.level - 1)) * g.stats.cdMult;
+        Audio.play('magnet', 0.6); // bắt đầu tụ lực
+        // ký hiệu tụ lực dưới chân quái, kéo dài suốt thời gian chờ
+        g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
+    }
+}
+
+/** Thời Không Đình Trệ: khi có từ 3 quái trở lên quanh người, đóng băng chúng (trừ Yêu Vương) */
+class ThoiKhong extends Skill {
+    private col = hex('#8fd3ff');
+    private frozen: { e: Enemy; life: number; sfx: number }[] = [];
+    update(dt: number, g: GameApi) {
+        this.frozen = this.frozen.filter(f => (f.life -= dt) > 0 && f.e.alive);
+        // lớp băng dưới chân từng quái bị đóng băng, làm mới mỗi 0,3 giây
+        for (const f of this.frozen) {
+            f.sfx -= dt;
+            if (f.sfx <= 0) {
+                f.sfx = 0.3;
+                g.fx.spr(SHIELD, f.e.x, f.e.y - f.e.radius * 0.5, f.e.radius * 3, 0.35, { tint: this.col });
+            }
+        }
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const R = (230 + 15 * (lv - 1)) * g.stats.areaMult;
+        const list = g.enemiesInRadius(g.px, g.py, R).filter(e => !e.boss);
+        if (list.length < 3) { this.timer = 0.25; return; }
+        this.timer = this.cd = (12 - 0.8 * (lv - 1) - (lv >= 6 ? 2 : 0)) * g.stats.cdMult;
+        const dur = 1.2 + 0.25 * lv;
+        for (const e of list) {
+            e.slowT = dur;
+            e.slowMul = 0;
+            this.frozen.push({ e, life: dur, sfx: 0 });
+            g.damageEnemy(e, 6 + 2 * (lv - 1));
+            g.fx.particle(e.x, e.y, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.4, 3, this.col, 2);
+        }
+        // phát chiêu: sóng thời gian nở từ người chơi
+        // phát chiêu: đám sương lạnh toả ra từ người chơi
+        g.fx.spr(SMOKE, g.px, g.py, R * 2, 0.9, { tint: new Color(160, 220, 255, 170) });
+        g.shake(5);
+        Audio.play('magnet', 0.9); // Spirit — tiếng linh khí rít, hợp với thời không đình trệ
+    }
+}
+
 const KT = ['kiem_tu'];
 
 export const SKILLS: SkillDef[] = [
@@ -634,6 +806,26 @@ export const SKILLS: SkillDef[] = [
         id: 'kiem_vuc', name: 'Kiếm Vực', short: 'KV', kind: 'active', maxLevel: 6, color: '#7fc8ff', chars: KT,
         desc: ['Mở kiếm vực quanh thân: sát thương liên tục và làm chậm kẻ địch.', '+Phạm vi, +sát thương.', '+Phạm vi, làm chậm mạnh hơn.', '+Phạm vi, +sát thương.', '+Phạm vi, +sát thương.', 'Kiếm vực đại thành: sát thương tăng mạnh.'],
         make: (d) => new KiemVuc(d),
+    },
+    {
+        id: 'kiem_ha', name: 'Kiếm Hà Liệt Diễm', short: 'KH', kind: 'active', maxLevel: 6, color: '#ff9a5a', chars: KT,
+        desc: ['Phóng dải kiếm hoả thẳng về phía kẻ địch gần nhất, xuyên qua mọi thứ trên đường.', '+Sát thương, dải kiếm dài hơn.', 'Hồi chiêu nhanh hơn.', '+Sát thương, dải kiếm rộng hơn.', 'Hồi chiêu nhanh hơn, dải kiếm dài hơn.', 'Kiếm hà đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        make: (d) => new KiemHa(d),
+    },
+    {
+        id: 'huyet_kiem', name: 'Huyết Kiếm Ấn', short: 'HK', kind: 'active', maxLevel: 6, color: '#e0506a', chars: KT,
+        desc: ['Đánh dấu kẻ địch gần nhất: liên tục chịu sát thương và hút máu về người chơi.', '+Sát thương, +hồi máu.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +hồi máu.', 'Thời gian hút máu dài hơn.', 'Huyết kiếm đại thành: hồi máu tăng mạnh.'],
+        make: (d) => new HuyetKiem(d),
+    },
+    {
+        id: 'doan_hon', name: 'Đoạn Hồn Kiếm', short: 'DH', kind: 'active', maxLevel: 6, color: '#c9a0ff', chars: KT,
+        desc: ['Sau 1,2 giây chém kẻ địch gần nhất, gây sát thương theo % sinh lực tối đa của nó. Yêu Vương chịu một nửa.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: % sát thương tăng mạnh.'],
+        make: (d) => new DoanHon(d),
+    },
+    {
+        id: 'thoi_khong', name: 'Thời Không Đình Trệ', short: 'TK', kind: 'active', maxLevel: 6, color: '#8fd3ff', chars: KT,
+        desc: ['Khi có từ 3 kẻ địch trở lên quanh người, đóng băng chúng trong thời gian ngắn. Yêu Vương không bị ảnh hưởng.', '+Phạm vi, đóng băng lâu hơn.', 'Hồi chiêu nhanh hơn.', '+Phạm vi, +sát thương.', 'Đóng băng lâu hơn.', 'Thời không đại thành: hồi chiêu nhanh hơn nhiều.'],
+        make: (d) => new ThoiKhong(d),
     },
     {
         id: 'phan_kiem', name: 'Phân Kiếm Thuật', short: 'PH', kind: 'passive', maxLevel: 2, color: '#b8e2ff', chars: KT,

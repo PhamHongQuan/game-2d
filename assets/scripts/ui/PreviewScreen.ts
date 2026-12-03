@@ -49,11 +49,16 @@ export class PreviewScreen implements GameApi {
     private textLayer: Node;
     private skills: Skill[] = [];
     private defs: SkillDef[];
-    private sel = 0; // chỉ số kỹ năng; -1 = tất cả
+    private sel = 0; // chỉ số kỹ năng đang xem
     private level = 1;
     private realm = 0;
     private shakeAmt = 0;
     private skillBtns: Node[] = [];
+    private perPage = 6; // 2 hàng x 3 cột mỗi trang
+    private skillPage = 0;
+    private skillLayout: () => void = () => { };
+    private pageL: Label = null as any;
+    private pagerNodes: Node[] = [];
     private lvlBtns: Node[] = [];
     private realmBtns: Node[] = [];
     private selG: Graphics;
@@ -62,6 +67,8 @@ export class PreviewScreen implements GameApi {
     private descTop = 0;
     private realmL: Label;
     private realmDescL: Label;
+    private realmGroup: Node[] = [];
+    private realmY0: number[] = [];
     private dummyId = 1;
     private tmp = new Color();
     private onClose: () => void;
@@ -112,15 +119,39 @@ export class PreviewScreen implements GameApi {
         y -= 34;
         mkLabel(this.root, 'CÔNG PHÁP', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
         y -= 28;
-        const bw = (pw - 48) / 2;
+        // lưới chiêu: 3 cột x 2 hàng mỗi trang; nhiều hơn 6 chiêu thì chia trang bằng < >
+        const cols = 3, gx = 6, bw = (pw - 36 - gx * (cols - 1)) / cols, rowH = 36, perPage = this.perPage;
+        const skY = y;
         for (let i = 0; i < this.defs.length; i++) {
             const d = this.defs[i];
-            const bx = px0 + 18 + bw / 2 + (i % 2) * (bw + 12), by = y - Math.floor(i / 2) * 40;
-            this.skillBtns.push(mkButton(this.root, d.name, bx, by, bw, 34, '#2a3448', () => this.selectSkill(i), 15));
+            this.skillBtns.push(mkButton(this.root, d.name, 0, 0, bw, 30, '#2a3448', () => this.selectSkill(i), 13));
         }
-        y -= Math.ceil(this.defs.length / 2) * 40;
-        this.skillBtns.push(mkButton(this.root, 'Toàn bộ công pháp', pcx, y, pw - 36, 34, '#3a2f52', () => this.selectSkill(-1), 15));
-        y -= 42;
+        const pages = Math.max(1, Math.ceil(this.defs.length / perPage));
+        const pagerY = skY - 2 * rowH - 6;
+        this.skillLayout = () => {
+            for (let i = 0; i < this.skillBtns.length; i++) {
+                const local = i - this.skillPage * perPage;
+                const btn = this.skillBtns[i];
+                btn.active = local >= 0 && local < perPage;
+                if (btn.active) btn.setPosition(px0 + 18 + bw / 2 + (local % cols) * (bw + gx), skY - Math.floor(local / cols) * rowH);
+            }
+            setText(this.pageL, (this.skillPage + 1) + ' / ' + pages);
+        };
+        const turn = (d: number) => {
+            this.skillPage = Math.max(0, Math.min(pages - 1, this.skillPage + d));
+            this.skillLayout();
+            // chiêu đang chọn không nằm ở trang mới: chọn chiêu đầu trang để hiệu ứng chạy ngay
+            if (Math.floor(this.sel / perPage) !== this.skillPage) this.selectSkill(this.skillPage * perPage);
+        };
+        const pager = [
+            mkButton(this.root, '<', px0 + 38, pagerY, 40, 26, '#2a3448', () => turn(-1), 14),
+            mkButton(this.root, '>', px0 + pw - 38, pagerY, 40, 26, '#2a3448', () => turn(1), 14),
+        ];
+        this.pageL = mkLabel(this.root, '', 14, WHITE, pcx, pagerY, { bold: true });
+        this.pagerNodes = pager.concat([this.pageL.node]);
+        this.pagerNodes.forEach(n => n.active = pages > 1);
+        this.skillLayout();
+        y = pagerY - 30;
         mkLabel(this.root, 'Cấp', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
         const lw = (pw - 80) / 6;
         for (let i = 1; i <= 6; i++) {
@@ -134,9 +165,9 @@ export class PreviewScreen implements GameApi {
         for (let i = 0; i < 6; i++) {
             this.descLs.push(mkLabel(this.root, '', 13, rgba(200, 205, 220), px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
         }
-        y -= 38 + 5 * 19 + 8;
-        mkLabel(this.root, 'CẢNH GIỚI (AURA + NGOẠI HÌNH)', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
-        y -= 26;
+        y -= 38 + 5 * 24 + 8; // 6 dòng mô tả cách nhau ~24px (đo từ ảnh lỗi), dự trù sẵn để không đè
+        const realmHdr = mkLabel(this.root, 'CẢNH GIỚI (AURA + NGOẠI HÌNH)', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
+        y -= 34;
         const rw = (pw - 48) / 3;
         for (let i = 0; i < REALMS.length; i++) {
             const bx = px0 + 18 + rw / 2 + (i % 3) * (rw + 6), by = y - Math.floor(i / 3) * 36;
@@ -144,10 +175,13 @@ export class PreviewScreen implements GameApi {
             b.getComponentInChildren(Label)!.color = hex(REALMS[i].c1);
             this.realmBtns.push(b);
         }
-        y -= 3 * 36 - 4;
+        y -= (Math.ceil(REALMS.length / 3) - 1) * 36 + 40; // từ hàng nút cuối xuống tên cảnh giới
         this.realmL = mkLabel(this.root, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         // neo mép trên: mô tả dài 2 dòng (Hợp Thể, Đại Thừa, Độ Kiếp...) mọc xuống dưới thay vì đè lên tên cảnh giới
         this.realmDescL = mkLabel(this.root, '', 13, rgba(190, 195, 215), px0 + 18, y - 12, { anchorX: 0, width: pw - 36, anchorY: 1 });
+        // khối cảnh giới (từ tiêu đề tới mô tả): được đẩy xuống khi mô tả kỹ năng dài, xem rebuildSkills
+        this.realmGroup = [realmHdr.node, ...this.realmBtns, this.realmL.node, this.realmDescL.node];
+        this.realmY0 = this.realmGroup.map(n => n.position.y);
         mkButton(this.root, '← Quay lại', pcx, -h / 2 + 46, pw - 36, 44, '#5a3030', () => this.onClose(), 18);
 
         this.selectRealm(0, false);
@@ -166,12 +200,6 @@ export class PreviewScreen implements GameApi {
                 if (h > 0.82) Sprites.make(this.world, 'detail_' + (Math.floor(h * 100) % 8), ts, ts, ix * ts + ts / 2, iy * ts + ts / 2);
             }
         }
-        // vòng pháp trận dưới chân
-        const g = mkGfx('Circle', this.world);
-        g.lineWidth = 2;
-        g.strokeColor = rgba(255, 255, 255, 40);
-        g.circle(0, -18, 300);
-        g.stroke();
     }
 
     private makeDummy(parent: Node, x: number, y: number) {
@@ -200,6 +228,11 @@ export class PreviewScreen implements GameApi {
     // ---------------- lựa chọn ----------------
     private selectSkill(i: number) {
         this.sel = i;
+        const pg = Math.floor(i / this.perPage);
+        if (pg !== this.skillPage) {
+            this.skillPage = pg;
+            this.skillLayout();
+        }
         this.rebuildSkills();
     }
 
@@ -219,7 +252,7 @@ export class PreviewScreen implements GameApi {
         const c = hex(R.c1);
         setText(this.realmL, R.name);
         this.realmL.color = c;
-        setText(this.realmDescL, R.desc + this.realmNote(k));
+        setText(this.realmDescL, R.desc);
         if (effect) {
             this.fx.ring(0, 0, 20, 320, c, 0.8, 8);
             this.fx.burst(0, 0, c, 30, 320, 4, 0.9);
@@ -231,20 +264,6 @@ export class PreviewScreen implements GameApi {
     }
 
     /** điểm nhấn ngoại hình mới có ở cảnh giới k */
-    private realmNote(k: number): string {
-        const LOOK = [
-            'linh khí lấm tấm bốc lên',
-            'trận văn xoay dưới chân',
-            'kim đan bay quanh người',
-            'nguyên anh ngồi sau vai',
-            'vòng linh hoả, hạt lửa',
-            'bát quái, gợn sóng không gian, tàn ảnh khi di chuyển',
-            'pháp tướng khổng lồ sau lưng',
-            'toà sen, hào quang mặt trời, hoa rơi',
-            'mây kiếp giáng sét, quạt kiếm nhiễm lôi',
-        ];
-        return LOOK[k] ? '  (' + LOOK[k] + ')' : '';
-    }
 
     private rebuildSkills() {
         for (const s of this.skills) s.destroy();
@@ -260,8 +279,7 @@ export class PreviewScreen implements GameApi {
         }
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
-        const list = this.sel < 0 ? this.defs : [this.defs[this.sel]];
-        for (const d of list) {
+        for (const d of [this.defs[this.sel]]) {
             if (!d.make) continue;
             const s = d.make(d);
             s.level = Math.min(this.level, d.maxLevel);
@@ -269,23 +287,13 @@ export class PreviewScreen implements GameApi {
             this.skills.push(s);
         }
         // mô tả
-        if (this.sel < 0) {
-            setText(this.titleL, 'Toàn bộ công pháp · cấp ' + this.level);
-            this.titleL.color = hex('#c9a0ff');
-            for (let i = 0; i < this.descLs.length; i++) {
-                const d = this.defs[i];
-                setText(this.descLs[i], i === 0 ? 'Thi triển cùng lúc: ' + this.defs.map(x => x.name).join(', ') + '.' : '');
-                this.descLs[i].color = rgba(200, 205, 220);
-            }
-        } else {
-            const d = this.defs[this.sel];
-            setText(this.titleL, d.name + ' · cấp ' + this.level);
-            this.titleL.color = hex(d.color);
-            for (let i = 0; i < this.descLs.length; i++) {
-                const line = i < d.desc.length ? (i === 0 ? d.desc[0] : 'Cấp ' + (i + 1) + ': ' + d.desc[i]) : '';
-                setText(this.descLs[i], line);
-                this.descLs[i].color = i < this.level ? rgba(225, 235, 250) : rgba(120, 125, 140); // cấp chưa đạt thì mờ
-            }
+        const d = this.defs[this.sel];
+        setText(this.titleL, d.name + ' · cấp ' + this.level);
+        this.titleL.color = hex(d.color);
+        for (let i = 0; i < this.descLs.length; i++) {
+            const line = i < d.desc.length ? (i === 0 ? d.desc[0] : 'Cấp ' + (i + 1) + ': ' + d.desc[i]) : '';
+            setText(this.descLs[i], line);
+            this.descLs[i].color = i < this.level ? rgba(225, 235, 250) : rgba(120, 125, 140); // cấp chưa đạt thì mờ
         }
         // xếp các dòng mô tả nối tiếp nhau theo chiều cao thật
         let y = this.descTop;
@@ -293,6 +301,9 @@ export class PreviewScreen implements GameApi {
             l.node.setPosition(l.node.position.x, y);
             if (l.string) y -= labelHeight(l) + 2;
         }
+        // mô tả dài hơn chỗ dự trù thì đẩy khối cảnh giới xuống để không đè lên dòng cuối
+        const shift = Math.min(0, (y - 14) - this.realmY0[0]);
+        this.realmGroup.forEach((n, i) => n.setPosition(n.position.x, this.realmY0[i] + shift));
         this.drawSelection();
     }
 
@@ -309,7 +320,7 @@ export class PreviewScreen implements GameApi {
             g.roundRect(p.x - t.width / 2 - 3, p.y - t.height / 2 - 3, t.width + 6, t.height + 6, 11);
             g.stroke();
         };
-        mark(this.sel < 0 ? this.skillBtns[this.skillBtns.length - 1] : this.skillBtns[this.sel]);
+        mark(this.skillBtns[this.sel]);
         mark(this.lvlBtns[this.level - 1]);
         mark(this.realmBtns[this.realm]);
     }

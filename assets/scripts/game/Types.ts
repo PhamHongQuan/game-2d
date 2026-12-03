@@ -84,4 +84,6 @@ export interface GameApi {
     damageEnemy(e: Enemy, base: number, kx?: number, ky?: number): void;
     spawnProjectile(spec: ProjectileSpec): void;
     shake(amount: number): void;
+    /** hồi sinh lực cho người chơi (không vượt quá tối đa) */
+    heal(v: number): void;
 }

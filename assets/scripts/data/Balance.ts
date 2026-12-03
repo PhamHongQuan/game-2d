@@ -37,6 +37,6 @@ export const BALANCE = {
     coinDecayKills: 2000, // tỉ lệ rơi giảm dần theo số quái đã diệt
     // --- tu vi ---
     // --- hiển thị ---
-    viewZoom: 1.25, // phóng to thế giới (1.5 = pixel gốc x3, 2 = x4). Chỉ đổi hình, không đổi luật chơi
+    viewZoom: 1.0, // phóng to thế giới (1.5 = pixel gốc x3, 2 = x4). Chỉ đổi hình, không đổi luật chơi
     xpTimeScale: 900, // tu vi mỗi con quái tăng (1 + t / xpTimeScale)
 };

@@ -1,12 +1,16 @@
 import { Node, Graphics, Color, Label, EventTouch } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
-import { ENEMIES, BOSS, BOSS2, FINAL_BOSS } from '../data/Enemies';
+import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
+import { REALMS } from '../data/Realms';
 import { Sprites } from '../game/Sprites';
+import { Art } from '../game/Art';
 
 interface Entry {
     icon: string;
+    shape?: string; // hình vẽ bằng code (khi không có sprite)
+    c2?: string;
     name: string;
     tag: string; // loại (vật phẩm rơi / đan dược / yêu thú ...)
     color: string;
@@ -18,9 +22,9 @@ interface Entry {
 
 /** vật phẩm rơi trên đất */
 const DROPS: Entry[] = [
-    { icon: 'item_xp1', name: 'Linh Thạch Hạ Phẩm', tag: 'Vật phẩm rơi', color: '#6fb6ff', desc: 'Yêu thú thường chết rơi ra. Nhặt để tăng tu vi (thanh trên cùng màn hình). Đầy thanh thì lên cấp và được chọn công pháp.', info: ['Tu vi: ít (1 - 4)'] },
-    { icon: 'item_xp2', name: 'Linh Thạch Trung Phẩm', tag: 'Vật phẩm rơi', color: '#6fe39a', desc: 'Rơi từ yêu thú mạnh hơn (Cương Thi, Thạch Yêu...) hoặc quái về sau. Tăng nhiều tu vi hơn.', info: ['Tu vi: vừa (5 - 19)'] },
-    { icon: 'item_xp3', name: 'Linh Thạch Thượng Phẩm', tag: 'Vật phẩm rơi', color: '#c9a0ff', desc: 'Rơi từ yêu thú tinh anh (viền vàng) và Yêu Vương. Một viên bằng cả chục viên thường.', info: ['Tu vi: nhiều (20+)'] },
+    { icon: 'item_xp1', name: 'Linh Thạch Hạ Phẩm', tag: 'Vật phẩm rơi', color: '#6fb6ff', desc: 'Yêu thú thường chết rơi ra. Nhặt để tăng tu vi. Đầy thanh thì lên cấp và được chọn công pháp.', info: ['Tu vi: ít'] },
+    { icon: 'item_xp2', name: 'Linh Thạch Trung Phẩm', tag: 'Vật phẩm rơi', color: '#6fe39a', desc: 'Rơi từ yêu thú mạnh hơn hoặc quái về sau. Tăng nhiều tu vi hơn.', info: ['Tu vi: vừa'] },
+    { icon: 'item_xp3', name: 'Linh Thạch Thượng Phẩm', tag: 'Vật phẩm rơi', color: '#c9a0ff', desc: 'Rơi từ yêu thú tinh anh và Yêu Vương. Một viên bằng cả chục viên thường.', info: ['Tu vi: nhiều'] },
     { icon: 'item_gold', name: 'Kim Tệ', tag: 'Vật phẩm rơi', color: '#ffd34d', desc: 'Thỉnh thoảng rơi từ yêu thú, rơi nhiều từ tinh anh và Yêu Vương. Cuối ván cộng vào kho vàng để mở khoá nhân vật mới.', info: ['Về sau mỗi đồng giá trị hơn'] },
     { icon: 'item_heal', name: 'Bình Hồi Huyết', tag: 'Vật phẩm rơi', color: '#ff7a7a', desc: 'Bình máu. Nhặt được hồi ngay 30% sinh lực tối đa. Hiếm khi rơi từ quái thường, hay rơi từ tinh anh, Yêu Vương luôn rơi 1 bình.', info: ['Hồi 30% sinh lực'] },
     { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Lá bùa tụ linh. Nhặt được thì toàn bộ linh thạch trên bản đồ tự bay về phía người chơi.', info: ['Hút mọi linh thạch'] },
@@ -38,19 +42,21 @@ function monsterEntry(d: EnemyDef, boss: boolean): Entry {
     const info: string[] = [];
     info.push('Sinh lực gốc: ' + d.hp + '   ·   Sát thương: ' + d.dmg + '   ·   Tốc độ: ' + d.speed);
     if (boss) {
-        if (d.bossKind === 'heart') info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp (khi lên Độ Kiếp)');
-        else if (d.bossKind === 'blood') info.push('Xuất hiện: Yêu Vương lượt 2, 4, 6... (xen kẽ)');
-        else info.push('Xuất hiện: phút ' + mmss(BALANCE.firstBoss) + ', sau đó mỗi ' + mmss(BALANCE.bossEvery) + ' (xen kẽ)');
+        if (d.bossKind === 'heart') info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp');
+        else {
+            if (d.realm !== undefined) info.push('Cảnh giới: ' + REALMS[d.realm].name);
+            info.push('Xuất hiện: mỗi ' + mmss(BALANCE.bossEvery) + ' khi đang ở cảnh giới này');
+        }
     } else {
         info.push('Xuất hiện: từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến ' + mmss(d.maxTime) : ' trở đi'));
     }
     const tags: string[] = [];
     if (d.flying) tags.push('bay qua cây / sông');
     if (d.ranged) tags.push('bắn từ xa');
-    if (!boss) tags.push('có thể thành tinh anh (to, viền vàng, máu x7)');
+    if (!boss) tags.push('có thể thành tinh anh');
     info.push('Đặc tính: ' + tags.join(', '));
     return {
-        icon: d.sprite || '', name: d.name, tag: boss ? 'Yêu Vương' : 'Yêu thú', color: d.c1,
+        icon: d.sprite || '', shape: d.shape, c2: d.c2, name: d.name, tag: boss ? 'Yêu Vương' : 'Yêu thú', color: d.c1,
         desc: d.desc || '', info, tint: d.tint,
     };
 }
@@ -71,7 +77,7 @@ export class CodexScreen {
     private dw: number;
     private dh: number;
 
-    constructor(parent: Node, w: number, h: number, onClose: () => void) {
+    constructor(parent: Node, w: number, h: number, realm: number, onClose: () => void) {
         this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
         this.root.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const bg = mkGfx('Bg', this.root);
@@ -80,7 +86,9 @@ export class CodexScreen {
         bg.fill();
 
         const mons = ENEMIES.slice().sort((a, b) => a.minTime - b.minTime).map(d => monsterEntry(d, false));
-        const bosses = [BOSS, BOSS2, FINAL_BOSS].map(d => monsterEntry(d, true));
+        // chỉ hiện Yêu Vương của cảnh giới đang đứng; Độ Kiếp thì là Tâm Ma
+        const bossList = realm >= REALMS.length - 1 ? [FINAL_BOSS] : REALM_BOSSES.filter(d => d.realm === realm);
+        const bosses = bossList.map(d => monsterEntry(d, true));
         this.tabs = [DROPS, mons, bosses];
 
         mkLabel(this.root, 'ĐỒ GIÁM', 40, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true });
@@ -144,9 +152,14 @@ export class CodexScreen {
     }
 
     private icon(parent: Node, e: Entry, size: number, x: number, y: number) {
-        if (!e.icon || !Sprites.has(e.icon)) return;
-        const sp = Sprites.make(parent, e.icon, size, size, x, y);
-        if (e.tint) sp.color = hex(e.tint);
+        if (e.icon && Sprites.has(e.icon)) {
+            const sp = Sprites.make(parent, e.icon, size, size, x, y);
+            if (e.tint) sp.color = hex(e.tint);
+        } else if (e.shape) {
+            // hình vẽ bằng code: thu về vừa ô (thân chiếm khoảng ±1.8r)
+            const n = mkNode('Shape', parent, x, y);
+            Art.enemy(n.addComponent(Graphics), e.shape, hex(e.color), hex(e.c2 || e.color), size * 0.26);
+        }
     }
 
     private showDetail() {

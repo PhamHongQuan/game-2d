@@ -150,7 +150,7 @@ export class Avatar {
             const gs = this.giant;
             if (this.anim) Sprites.set(gs, this.anim[dir][0]);
             const breath = Math.sin(t * 1.6);
-            const big = 1.9 * (1 + 0.03 * breath);
+            const big = 1.5 * (1 + 0.03 * breath);
             const gy = 8 + 32 * big * 0.55 + hover;
             gs.node.setScale(big, big, 1);
             gs.node.setPosition(0, gy);

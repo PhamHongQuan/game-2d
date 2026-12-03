@@ -11,6 +11,9 @@ export interface SaveData {
     musicOn: boolean;
     sfxOn: boolean;
     ascended: number; // số lần phi thăng (đánh bại Tâm Ma sau Độ Kiếp)
+    weekly: { week: number; time: number }; // kỷ lục thử thách tuần (week: số tuần, time: giây sống)
+    kiemDaoBest: number; // tầng Kiếm Đạo cao nhất từng đạt (Kiếm Tu), mỗi tầng cho bonus nhỏ mọi ván sau
+    dex: { [id: string]: { seen: boolean; kills: number } }; // Yêu Quái Đồ Giám: đã gặp chưa, số lần diệt
 }
 
 const KEY = 'tutien_vanyeu_save_v1';
@@ -18,7 +21,25 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicOn: true, sfxOn: true, ascended: 0 };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicOn: true, sfxOn: true, ascended: 0, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
+}
+
+/** Luân hồi: mỗi lần phi thăng mở một bậc khó hơn (tối đa MAX_TIER) */
+export const MAX_TIER = 5;
+export const TIER_HP = 0.3;   // quái máu +30% mỗi bậc
+export const TIER_GOLD = 0.2; // thưởng vàng +20% mỗi bậc
+export const TIER_DMG = 0.04; // sát thương người chơi +4% mỗi bậc
+export function tierOf(): number {
+    return Math.min(MAX_TIER, Save.data.ascended || 0);
+}
+
+/** Thử thách tuần: số tuần (tuần bắt đầu thứ Hai) và seed bản đồ cố định cho tuần đó */
+export function weekIndex(d: Date = new Date()): number {
+    const days = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    return Math.floor((days + 3) / 7); // 1970-01-01 là thứ Năm
+}
+export function weekSeed(week: number): number {
+    return (week * 2654435761 + 12345) % 2147483647;
 }
 
 /** Lưu tiến trình giữa các ván (vàng, nhân vật đã mở, kỷ lục) */
