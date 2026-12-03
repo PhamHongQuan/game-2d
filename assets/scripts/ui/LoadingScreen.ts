@@ -30,6 +30,7 @@ export class LoadingScreen {
     private done: (() => void) | null = null;
     private doneT = 0;
     private barG: Graphics;
+    private barW = BAR_W; // màn hình dọc: thanh co theo chiều rộng màn hình
     private motesG: Graphics;
     private titleL: Label;
     private pctL: Label;
@@ -48,13 +49,15 @@ export class LoadingScreen {
         for (let i = 0; i < 60; i++) {
             this.motes.push({ x: (Math.random() - 0.5) * w, y: (Math.random() - 0.5) * h, vy: 12 + Math.random() * 30, s: 1 + Math.random() * 2, ph: Math.random() * 6 });
         }
-        this.titleL = mkLabel(this.root, 'TU TIÊN', 64, hex('#ffd76a'), 0, h * 0.14, { bold: true, outline: true });
-        mkLabel(this.root, 'VẠN YÊU SINH TỒN', 30, rgba(220, 230, 250), 0, h * 0.14 - 58, { bold: true, outline: true });
+        const P = h > w; // màn hình dọc: chữ và thanh nhỏ lại vừa chiều rộng
+        this.barW = P ? Math.min(BAR_W, w - 60) : BAR_W;
+        this.titleL = mkLabel(this.root, 'TU TIÊN', P ? 40 : 64, hex('#ffd76a'), 0, h * 0.14, { bold: true, outline: true, width: w - 40 });
+        mkLabel(this.root, 'VẠN YÊU SINH TỒN', P ? 18 : 30, rgba(220, 230, 250), 0, h * 0.14 - (P ? 36 : 58), { bold: true, outline: true, width: w - 40 });
         const by = -h * 0.2;
         this.barG = mkGfx('Bar', this.root, 0, by);
-        this.pctL = mkLabel(this.root, '0%', 18, hex('#ffe9a8'), BAR_W / 2, by + 26, { anchorX: 1, bold: true, outline: true });
-        mkLabel(this.root, 'LINH KHÍ', 18, rgba(170, 210, 240), -BAR_W / 2, by + 26, { anchorX: 0, bold: true, outline: true });
-        this.tipL = mkLabel(this.root, TIPS[0], 17, rgba(170, 180, 205), 0, by - 34);
+        this.pctL = mkLabel(this.root, '0%', 18, hex('#ffe9a8'), this.barW / 2, by + 26, { anchorX: 1, bold: true, outline: true });
+        mkLabel(this.root, 'LINH KHÍ', 18, rgba(170, 210, 240), -this.barW / 2, by + 26, { anchorX: 0, bold: true, outline: true });
+        this.tipL = mkLabel(this.root, TIPS[0], P ? 14 : 17, rgba(170, 180, 205), 0, by - 34, { width: w - 40 });
         this.drawBar();
     }
 
@@ -109,20 +112,20 @@ export class LoadingScreen {
     private drawBar() {
         const g = this.barG;
         g.clear();
-        const x0 = -BAR_W / 2, y0 = -BAR_H / 2;
+        const x0 = -this.barW / 2, y0 = -BAR_H / 2;
         // khung
         g.fillColor = rgba(8, 10, 20, 230);
-        g.roundRect(x0 - 5, y0 - 5, BAR_W + 10, BAR_H + 10, 8);
+        g.roundRect(x0 - 5, y0 - 5, this.barW + 10, BAR_H + 10, 8);
         g.fill();
         g.lineWidth = 2;
         g.strokeColor = rgba(255, 215, 106, 200);
-        g.roundRect(x0 - 5, y0 - 5, BAR_W + 10, BAR_H + 10, 8);
+        g.roundRect(x0 - 5, y0 - 5, this.barW + 10, BAR_H + 10, 8);
         g.stroke();
         // ruột: chuyển màu xanh linh khí -> kim quang theo chiều dài (vẽ từng khúc)
-        const fw = BAR_W * this.shown;
+        const fw = this.barW * this.shown;
         const seg = 8;
         for (let x = 0; x < fw; x += seg) {
-            const k = (x + seg / 2) / BAR_W;
+            const k = (x + seg / 2) / this.barW;
             this.tmp.set(
                 C_LEFT.r + (C_RIGHT.r - C_LEFT.r) * k,
                 C_LEFT.g + (C_RIGHT.g - C_LEFT.g) * k,
@@ -137,7 +140,7 @@ export class LoadingScreen {
             g.rect(x0, y0 + BAR_H * 0.55, fw, BAR_H * 0.45);
             g.fill();
             // vệt sáng chạy dọc thanh
-            const sx = ((this.t * 220) % (BAR_W + 120)) - 60;
+            const sx = ((this.t * 220) % (this.barW + 120)) - 60;
             if (sx > 0 && sx < fw) {
                 g.fillColor = rgba(255, 255, 255, 70);
                 g.rect(x0 + Math.max(0, sx - 18), y0, Math.min(36, fw - Math.max(0, sx - 18)), BAR_H);
@@ -156,8 +159,8 @@ export class LoadingScreen {
         g.strokeColor = rgba(0, 0, 0, 70);
         g.lineWidth = 1;
         for (let i = 1; i < 10; i++) {
-            g.moveTo(x0 + BAR_W * i / 10, y0);
-            g.lineTo(x0 + BAR_W * i / 10, y0 + BAR_H);
+            g.moveTo(x0 + this.barW * i / 10, y0);
+            g.lineTo(x0 + this.barW * i / 10, y0 + BAR_H);
         }
         g.stroke();
     }

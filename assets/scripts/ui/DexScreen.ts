@@ -45,6 +45,7 @@ export class DexScreen {
     private cell = 104;
     private gap = 8;
     private cols = 4;
+    private P = false; // màn hình dọc
 
     constructor(parent: Node, w: number, h: number, onClose: () => void) {
         this.root = mkNode('Dex', parent, 0, 0, w, h);
@@ -55,26 +56,36 @@ export class DexScreen {
         dim.fillColor = rgba(5, 8, 15, 220);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        const pw = Math.min(w - 60, 900), ph = Math.min(h - 40, 640);
+        // màn hình dọc: panel gần full chiều ngang, lưới 4 cột ở trên, chi tiết ở dưới
+        const P = h > w;
+        this.P = P;
+        const pw = P ? w - 24 : Math.min(w - 60, 900), ph = P ? h - 40 : Math.min(h - 40, 640);
         panel(mkGfx('Panel', this.root), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-        mkLabel(this.root, 'TÀNG KINH CÁC', 30, hex('#ffd76a'), 0, ph / 2 - 36, { bold: true, outline: true });
+        mkLabel(this.root, 'TÀNG KINH CÁC', P ? 26 : 30, hex('#ffd76a'), 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
         // thanh tab: Yêu Quái (đang mở) và Kỹ Năng (đang phát triển)
-        mkButton(this.root, 'Yêu Quái', -100, ph / 2 - 86, 180, 40, '#4a5a8a', () => { }, 18);
-        mkButton(this.root, 'Kỹ Năng', 100, ph / 2 - 86, 180, 40, '#2a3448', () => this.showSoon(), 18);
+        const tabW = P ? (pw - 30) / 2 : 180, tabX = P ? tabW / 2 + 5 : 100;
+        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, '#4a5a8a', () => { }, P ? 16 : 18);
+        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, '#2a3448', () => this.showSoon(), P ? 16 : 18);
         const seen = dexSeenCount();
         const kills = DEX_LIST.reduce((n, d) => n + (Save.data.dex[d.id] ? Save.data.dex[d.id].kills : 0), 0);
-        mkLabel(this.root, 'Đã gặp ' + seen + ' / ' + DEX_LIST.length + '   ·   Tổng số lần diệt ' + kills, 17, rgba(200, 210, 230), 0, ph / 2 - 128);
+        mkLabel(this.root, 'Đã gặp ' + seen + ' / ' + DEX_LIST.length + '   ·   Tổng số lần diệt ' + kills, P ? 14 : 17, rgba(200, 210, 230), 0, ph / 2 - 128);
 
-        // lưới bên trái, chi tiết bên phải
+        // lưới bên trái, chi tiết bên phải (dọc: lưới trên, chi tiết dưới)
         // ô co theo chiều cao màn hình: chừa phía trên cho tiêu đề, tab, tiến độ và phía dưới cho nút Đóng
-        this.gx0 = -pw / 2 + 30;
+        this.gx0 = P ? -pw / 2 + 12 : -pw / 2 + 30;
         this.gy0 = ph / 2 - 155;
         const rows = Math.ceil(DEX_LIST.length / this.cols);
         const avail = ph - 240;
-        this.cell = Math.min(104, Math.floor((avail + this.gap) / rows) - this.gap);
+        this.cell = P ? Math.floor((pw - 24 - 3 * this.gap) / 4) : Math.min(104, Math.floor((avail + this.gap) / rows) - this.gap);
         const step = this.cell + this.gap;
-        this.dw = pw / 2 - 30 - (this.gx0 + this.cols * step + 6);
-        this.dh = Math.ceil(DEX_LIST.length / this.cols) * step - this.gap;
+        const gridH = rows * step - this.gap;
+        if (P) {
+            this.dw = pw - 24;
+            this.dh = (this.gy0 - gridH - 14) - (-ph / 2 + 60);
+        } else {
+            this.dw = pw / 2 - 30 - (this.gx0 + this.cols * step + 6);
+            this.dh = gridH;
+        }
         this.ring = mkGfx('Ring', this.root);
         DEX_LIST.forEach((d, i) => {
             const col = i % this.cols, row = Math.floor(i / this.cols);
@@ -92,7 +103,9 @@ export class DexScreen {
                 mkLabel(b, 'x' + Save.data.dex[d.id].kills, 12, hex('#ffd76a'), this.cell / 2 - 6, this.cell / 2 - 6, { anchorX: 1, anchorY: 1, bold: true });
             }
         });
-        this.detail = mkNode('Detail', this.root, this.gx0 + this.cols * step + 6, this.gy0);
+        this.detail = P
+            ? mkNode('Detail', this.root, this.gx0, this.gy0 - gridH - 14)
+            : mkNode('Detail', this.root, this.gx0 + this.cols * step + 6, this.gy0);
         const bg = mkGfx('DetailBg', this.detail);
         panel(bg, 0, -this.dh, this.dw, this.dh, 12, rgba(15, 20, 32, 240), rgba(255, 255, 255, 60), 2);
 
@@ -109,7 +122,7 @@ export class DexScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
         dim.fill();
-        const pw = 420, ph = 170;
+        const pw = Math.min(420, this.w - 40), ph = 170;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'Kỹ Năng', 26, hex('#ffd76a'), 0, 40, { bold: true, outline: true });
         mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, 0);
@@ -119,6 +132,7 @@ export class DexScreen {
     /** chọn một ô: vẽ viền vàng và cập nhật khung chi tiết */
     private select(i: number) {
         const d = DEX_LIST[i];
+        const P = this.P;
         const p = this.cellPos[i];
         this.ring.clear();
         this.ring.strokeColor = hex('#ffd76a');
@@ -134,13 +148,19 @@ export class DexScreen {
         if (known) {
             const rec = Save.data.dex[d.id];
             rows.push([d.name, 22, hex(d.c1), true]);
-            rows.push([tagOf(d), 13, rgba(170, 180, 200), false]);
-            rows.push(['Sinh lực gốc: ' + d.hp, 15, WHITE, false]);
-            rows.push(['Sát thương: ' + d.dmg, 15, WHITE, false]);
-            rows.push(['Tốc độ: ' + d.speed, 15, WHITE, false]);
-            if (d.xp > 0) rows.push(['Tu vi: ' + d.xp, 15, WHITE, false]);
-            rows.push(['Xuất hiện: ' + appearOf(d), 15, WHITE, false]);
-            rows.push(['Đã diệt: ' + rec.kills + ' con', 15, hex('#ffd76a'), false]);
+            if (P) {
+                // màn hình dọc: gộp chỉ số thành ít dòng để khung chi tiết nằm gọn dưới lưới
+                rows.push([tagOf(d) + '  ·  Sinh lực ' + d.hp + '  ·  Sát thương ' + d.dmg + '  ·  Tốc độ ' + d.speed + (d.xp > 0 ? '  ·  Tu vi ' + d.xp : ''), 14, WHITE, false]);
+                rows.push(['Xuất hiện: ' + appearOf(d) + '  ·  Đã diệt ' + rec.kills + ' con', 14, hex('#ffd76a'), false]);
+            } else {
+                rows.push([tagOf(d), 13, rgba(170, 180, 200), false]);
+                rows.push(['Sinh lực gốc: ' + d.hp, 15, WHITE, false]);
+                rows.push(['Sát thương: ' + d.dmg, 15, WHITE, false]);
+                rows.push(['Tốc độ: ' + d.speed, 15, WHITE, false]);
+                if (d.xp > 0) rows.push(['Tu vi: ' + d.xp, 15, WHITE, false]);
+                rows.push(['Xuất hiện: ' + appearOf(d), 15, WHITE, false]);
+                rows.push(['Đã diệt: ' + rec.kills + ' con', 15, hex('#ffd76a'), false]);
+            }
             if (d.desc) rows.push([d.desc, 14, rgba(210, 220, 240), false]);
         } else {
             rows.push(['???', 22, rgba(120, 128, 150), true]);
@@ -150,7 +170,8 @@ export class DexScreen {
         let cursor = 0;
         for (const [text, size, col, bold] of rows) {
             const l = mkLabel(this.detail, text, size, col, PAD, -PAD - cursor, { anchorX: 0, anchorY: 1, bold, outline: bold, width: this.dw - 2 * PAD });
-            cursor += labelHeight(l) + GAP;
+            // dọc: tên đậm (một dòng) tính theo cỡ chữ, vì khung nhãn mặc định cao hơn dòng chữ
+            cursor += (P && bold ? Math.round(size * 1.4) : labelHeight(l)) + GAP;
         }
     }
 }

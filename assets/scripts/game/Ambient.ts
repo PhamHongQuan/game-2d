@@ -55,7 +55,8 @@ export class Ambient {
         if (k <= 0) return;
         const w = this.w, h = this.h;
         const steps = 24;
-        const band = 4 + 6 * k; // máu càng thấp viền càng lan sâu
+        // máu càng thấp viền càng lan sâu; màn dọc: viền mỏng lại (đầy máu thấp khoảng 60px thay vì 240px)
+        const band = (4 + 6 * k) * (h > w ? 0.25 : 1);
         this.tmp.set(190, 0, 10, 4 + 13 * k);
         g.fillColor = this.tmp;
         for (let i = 0; i < steps; i++) {
@@ -70,7 +71,7 @@ export class Ambient {
 
     private drawVignette(g: Graphics) {
         const w = this.w, h = this.h;
-        const steps = 28, band = 5;
+        const steps = 28, band = h > w ? 1 : 5; // màn dọc: viền tối khoảng 30px // màn dọc: viền tối mỏng hơn, không ăn vào màn chơi
         for (let i = 0; i < steps; i++) {
             const a = 3 + i * 0.22;
             this.tmp.set(8, 12, 20, a);

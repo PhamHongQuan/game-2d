@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, Mask, UITransform, EventTouch } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE } from '../core/UI';
 import type { CharacterDef } from '../data/Characters';
 import { REALMS } from '../data/Realms';
 import { BALANCE } from '../data/Balance';
@@ -72,6 +72,14 @@ export class PreviewScreen implements GameApi {
     private dummyId = 1;
     private tmp = new Color();
     private onClose: () => void;
+    private tabbed = false; // màn dọc: chia 2 tab
+    private skillWrap: Node | null = null; private realmWrap: Node | null = null;
+    private tabBtnsP: Node[] = [];
+    // màn dọc: 2 tab nằm trong khung cắt (vTop..vBot, toạ độ bảng), kéo để cuộn tab đang mở
+    private clipN: Node | null = null;
+    private vTop = 0; private vBot = 0; private scrollBaseY = 0;
+    private scroll = 0; private dragging = false; private dragStartY = 0; private dragPrevY = 0;
+    private aW = ARENA_W; private aH = ARENA_H; private zm = ZOOM; // màn dọc: sân nhỏ hơn, nằm trên
 
     constructor(parent: Node, w: number, h: number, char: CharacterDef, onClose: () => void) {
         this.char = char;
@@ -86,16 +94,19 @@ export class PreviewScreen implements GameApi {
 
         this.defs = SKILLS.filter(s => s.kind === 'active' && (!s.chars || s.chars.indexOf(char.id) >= 0));
         this.stats = this.calcStats();
+        const P = h > w;
+        // màn dọc: camera lùi ra (0.58) để thấy hết tượng đá và tầm đánh của chiêu, không chỉ phần giữa sân
+        if (P) { this.aW = w - 24; this.aH = 292; this.zm = 0.58; this.perPage = 4; }
 
         // ---------- sân tập (bên trái, có mặt nạ cắt viền) ----------
-        const ax = -w / 2 + 24 + ARENA_W / 2, ay = -14;
+        const ax = P ? 0 : -w / 2 + 24 + this.aW / 2, ay = P ? h / 2 - 40 - this.aH / 2 : -14;
         const frame = mkGfx('ArenaFrame', this.root, ax, ay);
-        panel(frame, -ARENA_W / 2 - 6, -ARENA_H / 2 - 6, ARENA_W + 12, ARENA_H + 12, 14, rgba(20, 26, 40, 255), hex(char.robe2), 3);
-        const clip = mkNode('ArenaClip', this.root, ax, ay, ARENA_W, ARENA_H);
+        panel(frame, -this.aW / 2 - 6, -this.aH / 2 - 6, this.aW + 12, this.aH + 12, 14, rgba(20, 26, 40, 255), hex(char.robe2), 3);
+        const clip = mkNode('ArenaClip', this.root, ax, ay, this.aW, this.aH);
         const mask = clip.addComponent(Mask);
         mask.type = Mask.Type.GRAPHICS_RECT;
         this.world = mkNode('World', clip);
-        this.world.setScale(ZOOM, ZOOM, 1);
+        this.world.setScale(this.zm, this.zm, 1);
         this.buildGround();
         this.underLayer = mkNode('Under', this.world);
         const auraLayer = mkNode('AuraLayer', this.world);
@@ -107,24 +118,69 @@ export class PreviewScreen implements GameApi {
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
         this.avatar = Avatar.create(actors, char.id);
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
-        mkLabel(this.root, 'LUYỆN CÔNG TRƯỜNG', 22, hex('#ffd76a'), ax, ay + ARENA_H / 2 - 24, { bold: true, outline: true });
+        if (!P) mkLabel(this.root, 'LUYỆN CÔNG TRƯỜNG', 22, hex('#ffd76a'), ax, ay + this.aH / 2 - 24, { bold: true, outline: true }); // màn dọc: bỏ tiêu đề
 
         // ---------- bảng điều khiển (bên phải) ----------
-        const px0 = ax + ARENA_W / 2 + 24, pw = w / 2 - 24 - px0, pcx = px0 + pw / 2;
-        const pg = mkGfx('Panel', this.root);
-        panel(pg, px0, -h / 2 + 16, pw, h - 32, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
-        this.selG = mkGfx('Sel', this.root);
-        let y = h / 2 - 44;
-        mkLabel(this.root, char.name + ' · ' + char.title, 18, WHITE, pcx, y, { bold: true, outline: true });
+        let px0: number, pw: number, L: Node, y: number;
+        if (P) {
+            // màn dọc: một khung bảng điều khiển dưới sân tập, chia 2 tab: Công pháp / Aura (cảnh giới)
+            const sTop = ay - this.aH / 2 - 14, sBot = -h / 2 + 80;
+            pw = w - 24; px0 = -pw / 2;
+            panel(mkGfx('Panel', this.root), -pw / 2, sBot, pw, sTop - sBot, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            L = this.root;
+            this.selG = mkGfx('Sel', this.root);
+            y = sTop - 18;
+        } else {
+            px0 = -w / 2 + 24 + this.aW + 24; pw = w / 2 - 24 - px0;
+            const pg = mkGfx('Panel', this.root);
+            panel(pg, px0, -h / 2 + 16, pw, h - 32, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            L = this.root;
+            this.selG = mkGfx('Sel', this.root);
+            y = h / 2 - 44;
+        }
+        const pcx = px0 + pw / 2;
+        if (P) mkLabel(L, char.name + ' · ' + char.title, 14, WHITE, pcx, y, { bold: true, outline: true, width: pw - 24, align: 'center' });
+        else mkLabel(L, char.name + ' · ' + char.title, 18, WHITE, pcx, y, { bold: true, outline: true });
         y -= 34;
-        mkLabel(this.root, 'CÔNG PHÁP', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
-        y -= 28;
+        let skillWrap: Node = L, realmWrap: Node = L;
+        if (P) {
+            const tw2 = (pw - 24 - 8) / 2;
+            // tab: đậm và to hơn nút chiêu; mỗi tab có 2 nút (đang chọn / chưa chọn), showTab bật tắt
+            const tabPair = (k: number, text: string, x: number) => {
+                const on = mkButton(L, text, x, y, tw2, 36, '#5a6fa8', () => this.showTab(k), 18);
+                const off = mkButton(L, text, x, y, tw2, 36, '#161c2c', () => this.showTab(k), 18);
+                on.getComponentInChildren(Label)!.color = hex('#ffd76a');
+                return [on, off];
+            };
+            this.tabBtnsP = [...tabPair(0, 'Công pháp', -(tw2 / 2 + 4)), ...tabPair(1, 'Aura', tw2 / 2 + 4)];
+            y -= 38; // dưới hàng tab, rồi mới đến hàng chiêu đầu tiên
+        }
+        const contentTop = y;
+        if (P) {
+            this.vTop = contentTop + 12; this.vBot = -h / 2 + 86; // đỉnh khung nằm trong khe giữa hàng tab và nội dung đầu tiên
+            const cy = (this.vTop + this.vBot) / 2;
+            this.scrollBaseY = -cy; // nội dung dùng toạ độ bảng; khung cắt đặt ở cy nên lùi lại -cy
+            this.clipN = mkNode('ScrollClip', L, 0, cy, pw, this.vTop - this.vBot);
+            this.clipN.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
+            this.clipN.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
+                dragGuard.active = false; this.dragging = false;
+                this.dragStartY = this.dragPrevY = e.getUILocation().y;
+            }, this);
+            this.clipN.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => this.onDrag(e.getUILocation().y), this);
+            const endDrag = () => { dragGuard.active = false; this.dragging = false; };
+            this.clipN.on(Node.EventType.TOUCH_END, endDrag, this);
+            this.clipN.on(Node.EventType.TOUCH_CANCEL, endDrag, this);
+        }
+        skillWrap = P ? mkNode('TabSkill', this.clipN!, 0, this.scrollBaseY) : L;
+        if (P) y -= 14; // màn dọc: chừa khoảng giữa hàng tab và nút chiêu đầu tiên
+        // màn dọc: tab đã ghi "Công pháp" nên bỏ tiêu đề, cho chỗ mô tả
+        if (!P) { mkLabel(skillWrap, 'CÔNG PHÁP', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true }); y -= 28; }
         // lưới chiêu: 3 cột x 2 hàng mỗi trang; nhiều hơn 6 chiêu thì chia trang bằng < >
-        const cols = 3, gx = 6, bw = (pw - 36 - gx * (cols - 1)) / cols, rowH = 36, perPage = this.perPage;
+        const cols = P ? 2 : 3, gx = 6, bw = (pw - 36 - gx * (cols - 1)) / cols, rowH = 36, perPage = this.perPage;
         const skY = y;
         for (let i = 0; i < this.defs.length; i++) {
             const d = this.defs[i];
-            this.skillBtns.push(mkButton(this.root, d.name, 0, 0, bw, 30, '#2a3448', () => this.selectSkill(i), 13));
+            this.skillBtns.push(mkButton(skillWrap, d.name, 0, 0, bw, 30, '#2a3448', () => this.selectSkill(i), 13));
         }
         const pages = Math.max(1, Math.ceil(this.defs.length / perPage));
         const pagerY = skY - 2 * rowH - 6;
@@ -144,54 +200,102 @@ export class PreviewScreen implements GameApi {
             if (Math.floor(this.sel / perPage) !== this.skillPage) this.selectSkill(this.skillPage * perPage);
         };
         const pager = [
-            mkButton(this.root, '<', px0 + 38, pagerY, 40, 26, '#2a3448', () => turn(-1), 14),
-            mkButton(this.root, '>', px0 + pw - 38, pagerY, 40, 26, '#2a3448', () => turn(1), 14),
+            mkButton(skillWrap, '<', px0 + 38, pagerY, 40, 26, '#2a3448', () => turn(-1), 14),
+            mkButton(skillWrap, '>', px0 + pw - 38, pagerY, 40, 26, '#2a3448', () => turn(1), 14),
         ];
-        this.pageL = mkLabel(this.root, '', 14, WHITE, pcx, pagerY, { bold: true });
+        this.pageL = mkLabel(skillWrap, '', 14, WHITE, pcx, pagerY, { bold: true });
         this.pagerNodes = pager.concat([this.pageL.node]);
         this.pagerNodes.forEach(n => n.active = pages > 1);
         this.skillLayout();
         y = pagerY - 30;
-        mkLabel(this.root, 'Cấp', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
+        mkLabel(skillWrap, 'Cấp', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
         const lw = (pw - 80) / 6;
         for (let i = 1; i <= 6; i++) {
-            this.lvlBtns.push(mkButton(this.root, '' + i, px0 + 62 + lw / 2 + (i - 1) * lw, y, lw - 6, 30, '#2a3448', () => this.selectLevel(i), 15));
+            this.lvlBtns.push(mkButton(skillWrap, '' + i, px0 + 62 + lw / 2 + (i - 1) * lw, y, lw - 6, 30, '#2a3448', () => this.selectLevel(i), 15));
         }
         y -= 30;
-        this.titleL = mkLabel(this.root, '', 17, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
+        this.titleL = mkLabel(skillWrap, '', 17, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         y -= 12;
         // mô tả neo mép trên; dòng 0 có thể dài 2 dòng -> chừa chỗ (vị trí dòng sau tính lại theo chiều cao thật)
         this.descTop = y;
         for (let i = 0; i < 6; i++) {
-            this.descLs.push(mkLabel(this.root, '', 13, rgba(200, 205, 220), px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
+            this.descLs.push(mkLabel(skillWrap, '', P ? 12 : 13, rgba(200, 205, 220), px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
         }
         y -= 38 + 5 * 24 + 8; // 6 dòng mô tả cách nhau ~24px (đo từ ảnh lỗi), dự trù sẵn để không đè
-        const realmHdr = mkLabel(this.root, 'CẢNH GIỚI (AURA + NGOẠI HÌNH)', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
+        realmWrap = P ? mkNode('TabRealm', this.clipN!, 0, this.scrollBaseY) : L;
+        if (P) y = contentTop;
+        const realmHdr = mkLabel(realmWrap, 'CẢNH GIỚI (AURA + NGOẠI HÌNH)', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
         y -= 34;
         const rw = (pw - 48) / 3;
         for (let i = 0; i < REALMS.length; i++) {
             const bx = px0 + 18 + rw / 2 + (i % 3) * (rw + 6), by = y - Math.floor(i / 3) * 36;
-            const b = mkButton(this.root, REALMS[i].name, bx, by, rw, 30, '#232b3c', () => this.selectRealm(i, true), 14);
+            const b = mkButton(realmWrap, REALMS[i].name, bx, by, rw, 30, '#232b3c', () => this.selectRealm(i, true), 14);
             b.getComponentInChildren(Label)!.color = hex(REALMS[i].c1);
             this.realmBtns.push(b);
         }
         y -= (Math.ceil(REALMS.length / 3) - 1) * 36 + 40; // từ hàng nút cuối xuống tên cảnh giới
-        this.realmL = mkLabel(this.root, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
+        this.realmL = mkLabel(realmWrap, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         // neo mép trên: mô tả dài 2 dòng (Hợp Thể, Đại Thừa, Độ Kiếp...) mọc xuống dưới thay vì đè lên tên cảnh giới
-        this.realmDescL = mkLabel(this.root, '', 13, rgba(190, 195, 215), px0 + 18, y - 12, { anchorX: 0, width: pw - 36, anchorY: 1 });
+        this.realmDescL = mkLabel(realmWrap, '', 13, rgba(190, 195, 215), px0 + 18, y - 12, { anchorX: 0, width: pw - 36, anchorY: 1 });
         // khối cảnh giới (từ tiêu đề tới mô tả): được đẩy xuống khi mô tả kỹ năng dài, xem rebuildSkills
         this.realmGroup = [realmHdr.node, ...this.realmBtns, this.realmL.node, this.realmDescL.node];
         this.realmY0 = this.realmGroup.map(n => n.position.y);
+        this.skillWrap = skillWrap; this.realmWrap = realmWrap; this.tabbed = P;
         mkButton(this.root, '← Quay lại', pcx, -h / 2 + 46, pw - 36, 44, '#5a3030', () => this.onClose(), 18);
 
         this.selectRealm(0, false);
         this.selectSkill(0);
+        if (P) this.showTab(0);
+    }
+
+    /** màn dọc: 0 = Công pháp, 1 = Aura (cảnh giới) */
+    private showTab(i: number) {
+        if (!this.skillWrap || !this.realmWrap) return;
+        this.skillWrap.active = i === 0;
+        this.realmWrap.active = i === 1;
+        for (let k = 0; k < 2; k++) {
+            this.tabBtnsP[2 * k].active = k === i;     // nút đang chọn
+            this.tabBtnsP[2 * k + 1].active = k !== i; // nút chưa chọn
+        }
+        this.scroll = 0; // đổi tab thì cuộn về đầu
+        this.applyScroll();
+    }
+
+    /** kéo ngón tay trên khung cắt: nội dung đi theo tay; kéo quá 8px thì coi là cuộn, không bấm nút */
+    private onDrag(y: number) {
+        if (!this.dragging) {
+            if (Math.abs(y - this.dragStartY) < 8) return;
+            this.dragging = true;
+            dragGuard.active = true;
+        }
+        this.scroll = Math.max(0, Math.min(this.maxScroll(), this.scroll + (y - this.dragPrevY)));
+        this.dragPrevY = y;
+        this.applyScroll();
+    }
+
+    /** cuộn tối đa để đáy nội dung vừa chạm đáy khung (0 nếu nội dung ngắn hơn khung) */
+    private maxScroll(): number {
+        const wrap = this.skillWrap!.active ? this.skillWrap! : this.realmWrap!;
+        let low = Infinity;
+        for (const c of wrap.children) {
+            const t = c.getComponent(UITransform);
+            if (!c.active || !t) continue;
+            low = Math.min(low, c.position.y - t.anchorY * t.height);
+        }
+        return Math.max(0, this.vBot - low + 8);
+    }
+
+    private applyScroll() {
+        if (!this.tabbed) return;
+        this.skillWrap!.setPosition(0, this.scrollBaseY + this.scroll);
+        this.realmWrap!.setPosition(0, this.scrollBaseY + this.scroll);
+        this.drawSelection();
     }
 
     // ---------------- dựng cảnh ----------------
     private buildGround() {
         const ts = 64;
-        const nx = Math.ceil(ARENA_W / ZOOM / ts / 2) + 1, ny = Math.ceil(ARENA_H / ZOOM / ts / 2) + 1;
+        const nx = Math.ceil(this.aW / this.zm / ts / 2) + 1, ny = Math.ceil(this.aH / this.zm / ts / 2) + 1;
         const VAR = ['ground_f1', 'ground_f2', 'ground_f3', 'ground_2'];
         for (let iy = ny; iy >= -ny; iy--) {
             for (let ix = -nx; ix <= nx; ix++) {
@@ -299,11 +403,13 @@ export class PreviewScreen implements GameApi {
         let y = this.descTop;
         for (const l of this.descLs) {
             l.node.setPosition(l.node.position.x, y);
-            if (l.string) y -= labelHeight(l) + 2;
+            // đo chiều cao thật của dòng (kể cả khi chữ xuống 2 dòng) để dòng sau không đè lên
+            if (l.string) y -= labelHeight(l) + (this.tabbed ? 4 : 2);
         }
         // mô tả dài hơn chỗ dự trù thì đẩy khối cảnh giới xuống để không đè lên dòng cuối
-        const shift = Math.min(0, (y - 14) - this.realmY0[0]);
+        const shift = this.tabbed ? 0 : Math.min(0, (y - 14) - this.realmY0[0]);
         this.realmGroup.forEach((n, i) => n.setPosition(n.position.x, this.realmY0[i] + shift));
+        if (this.tabbed) { this.scroll = Math.min(this.scroll, this.maxScroll()); this.applyScroll(); } // mô tả dài hơn thì cập nhật cuộn
         this.drawSelection();
     }
 
@@ -313,11 +419,14 @@ export class PreviewScreen implements GameApi {
         g.clear();
         g.lineWidth = 3;
         g.strokeColor = hex('#ffd76a');
+        const dy = this.tabbed ? this.scroll : 0; // viền nằm trên selG (không cắt), nên cộng độ cuộn tay
         const mark = (n: Node | undefined) => {
-            if (!n) return;
+            if (!n || (this.tabbed && !n.activeInHierarchy)) return;
             const t = n.getComponent(UITransform)!;
             const p = n.position;
-            g.roundRect(p.x - t.width / 2 - 3, p.y - t.height / 2 - 3, t.width + 6, t.height + 6, 11);
+            const py = p.y + dy;
+            if (this.tabbed && (py - t.height / 2 > this.vTop || py + t.height / 2 < this.vBot)) return; // đã cuộn khỏi khung
+            g.roundRect(p.x - t.width / 2 - 3, py - t.height / 2 - 3, t.width + 6, t.height + 6, 11);
             g.stroke();
         };
         mark(this.skillBtns[this.sel]);
@@ -379,6 +488,8 @@ export class PreviewScreen implements GameApi {
             dmg: s.dmg, pierce: s.pierce, life: s.life, radius: s.radius, hit: new Set<number>(),
         });
     }
+
+    heal(_v: number) { } // sân tập không có người chơi thật để hồi máu
 
     shake(a: number) {
         this.shakeAmt = Math.max(this.shakeAmt, a);

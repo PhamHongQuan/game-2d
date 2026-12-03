@@ -76,6 +76,12 @@ export class CodexScreen {
     private gh: number;
     private dw: number;
     private dh: number;
+    // màn hình dọc: lưới 4 cột ở trên, chi tiết ở dưới
+    private P = false;
+    private cols = 3;
+    private pad = 14;
+    private cellH = 132;
+    private cellW = 0;
 
     constructor(parent: Node, w: number, h: number, realm: number, onClose: () => void) {
         this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
@@ -84,6 +90,8 @@ export class CodexScreen {
         bg.fillColor = rgba(8, 10, 20, 240);
         bg.rect(-w / 2, -h / 2, w, h);
         bg.fill();
+        const P = h > w;
+        this.P = P;
 
         const mons = ENEMIES.slice().sort((a, b) => a.minTime - b.minTime).map(d => monsterEntry(d, false));
         // chỉ hiện Yêu Vương của cảnh giới đang đứng; Độ Kiếp thì là Tâm Ma
@@ -91,6 +99,33 @@ export class CodexScreen {
         const bosses = bossList.map(d => monsterEntry(d, true));
         this.tabs = [DROPS, mons, bosses];
 
+        if (P) {
+            // màn hình dọc: tiêu đề, tab, lưới 4 cột, chi tiết bên dưới, nút quay lại ở đáy
+            mkLabel(this.root, 'ĐỒ GIÁM', 26, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true, width: w - 40 });
+            const names = ['Vật phẩm', 'Yêu thú', 'Yêu Vương'];
+            const tw = (w - 40) / 3 - 6;
+            for (let i = 0; i < names.length; i++) {
+                this.tabBtns.push(mkButton(this.root, names[i], -(w - 40) / 2 + tw / 2 + i * (tw + 6), h / 2 - 84, tw, 38, '#2a3448', () => this.selectTab(i), 14));
+            }
+            // máy thấp (ví dụ 667px): ô thấp, chi tiết vẫn có đủ chỗ cho mô tả và chỉ số
+            this.cols = 4; this.pad = 6; this.cellH = 76;
+            this.gw = w - 24;
+            this.cellW = (this.gw - this.pad * (this.cols + 1)) / this.cols;
+            const top = h / 2 - 108;
+            this.gh = 3 * this.cellH + 4 * this.pad;
+            const gx = -w / 2 + 12;
+            const gp = mkGfx('GridPanel', this.root);
+            panel(gp, gx, top - this.gh, this.gw, this.gh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            const dTop = top - this.gh - 12, dBottom = -h / 2 + 60;
+            this.dw = this.gw;
+            this.dh = dTop - dBottom;
+            const dp = mkGfx('DetailPanel', this.root);
+            panel(dp, gx, dBottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            this.grid = mkNode('Grid', this.root, gx, top);
+            this.selG = mkGfx('Sel', this.root, gx, top);
+            this.detail = mkNode('Detail', this.root, gx + this.dw / 2, dTop);
+            mkButton(this.root, '← Quay lại', 0, -h / 2 + 28, w - 40, 40, '#5a3030', () => onClose(), 17);
+        } else {
         mkLabel(this.root, 'ĐỒ GIÁM', 40, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true });
         const names = ['Vật phẩm', 'Yêu thú', 'Yêu Vương'];
         for (let i = 0; i < names.length; i++) {
@@ -112,6 +147,8 @@ export class CodexScreen {
         this.grid = mkNode('Grid', this.root, gx, top);
         this.selG = mkGfx('Sel', this.root, gx, top);
         this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top);
+        this.cellW = (this.gw - this.pad * (this.cols + 1)) / this.cols;
+        }
         this.selectTab(0);
     }
 
@@ -130,8 +167,8 @@ export class CodexScreen {
         this.grid.destroyAllChildren();
         this.cells.length = 0;
         const list = this.tabs[this.tab];
-        const cols = 3, pad = 14;
-        const cw = (this.gw - pad * (cols + 1)) / cols, ch = 132;
+        const cols = this.cols, pad = this.pad, P = this.P;
+        const cw = this.cellW, ch = this.cellH;
         for (let i = 0; i < list.length; i++) {
             const e = list[i];
             const cx = pad + cw / 2 + (i % cols) * (cw + pad);
@@ -140,8 +177,13 @@ export class CodexScreen {
             const g = cell.addComponent(Graphics);
             const col = hex(e.color);
             panel(g, -cw / 2, -ch / 2, cw, ch, 10, rgba(28, 34, 52, 245), new Color(col.r, col.g, col.b, 160), 2);
-            this.icon(cell, e, 72, 0, 16);
-            mkLabel(cell, e.name, 14, lighten(col, 0.3), 0, -ch / 2 + 20, { bold: true, width: cw - 12 });
+            if (P) {
+                this.icon(cell, e, 34, 0, ch / 2 - 20);
+                mkLabel(cell, e.name, 11, lighten(col, 0.3), 0, -ch / 2 + 4, { bold: true, width: cw - 6, anchorY: 0 });
+            } else {
+                this.icon(cell, e, 72, 0, 16);
+                mkLabel(cell, e.name, 14, lighten(col, 0.3), 0, -ch / 2 + 20, { bold: true, width: cw - 12 });
+            }
             cell.on(Node.EventType.TOUCH_END, (ev: EventTouch) => {
                 ev.propagationStopped = true;
                 this.sel = i;
@@ -172,8 +214,7 @@ export class CodexScreen {
         const cell = this.cells[this.sel];
         if (cell) {
             const p = cell.position;
-            const cols = 3, pad = 14;
-            const cw = (this.gw - pad * (cols + 1)) / cols, ch = 132;
+            const cw = this.cellW, ch = this.cellH;
             g.lineWidth = 3;
             g.strokeColor = hex('#ffd76a');
             g.roundRect(p.x - cw / 2 - 3, p.y - ch / 2 - 3, cw + 6, ch + 6, 12);
@@ -181,19 +222,30 @@ export class CodexScreen {
         }
         if (!e) return;
         const col = hex(e.color);
-        const glow = mkGfx('Glow', d, 0, -110);
+        const P = this.P;
+        // màn dọc: icon bên trái, tên và loại nằm cạnh icon, mô tả và chỉ số ở dưới (khớp khung thấp)
+        const iS = P ? 60 : 160;
+        const ix = P ? -this.dw / 2 + 46 : 0, iy = P ? -44 : -110;
+        const glow = mkGfx('Glow', d, ix, iy);
         glow.fillColor = new Color(col.r, col.g, col.b, 40);
-        glow.circle(0, 0, 90);
+        glow.circle(0, 0, iS * 0.5);
         glow.fill();
-        this.icon(d, e, 160, 0, -110);
-        mkLabel(d, e.name, 28, lighten(col, 0.3), 0, -222, { bold: true, outline: true });
-        mkLabel(d, e.tag.toUpperCase(), 14, rgba(170, 180, 205), 0, -252, { bold: true });
-        let y = -278;
-        const desc = mkLabel(d, e.desc, 17, rgba(225, 230, 245), 0, y, { width: this.dw - 60, anchorY: 1 });
-        y -= Math.max(24, labelHeight(desc)) + 16;
+        this.icon(d, e, iS, ix, iy);
+        if (P) {
+            const tx = -this.dw / 2 + 92;
+            mkLabel(d, e.name, 18, lighten(col, 0.3), tx, -24, { bold: true, outline: true, anchorX: 0, width: this.dw - 110 });
+            mkLabel(d, e.tag.toUpperCase(), 11, rgba(170, 180, 205), tx, -50, { bold: true, anchorX: 0 });
+        } else {
+            mkLabel(d, e.name, 28, lighten(col, 0.3), 0, -222, { bold: true, outline: true, width: this.dw - 20 });
+            mkLabel(d, e.tag.toUpperCase(), 14, rgba(170, 180, 205), 0, -252, { bold: true });
+        }
+        let y = P ? -80 : -278;
+        const tw = this.dw - (P ? 36 : 60);
+        const desc = mkLabel(d, e.desc, P ? 13 : 17, rgba(225, 230, 245), 0, y, { width: tw, anchorY: 1 });
+        y -= Math.max(P ? 17 : 24, labelHeight(desc)) + (P ? 8 : 12);
         for (const line of e.info) {
-            const l = mkLabel(d, line, 15, hex('#ffd76a'), 0, y, { width: this.dw - 60, anchorY: 1 });
-            y -= Math.max(20, labelHeight(l)) + 6;
+            const l = mkLabel(d, line, P ? 12 : 15, hex('#ffd76a'), 0, y, { width: tw, anchorY: 1 });
+            y -= Math.max(P ? 15 : 20, labelHeight(l)) + (P ? 3 : 6);
         }
     }
 

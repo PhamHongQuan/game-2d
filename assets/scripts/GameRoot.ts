@@ -1,4 +1,4 @@
-import { _decorator, Component, UITransform, view } from 'cc';
+import { _decorator, Component, UITransform, view, ResolutionPolicy } from 'cc';
 import { Save } from './core/Save';
 import { Game } from './game/Game';
 import type { ExitAction } from './game/Game';
@@ -7,6 +7,7 @@ import { Sprites } from './game/Sprites';
 import { Audio } from './core/Audio';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { getCharacter } from './data/Characters';
+import { setUiPortrait } from './core/UI';
 
 const { ccclass } = _decorator;
 
@@ -24,7 +25,13 @@ export class GameRoot extends Component {
 
     start() {
         const ui = this.node.getComponent(UITransform);
-        if (ui && ui.width > 10) {
+        // màn hình dọc: project thiết kế 1280 ngang nên engine thu cả khung xuống còn ~30% -> đặt kích thước logic bằng màn hình thật
+        const portraitNow = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
+        if (portraitNow) {
+            view.setDesignResolutionSize(window.innerWidth, window.innerHeight, ResolutionPolicy.EXACT_FIT);
+            this.w = window.innerWidth;
+            this.h = window.innerHeight;
+        } else if (ui && ui.width > 10) {
             this.w = ui.width;
             this.h = ui.height;
         } else {
@@ -32,6 +39,7 @@ export class GameRoot extends Component {
             this.w = s.width;
             this.h = s.height;
         }
+        setUiPortrait(this.h > this.w);
         Save.load();
         Audio.init(this.node);
         // nạp font pixel TRƯỚC để màn loading cũng dùng đúng font, rồi mới nạp atlas + âm thanh có thanh tiến trình
@@ -65,7 +73,7 @@ export class GameRoot extends Component {
                 if (id === '__refresh__') this.showSelect();
                 else if (id === '__continue__') this.continueGame();
                 else if (id.indexOf('weekly:') === 0) this.startGame(id.slice(7), undefined, true);
-                else if (id.indexOf('dev:') === 0) { const [, lv, cid] = id.split(':'); this.startGame(cid, undefined, false, +lv); }
+                else if (id.indexOf('dev:') === 0) { const [, lv, cid, flag] = id.split(':'); this.startGame(cid, undefined, false, +lv, flag || ''); }
                 else this.startGame(id);
             }, 0);
         });
@@ -78,16 +86,16 @@ export class GameRoot extends Component {
         this.startGame(run.char, run, !!run.weekly);
     }
 
-    private startGame(id: string, resume?: any, weekly = false, devLevel = 0) {
+    private startGame(id: string, resume?: any, weekly = false, devLevel = 0, devStory = '') {
         this.clear();
         const char = getCharacter(id);
         Audio.playMusic('battle');
         this.game = new Game(this.node, this.w, this.h, char, (a: ExitAction) => {
             this.scheduleOnce(() => {
-                if (a === 'retry') this.startGame(id, undefined, weekly, devLevel);
+                if (a === 'retry') this.startGame(id, undefined, weekly, devLevel, devStory);
                 else this.showSelect();
             }, 0);
-        }, resume, weekly, devLevel);
+        }, resume, weekly, devLevel, devStory);
     }
 
     update(dt: number) {

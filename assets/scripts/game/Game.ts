@@ -215,6 +215,8 @@ export class Game implements GameApi {
     private bossSpawns = 0;
     // ---- cốt truyện Độ Kiếp: 0 chưa, 1 Cửu Trọng Thiên Kiếp, 2 đánh Tâm Ma, 3 đã phi thăng ----
     private arc = 0;
+    // trận Tâm Ma: đấu trường tròn riêng (tâm, bán kính, đếm giờ rơi hồi máu); null = đang ở bản đồ thường
+    private arena: { cx: number; cy: number; r: number; healT: number } | null = null;
     private kiepWave = 0;
     private kiepT = 0;
     private storyPending: StoryId | null = null;
@@ -228,14 +230,23 @@ export class Game implements GameApi {
     private unloadFn: (() => void) | null = null;
     /** Đồ Giám mở trong lúc tạm dừng */
     private codex: CodexScreen | null = null;
+    private codexFromPlay = false; // Đồ Giám mở từ lúc đang chơi: đóng lại thì về gameplay, không về pause
+    /** màn hình dọc (điện thoại): HUD, thanh kỹ năng và thẻ công pháp xếp lại */
+    private portrait = false;
+    /** phóng camera: màn hình dọc (điện thoại) thu nhỏ còn 0.6 lần để nhìn được xa hơn */
+    private get zoom(): number { return BALANCE.viewZoom * (this.portrait ? 0.6 : 1); }
+
+    /** cỡ chữ: màn hình dọc đã đặt kích thước logic = pixel thật (xem GameRoot), nên không cần nhân thêm */
+    private fs(base: number): number { return base; }
     /** Yêu Quái Đồ Giám trong ván: đã gặp và số lần diệt, gộp vào Save khi kết thúc */
     private dexSeen = new Set<string>();
     private dexKills: { [id: string]: number } = {};
 
     /** resume: dữ liệu ván đã lưu (Save.loadRun) để chơi tiếp đúng chỗ cũ */
-    constructor(parent: Node, w: number, h: number, char: CharacterDef, onExit: (a: ExitAction) => void, resume?: any, weekly = false, devLevel = 0) {
+    constructor(parent: Node, w: number, h: number, char: CharacterDef, onExit: (a: ExitAction) => void, resume?: any, weekly = false, devLevel = 0, devStory = '') {
         this.w = w;
         this.h = h;
+        this.portrait = h > w;
         this.char = char;
         this.onExit = onExit;
         this.tier = tierOf();
@@ -252,7 +263,7 @@ export class Game implements GameApi {
         bg.fill();
 
         this.world = mkNode('World', this.root);
-        this.world.setScale(BALANCE.viewZoom, BALANCE.viewZoom, 1);
+        this.world.setScale(this.zoom, this.zoom, 1);
         this.groundG = mkGfx('Ground', this.world);
         this.underLayer = mkNode('Under', this.world);
         this.auraLayer = mkNode('AuraLayer', this.world);
@@ -291,6 +302,11 @@ export class Game implements GameApi {
         if (this.dev) {
             this.level = devLevel;
             this.realm = realmOfLevel(devLevel);
+            // avatar được dựng trước khi biết cảnh giới: chỉnh lại ngoại hình cho khớp aura (chế độ dev vào thẳng cảnh giới cao)
+            if (this.avatar) this.avatar.setRealm(this.realm);
+            // dev: 'loi' -> vào thẳng màn Cửu Trọng Thiên Kiếp (sét đánh); 'skip' -> bỏ qua thiên kiếp, vào màn Tâm Ma
+            if (devStory === 'loi') this.storyPending = 'dokiep';
+            else if (devStory === 'skip') { this.arc = 2; this.storyPending = 'tamma'; }
         }
         this.recalcStats();
         this.hp = this.stats.maxHp;
@@ -329,6 +345,7 @@ export class Game implements GameApi {
         this.rebuildGrid();
         this.updateSpawner(dt);
         this.updateEnemies(dt);
+        if (this.arena) this.updateArena(dt);
         for (const s of this.actives) s.update(dt, this);
         this.updateProjectiles(dt);
         this.updatePickups(dt);
@@ -596,6 +613,7 @@ export class Game implements GameApi {
     }
 
     private updateSpawner(dt: number) {
+        if (this.arena) return; // trong trận Tâm Ma không có quái thường, Yêu Vương, thú triều
         const t = this.time;
         this.spawnT -= dt;
         if (this.spawnT <= 0) {
@@ -836,9 +854,49 @@ export class Game implements GameApi {
         }
     }
 
+    /** vào trận Tâm Ma: đấu trường tròn quanh chỗ đứng hiện tại, ẩn bản đồ thường */
+    private enterArena() {
+        const R = 460;
+        this.arena = { cx: this.px, cy: this.py, r: R, healT: 8 };
+        this.obstacles.clear();
+        for (const n of [this.groundLayer, this.detailLayer, this.decorLayer, this.frontLayer]) if (n) n.active = false;
+        const g = this.groundG;
+        g.clear();
+        g.fillColor = hex('#120e1c');
+        g.circle(this.px, this.py, R + 80); g.fill();
+        g.fillColor = hex('#2b2140');
+        g.circle(this.px, this.py, R); g.fill();
+        g.lineWidth = 6;
+        g.strokeColor = hex('#ffe9a8');
+        g.circle(this.px, this.py, R); g.stroke();
+    }
+
+    /** trong đấu trường: người chơi và quái không ra khỏi vòng; cứ mỗi 12 giây rơi một Hồi Nguyên Đan */
+    private updateArena(dt: number) {
+        const A = this.arena!;
+        const inside = (x: number, y: number, pad: number): [number, number] => {
+            const dx = x - A.cx, dy = y - A.cy, d = Math.hypot(dx, dy), m = A.r - pad;
+            return d > m ? [A.cx + dx / d * m, A.cy + dy / d * m] : [x, y];
+        };
+        [this.px, this.py] = inside(this.px, this.py, PLAYER_R + 4);
+        for (const e of this.enemies) {
+            if (!e.alive) continue;
+            [e.x, e.y] = inside(e.x, e.y, e.radius);
+        }
+        A.healT -= dt;
+        if (A.healT <= 0 && this.state === 'play') {
+            A.healT = 12;
+            const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * A.r * 0.6;
+            this.spawnPickup('heal', 0, A.cx + Math.cos(a) * d, A.cy + Math.sin(a) * d);
+        }
+    }
+
     private spawnFinalBoss() {
-        const a = Math.random() * TAU, d = this.spawnDist() * 0.6;
-        const e = this.spawnEnemy(FINAL_BOSS, false, true, this.px + Math.cos(a) * d, this.py + Math.sin(a) * d);
+        // trong đấu trường: Tâm Ma đứng cách tâm một đoạn; ngoài ra như cũ
+        const a = Math.random() * TAU;
+        const cx = this.arena ? this.arena.cx : this.px, cy = this.arena ? this.arena.cy : this.py;
+        const d = this.arena ? this.arena.r * 0.45 : this.spawnDist() * 0.6;
+        const e = this.spawnEnemy(FINAL_BOSS, false, true, cx + Math.cos(a) * d, cy + Math.sin(a) * d);
         if (!e) return;
         this.showBanner('TÂM MA HIỆN HÌNH', FINAL_BOSS.name, HEART_COL);
         Audio.play('boss');
@@ -900,17 +958,29 @@ export class Game implements GameApi {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
-        const pw = 760, ph = 440;
+        // màn hình dọc: chữ và khung co theo chiều rộng, khung cao thêm nếu nội dung dài
+        const P = this.portrait;
+        const pw = Math.min(760, w - 40);
+        let ph = 440;
+        if (P) {
+            let need = 150;
+            for (const line of st.lines) {
+                const tmp = mkLabel(ov, line, 15, rgba(230, 232, 245), 0, 0, { width: pw - 60, anchorY: 1 });
+                need += Math.max(24, labelHeight(tmp)) + 12;
+                tmp.node.destroy();
+            }
+            ph = Math.max(360, Math.min(h * 0.9, need));
+        }
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), st.color, 3);
-        mkLabel(ov, st.title, 40, st.color, 0, ph / 2 - 48, { bold: true, outline: true });
+        mkLabel(ov, st.title, P ? 26 : 40, st.color, 0, ph / 2 - 48, { bold: true, outline: true, width: pw - 40 });
         let y = ph / 2 - 100;
         for (const line of st.lines) {
-            const l = mkLabel(ov, line, 19, rgba(230, 232, 245), 0, y, { width: pw - 80, anchorY: 1 });
-            y -= Math.max(30, labelHeight(l)) + 14;
+            const l = mkLabel(ov, line, P ? 15 : 19, rgba(230, 232, 245), 0, y, { width: pw - (P ? 60 : 80), anchorY: 1 });
+            y -= Math.max(P ? 24 : 30, labelHeight(l)) + (P ? 12 : 14);
         }
-        mkButton(ov, st.btn, 0, -ph / 2 + 46, 320, 56, '#5a4a20', () => this.closeStory(), 21);
-        mkLabel(ov, 'Enter / Space', 14, rgba(150, 150, 170), 0, -ph / 2 + 10);
+        mkButton(ov, st.btn, 0, -ph / 2 + 46, Math.min(320, pw - 40), 56, '#5a4a20', () => this.closeStory(), P ? 17 : 21);
+        if (!P) mkLabel(ov, 'Enter / Space', 14, rgba(150, 150, 170), 0, -ph / 2 + 10); // màn dọc: không có bàn phím nên bỏ gợi ý
         this.panelNode = ov;
         this.saveRun();
     }
@@ -923,7 +993,7 @@ export class Game implements GameApi {
         this.state = 'play';
         Audio.play('pick');
         if (id === 'dokiep') this.startKiep();
-        else if (id === 'tamma') this.spawnFinalBoss();
+        else if (id === 'tamma') { this.enterArena(); this.spawnFinalBoss(); }
         else if (id === 'phithang') { this.finish('ascend'); return; }
         this.levelUpDelay = 0.6;
         this.saveRun();
@@ -1145,7 +1215,7 @@ export class Game implements GameApi {
     // ---- GameApi ----
     /** quái nằm trong khung hình (thế giới phóng viewZoom, camera bám người chơi), chừa mép 8px */
     visible(e: Enemy): boolean {
-        const z = BALANCE.viewZoom;
+        const z = this.zoom;
         return Math.abs(e.x - this.px) < this.w / 2 / z - 8 && Math.abs(e.y - this.py) < this.h / 2 / z - 8;
     }
 
@@ -1453,7 +1523,7 @@ export class Game implements GameApi {
     private updateCamera(dt: number) {
         this.shakeAmt *= Math.exp(-9 * dt);
         const s = this.shakeAmt > 0.2 ? this.shakeAmt : 0;
-        const z = BALANCE.viewZoom;
+        const z = this.zoom;
         this.world.setPosition(-this.px * z + (Math.random() - 0.5) * s * 2, -this.py * z + (Math.random() - 0.5) * s * 2);
     }
 
@@ -1476,6 +1546,7 @@ export class Game implements GameApi {
      * Cây, đá, tượng, cột... là vật cản: dựng lại lưới va chạm mỗi khi người chơi sang ô mới.
      */
     private updateGroundSprites() {
+        if (this.arena) return; // đấu trường có nền riêng
         const ts = 64;
         const cx = Math.floor(this.px / ts), cy = Math.floor(this.py / ts);
         if (cx === this.gcx && cy === this.gcy) return;
@@ -1497,7 +1568,8 @@ export class Game implements GameApi {
             this.decorLayer = mkNode('Decor', this.world);
             this.decorLayer.setSiblingIndex(3);
         }
-        const nx = Math.ceil(this.w / 2 / ts) + 2, ny = Math.ceil(this.h / 2 / ts) + 2;
+        // màn dọc thu nhỏ thế giới (zoom 0.6): phủ theo nửa khung nhìn quy về toạ độ thế giới, không phải nửa màn hình
+        const nx = Math.ceil(this.w / 2 / this.zoom / ts) + 2, ny = Math.ceil(this.h / 2 / this.zoom / ts) + 2;
         let i = 0, k = 0;
         for (let iy = cy + ny; iy >= cy - ny; iy--) {
             for (let ix = cx - nx; ix <= cx + nx; ix++) {
@@ -1605,6 +1677,7 @@ export class Game implements GameApi {
     }
 
     private updateGround() {
+        if (this.arena) return;
         if (Sprites.ready) { this.updateGroundSprites(); return; }
         const cs = 96;
         const cx = Math.floor(this.px / cs), cy = Math.floor(this.py / cs);
@@ -1613,7 +1686,7 @@ export class Game implements GameApi {
         this.gcy = cy;
         const g = this.groundG;
         g.clear();
-        const nx = Math.ceil(this.w / 2 / cs) + 2, ny = Math.ceil(this.h / 2 / cs) + 2;
+        const nx = Math.ceil(this.w / 2 / this.zoom / cs) + 2, ny = Math.ceil(this.h / 2 / this.zoom / cs) + 2;
         g.fillColor = hex('#22331d');
         g.rect((cx - nx) * cs, (cy - ny) * cs, (2 * nx + 1) * cs, (2 * ny + 1) * cs);
         g.fill();
@@ -1765,28 +1838,72 @@ export class Game implements GameApi {
         this.flashG = mkGfx('Flash', this.hud);
         this.hudG = mkGfx('Bars', this.hud);
         this.joyG = mkGfx('Joystick', this.hud);
-        this.lvLabel = mkLabel(this.hud, '', 14, WHITE, 0, T - 8, { outline: true, bold: true });
-        this.hpLabel = mkLabel(this.hud, '', 15, WHITE, L + 20 + 130, T - 41, { outline: true, bold: true });
-        this.realmLabel = mkLabel(this.hud, '', 22, WHITE, L + 20, T - 74, { anchorX: 0, outline: true, bold: true });
-        this.kiemLabel = mkLabel(this.hud, '', 16, hex('#9fd8ff'), L + 20, T - 102, { anchorX: 0, outline: true, bold: true });
+        this.lvLabel = mkLabel(this.hud, '', this.fs(14), WHITE, 0, this.portrait ? T - 18 : T - 8, { outline: true, bold: true });
+        this.hpLabel = mkLabel(this.hud, '', this.fs(15), WHITE, L + 20 + 130, T - 41, { outline: true, bold: true });
+        // màn hình dọc: chữ lớn gấp đôi nên các dòng được xếp cách xa hơn để không đè nhau
+        this.realmLabel = mkLabel(this.hud, '', this.portrait ? this.fs(14) : this.fs(22), WHITE, L + (this.portrait ? 28 : 20), this.portrait ? T - 84 : T - 74, { anchorX: 0, outline: true, bold: true });
+        this.kiemLabel = mkLabel(this.hud, '', this.portrait ? this.fs(12) : this.fs(16), hex('#9fd8ff'), L + (this.portrait ? 28 : 20), this.portrait ? T - 120 : T - 102, { anchorX: 0, outline: true, bold: true });
         this.kiemLabel.node.active = this.char.id === 'kiem_tu';
-        this.timeLabel = mkLabel(this.hud, '00:00', 30, WHITE, 0, T - 46, { outline: true, bold: true });
-        this.killLabel = mkLabel(this.hud, '', 18, WHITE, w / 2 - 20, T - 38, { anchorX: 1, outline: true });
-        this.goldLabel = mkLabel(this.hud, '', 18, hex('#ffd34d'), w / 2 - 20, T - 62, { anchorX: 1, outline: true });
-        this.bannerLabel = mkLabel(this.hud, '', 40, WHITE, 0, h * 0.24, { outline: true, bold: true });
-        this.bannerSub = mkLabel(this.hud, '', 20, WHITE, 0, h * 0.24 - 40, { outline: true });
-        this.skillBar = mkNode('SkillBar', this.hud, L + 16, -h / 2 + 16);
+        this.timeLabel = this.portrait
+            ? mkLabel(this.hud, '00:00', this.fs(26), WHITE, w / 2 - 14, T - 41, { anchorX: 1, outline: true, bold: true }) // màn dọc: cùng hàng thanh máu, bên phải
+            : mkLabel(this.hud, '00:00', this.fs(30), WHITE, 0, T - 46, { outline: true, bold: true });
+        // màn hình dọc: thống kê xuống dưới nút tạm dừng để không đè lên nhau
+        const P = this.portrait;
+        this.killLabel = mkLabel(this.hud, '', this.fs(18), WHITE, w / 2 - (P ? 28 : 20), P ? T - 84 : T - 38, { anchorX: 1, outline: true });
+        this.goldLabel = mkLabel(this.hud, '', this.fs(18), hex('#ffd34d'), w / 2 - (P ? 28 : 20), P ? T - 120 : T - 62, { anchorX: 1, outline: true });
+        this.bannerLabel = mkLabel(this.hud, '', P ? 26 : 40, WHITE, 0, h * 0.24, { outline: true, bold: true, width: P ? w - 40 : 0 });
+        this.bannerSub = mkLabel(this.hud, '', P ? 14 : 20, WHITE, 0, h * 0.24 - (P ? 30 : 40), { outline: true, width: P ? w - 40 : 0 });
+        this.skillBar = mkNode('SkillBar', this.hud, L + 16, -h / 2 + (P ? 20 : 16));
         // nút tạm dừng: icon hai vạch
-        const pauseBtn = mkButton(this.hud, '', w / 2 - 36, -h / 2 + 36, 50, 50, '#2a3448', () => this.togglePause(), 20);
+        // màn hình dọc: hai nút cùng cỡ, xếp thành một cột căn giữa theo cùng một trục
+        const pauseBtn = P
+            ? mkButton(this.hud, '', w / 2 - 58, -h / 2 + 40, 84, 40, '#2a3448', () => this.togglePause(), 20)
+            : mkButton(this.hud, '', w / 2 - 36, -h / 2 + 36, 50, 50, '#2a3448', () => this.togglePause(), 20);
         const pg = mkNode('PauseIcon', pauseBtn).addComponent(Graphics);
         pg.fillColor = WHITE;
-        pg.roundRect(-9, -11, 6, 22, 2); pg.fill();
-        pg.roundRect(3, -11, 6, 22, 2); pg.fill();
+        const bw = P ? 8 : 6, bh = P ? 22 : 22, bx = P ? 5 : 3;
+        pg.roundRect(-bx - bw, -bh / 2, bw, bh, 2); pg.fill();
+        pg.roundRect(bx, -bh / 2, bw, bh, 2); pg.fill();
         // Đồ Giám: tự tạm dừng rồi mở bảng tra cứu vật phẩm / yêu thú
-        this.codexBtn = mkButton(this.hud, 'Đồ Giám', w / 2 - 136, -h / 2 + 36, 130, 50, '#6a4a1a', () => {
+        this.codexBtn = P ? mkButton(this.hud, 'Đồ Giám', w / 2 - 58, -h / 2 + 85, 84, 40, '#6a4a1a', () => {
+            this.codexFromPlay = this.state === 'play';
+            if (this.state === 'play') this.togglePause();
+            this.openCodex();
+        }, 16) : mkButton(this.hud, 'Đồ Giám', w / 2 - 136, -h / 2 + 36, 130, 50, '#6a4a1a', () => {
+            this.codexFromPlay = this.state === 'play';
             if (this.state === 'play') this.togglePause();
             this.openCodex();
         }, 17);
+    }
+
+    /** biểu tượng vẽ bằng Graphics cho chiêu chưa có icon trong atlas (chỉ dùng màn hình dọc) */
+    private skillGlyph(parent: Node, id: string, col: Color, r: number, y = 0) {
+        const g = mkGfx('Glyph', parent, 0, y);
+        const k = r / 32;
+        g.fillColor = new Color(col.r, col.g, col.b, 70);
+        g.circle(0, 0, r); g.fill();
+        g.fillColor = new Color(col.r, col.g, col.b, 255);
+        g.strokeColor = new Color(col.r, col.g, col.b, 255);
+        g.lineWidth = Math.max(2, 3 * k);
+        if (id === 'kiem_ha') { // Kiếm Hà: ba ngọn lửa trên mũi kiếm
+            for (const x of [-10, 0, 10]) {
+                const hh = (x === 0 ? 22 : 16) * k;
+                g.moveTo((x - 6) * k, -4 * k); g.lineTo(x * k, -4 * k + hh); g.lineTo((x + 6) * k, -4 * k); g.close(); g.fill();
+            }
+            g.rect(-12 * k, -10 * k, 24 * k, 4 * k); g.fill();
+        } else if (id === 'huyet_kiem') { // Huyết Kiếm: giọt máu
+            g.moveTo(0, 20 * k); g.lineTo(-9 * k, 2 * k); g.lineTo(9 * k, 2 * k); g.close(); g.fill();
+            g.circle(0, 3 * k, 9 * k); g.fill();
+        } else if (id === 'doan_hon') { // Đoạn Hồn: vòng xoắn linh hồn
+            g.arc(0, 0, 12 * k, 0, Math.PI * 1.7, false); g.stroke();
+            g.arc(0, 0, 6 * k, Math.PI, Math.PI * 2.7, false); g.stroke();
+        } else if (id === 'thoi_khong') { // Thời Không: đồng hồ
+            g.circle(0, 0, 15 * k); g.stroke();
+            g.moveTo(0, 0); g.lineTo(0, 9 * k); g.stroke();
+            g.moveTo(0, 0); g.lineTo(7 * k, -4 * k); g.stroke();
+        } else {
+            g.circle(0, 0, 8 * k); g.fill();
+        }
     }
 
     private endPress() {
@@ -1825,30 +1942,61 @@ export class Game implements GameApi {
         this.endPress(); // ô bị vẽ lại thì bỏ nhấn giữ đang dở
         this.skillBar.destroyAllChildren();
         this.cdSlots.length = 0;
-        const size = 48;
         // ô trống hiện trước để biết còn chọn được bao nhiêu: chủ động = đánh thường (1) + MAX_ACTIVE, bị động = MAX_PASSIVE
         const activeSlots = Math.max(MAX_ACTIVE + 1, this.actives.length);
         const passiveSlots = Math.max(MAX_PASSIVE, this.passives.length);
-        let x = 0, passiveX = 0;
-        for (let i = 0; i < activeSlots + passiveSlots; i++) {
-            if (i === activeSlots) { x += 14; passiveX = x; } // khoảng cách giữa chủ động & bị động
-            const s = i < activeSlots ? (this.actives[i] || null) : (this.passives[i - activeSlots] || null);
+        // màn hình dọc: mỗi nhóm một hàng ngang, co ô lại nếu màn hình hẹp
+        const size = this.portrait ? Math.min(48, Math.floor((this.w - (this.portrait ? 124 : 32) + 6) / Math.max(activeSlots, passiveSlots)) - 6) : 48, step = size + 6;
+        // tính vị trí tâm từng ô (gốc toạ độ là góc dưới trái của thanh)
+        const cells: { s: Skill | null; cx: number; cy: number }[] = [];
+        const caps: { text: string; color: string; x: number; y: number }[] = [];
+        let divX = -999;
+        const skillAt = (i: number) => i < activeSlots ? (this.actives[i] || null) : (this.passives[i - activeSlots] || null);
+        if (!this.portrait) {
+            // màn hình ngang: một hàng, chủ động bên trái, bị động bên phải
+            let x = 0, passiveX = 0;
+            for (let i = 0; i < activeSlots + passiveSlots; i++) {
+                if (i === activeSlots) { x += 14; passiveX = x; }
+                cells.push({ s: skillAt(i), cx: x + size / 2, cy: size / 2 });
+                x += step;
+            }
+            caps.push({ text: 'CHỦ ĐỘNG', color: '#9fd8ff', x: 0, y: size + 12 });
+            caps.push({ text: 'BỊ ĐỘNG', color: '#b9e6a0', x: passiveX, y: size + 12 });
+            divX = passiveX - 7;
+        } else {
+            // màn hình dọc: mỗi nhóm một khối nhiều hàng, bị động ở dưới, chủ động ở trên
+            const perRow = Math.max(activeSlots, passiveSlots); // mỗi nhóm một hàng ngang
+            let cursor = 0;
+            const block = (from: number, count: number, text: string, color: string) => {
+                const rows = Math.ceil(count / perRow);
+                for (let k = 0; k < count; k++) {
+                    const r = Math.floor(k / perRow), c = k % perRow;
+                    cells.push({ s: skillAt(from + k), cx: c * step + size / 2, cy: cursor + r * step + size / 2 });
+                }
+                caps.push({ text, color, x: 0, y: cursor + rows * step + 10 });
+                cursor += rows * step + 22;
+            };
+            block(activeSlots, passiveSlots, 'BỊ ĐỘNG', '#b9e6a0');
+            block(0, activeSlots, 'CHỦ ĐỘNG', '#9fd8ff');
+        }
+        for (const c of cells) {
+            const s = c.s;
             if (!s) {
-                const e = mkNode('EmptySlot', this.skillBar, x + size / 2, size / 2, size, size);
+                const e = mkNode('EmptySlot', this.skillBar, c.cx, c.cy, size, size);
                 const eg = e.addComponent(Graphics);
                 panel(eg, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 120), rgba(255, 255, 255, 60), 1);
-                x += size + 6;
                 continue;
             }
-            const n = mkNode('Slot', this.skillBar, x + size / 2, size / 2, size, size);
-            const c = hex(s.def.color);
+            const n = mkNode('Slot', this.skillBar, c.cx, c.cy, size, size);
+            const col = hex(s.def.color);
             const icon = 'icon_' + s.def.id;
             if (Sprites.has(icon)) {
                 Sprites.make(n, icon, size, size); // 24px gốc x2
             } else {
                 const g = n.addComponent(Graphics);
-                panel(g, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 220), c, 2);
-                mkLabel(n, s.def.short, 17, lighten(c, 0.4), 0, 5, { bold: true });
+                panel(g, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 220), col, 2);
+                if (this.portrait) this.skillGlyph(n, s.def.id, col, size * 0.36);
+                else mkLabel(n, s.def.short, 17, lighten(col, 0.4), 0, 5, { bold: true });
             }
             // nhấn giữ để xem chi tiết chiêu
             n.on(Node.EventType.TOUCH_START, () => { this.pressSkill = s; this.pressT = 0; }, this);
@@ -1858,17 +2006,17 @@ export class Game implements GameApi {
             const max = s.level >= s.def.maxLevel;
             // vòng hồi chiêu (chỉ chiêu chủ động; chiêu duy trì liên tục có cd = 0 thì không hiện)
             if (s.def.kind === 'active') this.cdSlots.push({ g: mkGfx('Cooldown', n), s, size });
-            mkLabel(n, max ? 'MAX' : '' + s.level, max ? 11 : 14, max ? hex('#ffd76a') : WHITE, size / 2 - 3, -size / 2 + 8, { bold: true, outline: true, anchorX: 1 });
-            x += size + 6;
+            mkLabel(n, max ? 'MAX' : '' + s.level, max ? this.fs(11) : this.fs(14), max ? hex('#ffd76a') : WHITE, size / 2 - 3, -size / 2 + 8, { bold: true, outline: true, anchorX: 1 });
         }
-        // nhãn nhóm + vạch ngăn giữa chủ động và bị động
-        const ty = size + 12;
-        mkLabel(this.skillBar, 'CHỦ ĐỘNG', 13, hex('#9fd8ff'), 0, ty, { anchorX: 0, bold: true, outline: true });
-        mkLabel(this.skillBar, 'BỊ ĐỘNG', 13, hex('#b9e6a0'), passiveX, ty, { anchorX: 0, bold: true, outline: true });
-        const div = mkNode('Divider', this.skillBar, passiveX - 7, size / 2).addComponent(Graphics);
-        div.strokeColor = rgba(255, 255, 255, 70);
-        div.lineWidth = 2;
-        div.moveTo(0, -size / 2 - 4); div.lineTo(0, size / 2 + 4); div.stroke();
+        // nhãn nhóm
+        for (const c of caps) mkLabel(this.skillBar, c.text, this.fs(13), hex(c.color), c.x, c.y, { anchorX: 0, bold: true, outline: true });
+        // vạch ngăn giữa chủ động và bị động (màn hình ngang)
+        if (divX > -999) {
+            const div = mkNode('Divider', this.skillBar, divX, size / 2).addComponent(Graphics);
+            div.strokeColor = rgba(255, 255, 255, 70);
+            div.lineWidth = 2;
+            div.moveTo(0, -size / 2 - 4); div.lineTo(0, size / 2 + 4); div.stroke();
+        }
     }
 
     private showBanner(title: string, sub: string, c: Color) {
@@ -1884,11 +2032,12 @@ export class Game implements GameApi {
         g.clear();
         const rc = this.realmCols[this.realm];
         // thanh tu vi
+        const xpH = this.portrait ? 8 : 16; // màn dọc: thanh tu vi mỏng hơn để bớt khoảng đen trên đầu
         g.fillColor = rgba(10, 12, 20, 210);
-        g.rect(L, T - 16, w, 16);
+        g.rect(L, T - xpH, w, xpH);
         g.fill();
         g.fillColor = rc;
-        g.rect(L, T - 16, w * Math.min(1, this.xp / this.xpNeed), 16);
+        g.rect(L, T - xpH, w * Math.min(1, this.xp / this.xpNeed), xpH);
         g.fill();
         // thanh máu
         const bx = L + 20, by = T - 52, bw = 260, bh = 22;
@@ -2109,47 +2258,95 @@ export class Game implements GameApi {
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
         const n = this.choices.length;
+        const P = this.portrait; // màn hình dọc: tiêu đề và thẻ xếp từ trên xuống
+        // màn hình dọc: các thẻ nằm ngang một hàng ở nửa dưới màn hình (ngón cái với tới)
+        const cardsBottom = -h / 2 + 20;
+        const gap = P ? 8 : 30;
+        const cw = P ? Math.floor((w - 24 - (n - 1) * gap) / n) : (n > 3 ? 262 : 290);
+        let ch = P ? 400 : 390;
+        if (P) {
+            // màn hình dọc: đo chữ thật của từng thẻ để thẻ đủ cao, chữ không đè lên nhau
+            const tw = cw - 12;
+            const measure = (text: string, size: number, bold = false) => {
+                const l = mkLabel(ov, text, this.fs(size), WHITE, 0, 0, { anchorY: 1, width: tw, bold });
+                const hh = labelHeight(l);
+                l.node.destroy();
+                return hh;
+            };
+            let need = 0;
+            for (const c of this.choices) {
+                need = Math.max(need, 132 + measure(c.title, 14, true) + 8 + measure(c.tag, 10, true) + 8 + measure(c.desc, 11) + 36);
+            }
+            ch = Math.min(Math.ceil(need), Math.floor(h * 0.62));
+        }
+        const cardsTop = cardsBottom + ch;
+        const hy = P ? cardsTop + 58 : 225, hy2 = P ? cardsTop + 26 : 182, hb = P ? h / 2 - 60 : -300;
         if (this.startPick) {
-            mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, hex('#ffd76a'), 0, 225, { bold: true, outline: true });
-            mkLabel(ov, 'Chọn 1 trong 2 (nhấn chuột hoặc phím 1 / 2)', 18, rgba(220, 225, 240), 0, 182);
+            mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
+            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 (nhấn chuột hoặc phím 1 / 2)', P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
         } else if (this.swapMode) {
-            mkLabel(ov, 'ĐỔI CHIÊU', 40, hex('#ffd76a'), 0, 225, { bold: true, outline: true });
-            mkLabel(ov, 'Chọn chiêu sẽ bị thay thế', 18, rgba(220, 225, 240), 0, 182);
-            mkButton(ov, '← Quay lại', 0, -300, 220, 48, '#2a3448', () => this.swapBack(), 18);
+            mkLabel(ov, 'ĐỔI CHIÊU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
+            mkLabel(ov, 'Chọn chiêu sẽ bị thay thế', 18, rgba(220, 225, 240), 0, hy2);
+            mkButton(ov, '← Quay lại', 0, hb, 220, 48, '#2a3448', () => this.swapBack(), 18);
         } else {
-            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', 40, hex('#ffd76a'), 0, 225, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ' · Chọn 1 trong ' + n + ' (nhấn chuột hoặc phím số)', 18, rgba(220, 225, 240), 0, 182);
+            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
+            mkLabel(ov, 'Cấp ' + this.level + ' · Chọn 1 trong ' + n + (P ? '' : ' (nhấn chuột hoặc phím số)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
         }
 
-        const cw = n > 3 ? 262 : 290, ch = 390, gap = 30;
         for (let i = 0; i < n; i++) {
             const c = this.choices[i];
             const x = (i - (n - 1) / 2) * (cw + gap);
-            const card = mkNode('Card', ov, x, -40, cw, ch);
+            const y = P ? cardsBottom + ch / 2 : -40;
+            const card = mkNode('Card', ov, x, y, cw, ch);
             const g = card.addComponent(Graphics);
             const col = hex(c.color);
             const draw = (hover: boolean) => {
                 g.clear();
                 panel(g, -cw / 2, -ch / 2, cw, ch, 14, hover ? rgba(38, 46, 70, 250) : rgba(24, 30, 48, 245), hover ? hex('#ffe9a8') : col, hover ? 3 : 2);
                 g.fillColor = new Color(col.r, col.g, col.b, 50);
-                g.roundRect(-cw / 2 + 4, ch / 2 - 70, cw - 8, 66, 11);
+                if (P) g.roundRect(-cw / 2 + 4, ch / 2 - 120, cw - 8, 116, 11);
+                else g.roundRect(-cw / 2 + 4, ch / 2 - 70, cw - 8, 66, 11);
                 g.fill();
             };
             draw(false);
             const kindTxt = c.kind === 'active' ? 'CHỦ ĐỘNG' : c.kind === 'passive' ? 'BỊ ĐỘNG' : 'VẬT PHẨM';
-            mkLabel(card, kindTxt, 13, lighten(col, 0.3), 0, ch / 2 - 18, { bold: true });
-            mkLabel(card, c.title, 24, WHITE, 0, ch / 2 - 46, { bold: true, outline: true });
-            // icon công pháp (24px gốc x4)
-            if (Sprites.has(c.icon)) {
-                const ig = mkGfx('IconGlow', card, 0, ch / 2 - 130);
+            if (P) {
+                // màn hình dọc: thẻ đứng, icon ở đầu, chữ xếp từ trên xuống
+                const iy = ch / 2 - 72;
+                const ig = mkGfx('IconGlow', card, 0, iy);
                 ig.fillColor = new Color(col.r, col.g, col.b, 45);
-                ig.circle(0, 0, 62);
+                ig.circle(0, 0, 32);
                 ig.fill();
-                Sprites.make(card, c.icon, 96, 96, 0, ch / 2 - 130);
+                if (Sprites.has(c.icon)) {
+                    Sprites.make(card, c.icon, 56, 56, 0, iy);
+                } else {
+                    // chưa có icon: hiện chữ viết tắt tên chiêu trên nền màu của chiêu
+                    this.skillGlyph(card, c.icon.replace('icon_', ''), col, 30, iy);
+                }
+                const tw = cw - 12;
+                mkLabel(card, kindTxt, this.fs(10), lighten(col, 0.3), 0, ch / 2 - 12, { bold: true, anchorY: 1, width: tw });
+                // xếp chữ theo chiều cao thật của từng đoạn (tên có thể xuống 2 dòng), không dùng toạ độ cố định
+                let ty = ch / 2 - 132;
+                const tl = mkLabel(card, c.title, this.fs(14), WHITE, 0, ty, { bold: true, outline: true, anchorY: 1, width: tw });
+                ty -= labelHeight(tl) + 8;
+                const tg = mkLabel(card, c.tag, this.fs(10), c.tag === 'MỚI LĨNH NGỘ' ? hex('#7dff9a') : hex('#ffd76a'), 0, ty, { bold: true, anchorY: 1, width: tw });
+                ty -= labelHeight(tg) + 8;
+                mkLabel(card, c.desc, this.fs(11), rgba(225, 230, 245), 0, ty, { anchorY: 1, width: tw });
+            } else {
+                mkLabel(card, kindTxt, 13, lighten(col, 0.3), 0, ch / 2 - 18, { bold: true });
+                mkLabel(card, c.title, 24, WHITE, 0, ch / 2 - 46, { bold: true, outline: true });
+                // icon công pháp (24px gốc x4)
+                if (Sprites.has(c.icon)) {
+                    const ig = mkGfx('IconGlow', card, 0, ch / 2 - 130);
+                    ig.fillColor = new Color(col.r, col.g, col.b, 45);
+                    ig.circle(0, 0, 62);
+                    ig.fill();
+                    Sprites.make(card, c.icon, 96, 96, 0, ch / 2 - 130);
+                }
+                mkLabel(card, c.tag, 18, c.tag === 'MỚI LĨNH NGỘ' ? hex('#7dff9a') : hex('#ffd76a'), 0, ch / 2 - 200, { bold: true });
+                mkLabel(card, c.desc, 18, rgba(225, 230, 245), 0, -70, { width: cw - 40 });
+                mkLabel(card, '[' + (i + 1) + ']', 18, rgba(160, 170, 200), 0, -ch / 2 + 24, { bold: true });
             }
-            mkLabel(card, c.tag, 18, c.tag === 'MỚI LĨNH NGỘ' ? hex('#7dff9a') : hex('#ffd76a'), 0, ch / 2 - 200, { bold: true });
-            mkLabel(card, c.desc, 18, rgba(225, 230, 245), 0, -70, { width: cw - 40 });
-            mkLabel(card, '[' + (i + 1) + ']', 18, rgba(160, 170, 200), 0, -ch / 2 + 24, { bold: true });
             card.on(Node.EventType.TOUCH_END, () => this.choose(i), this);
             card.on(Node.EventType.MOUSE_ENTER, () => draw(true), this);
             card.on(Node.EventType.MOUSE_LEAVE, () => draw(false), this);
@@ -2234,7 +2431,7 @@ export class Game implements GameApi {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         st.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = 460, ph = 280;
+        const pw = Math.min(460, w - 40), ph = 280;
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(st, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
         const mus = mkButton(st, '', 0, 30, 300, 50, '#2a3448', () => {
@@ -2264,18 +2461,20 @@ export class Game implements GameApi {
             dim.rect(-w / 2, -h / 2, w, h);
             dim.fill();
             ov.on(Node.EventType.TOUCH_END, () => { }, this);
-            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true });
+            // màn hình dọc: chữ và nút co theo chiều rộng màn hình, không tràn ra ngoài
+            const P = this.portrait, pw = P ? Math.min(300, w - 60) : 300, tw = P ? w - 40 : 0;
+            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true, width: tw });
             const info = REALMS[this.realm].name + ' · ' + STAGES[stageOfLevel(this.level)] + '   |   ' + fmtTime(this.time) + '   |   Diệt ' + this.kills;
-            mkLabel(ov, info, 20, WHITE, 0, 95);
-            mkButton(ov, 'Tiếp tục tu luyện', 0, 30, 300, 54, '#2f6b4a', () => this.togglePause(), 22);
-            mkButton(ov, 'Kết thúc ván (nhận vàng)', 0, -110, 300, 54, '#7a2f2f', () => {
+            mkLabel(ov, info, P ? 15 : 20, WHITE, 0, 95, { width: tw });
+            mkButton(ov, 'Tiếp tục tu luyện', 0, 30, pw, 54, '#2f6b4a', () => this.togglePause(), P ? 18 : 22);
+            mkButton(ov, 'Kết thúc ván (nhận vàng)', 0, -110, pw, 54, '#7a2f2f', () => {
                 if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
                 this.state = 'play';
                 this.finish('quit');
-            }, 20);
-            mkButton(ov, 'Cài đặt', 0, -34, 300, 54, '#2a3448', () => this.showPauseSettings(ov), 20);
-            mkLabel(ov, 'P / ESC: tiếp tục   ·   M: bật/tắt nhạc   ·   N: bật/tắt âm thanh', 16, rgba(170, 180, 200), 0, -186);
-            mkLabel(ov, 'Ván tự động lưu: đóng trình duyệt, mở lại vẫn tu luyện tiếp được.', 15, rgba(140, 200, 160), 0, -214);
+            }, P ? 16 : 20);
+            mkButton(ov, 'Cài đặt', 0, -34, pw, 54, '#2a3448', () => this.showPauseSettings(ov), P ? 16 : 20);
+            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P / ESC: tiếp tục   ·   M: bật/tắt nhạc   ·   N: bật/tắt âm thanh', P ? 12 : 16, rgba(170, 180, 200), 0, -186, { width: tw });
+            mkLabel(ov, 'Ván tự động lưu: đóng trình duyệt, mở lại vẫn tu luyện tiếp được.', P ? 12 : 15, rgba(140, 200, 160), 0, -214, { width: tw });
             this.panelNode = ov;
             this.saveRun();
         } else if (this.state === 'pause') {
@@ -2389,6 +2588,7 @@ export class Game implements GameApi {
             }
         }
 
+        if (this.arc === 2) this.enterArena(); // tải lại giữa trận Tâm Ma: dựng lại đấu trường
         // nhạc nền đúng hoàn cảnh
         if (this.arc === 1 || this.arc === 2 || this.tribulation) Audio.playMusic('tribulation');
         else if (bossAlive) Audio.playMusic('boss');
@@ -2419,6 +2619,9 @@ export class Game implements GameApi {
     private closeCodex() {
         if (this.codex) this.codex.destroy();
         this.codex = null;
+        // mở từ gameplay thì đóng Đồ Giám là chơi tiếp luôn
+        if (this.codexFromPlay && this.state === 'pause') this.togglePause();
+        this.codexFromPlay = false;
     }
 
     private finish(kind: 'dead' | 'quit' | 'ascend') {
@@ -2481,11 +2684,12 @@ export class Game implements GameApi {
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
         const extraRows = (this.tier > 0 ? 1 : 0) + (this.weekly ? 1 : 0);
-        const pw = 640, ph = (ascend ? 572 : 540) + 32 * extraRows;
+        const pw = Math.min(640, w - 40), ph = (ascend ? 572 : 540) + 32 * extraRows;
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(24, 20, 30, 250), ascend ? hex('#ffe9a8') : hex('#a0453a'), 3);
         const title = ascend ? 'PHI THĂNG TIÊN GIỚI' : quit ? 'XUẤT QUAN' : 'THÂN TỬ ĐẠO TIÊU';
-        mkLabel(ov, title, 40, ascend ? hex('#ffe9a8') : quit ? hex('#ffd76a') : hex('#ff6a5a'), 0, ph / 2 - 45, { bold: true, outline: true });
+        const P = this.portrait; // màn hình dọc: chữ và nút co theo chiều rộng màn hình
+        mkLabel(ov, title, P ? 26 : 40, ascend ? hex('#ffe9a8') : quit ? hex('#ffd76a') : hex('#ff6a5a'), 0, ph / 2 - 45, { bold: true, outline: true, width: P ? pw - 30 : 0 });
         if (record) mkLabel(ov, '* KỶ LỤC MỚI *', 18, hex('#ffd34d'), 0, ph / 2 - 82, { bold: true });
 
         const rows: [string, string][] = [
@@ -2502,15 +2706,17 @@ export class Game implements GameApi {
         if (this.tier > 0) rows.push(['Thưởng luân hồi bậc ' + this.tier, '+' + tierGold]);
         if (this.weekly) rows.push(['Thử thách tuần' + (weeklyRecord ? ' · kỷ lục mới' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
         let y = ph / 2 - 120;
+        const colW = (pw - 80) * (P ? 0.56 : 1);
         for (const r of rows) {
-            mkLabel(ov, r[0], 19, rgba(200, 205, 220), -pw / 2 + 40, y, { anchorX: 0 });
-            mkLabel(ov, r[1], 19, WHITE, pw / 2 - 40, y, { anchorX: 1, bold: true });
-            y -= 32;
+            mkLabel(ov, r[0], P ? 14 : 19, rgba(200, 205, 220), -pw / 2 + 40, y, { anchorX: 0, width: P ? colW : 0 });
+            mkLabel(ov, r[1], P ? 14 : 19, WHITE, pw / 2 - 40, y, { anchorX: 1, bold: true, width: P ? (pw - 80) * 0.42 : 0, align: 'right' });
+            y -= P ? 36 : 32;
         }
-        mkLabel(ov, 'TỔNG VÀNG: +' + total, 28, hex('#ffd34d'), 0, y - 12, { bold: true, outline: true });
-        mkLabel(ov, 'Kho vàng hiện có: ' + sd.gold, 17, rgba(220, 200, 150), 0, y - 46);
-        mkButton(ov, 'Tu luyện lại', -130, -ph / 2 + 50, 230, 56, '#2f6b4a', () => this.exit('retry'), 21);
-        mkButton(ov, 'Về sơn môn', 130, -ph / 2 + 50, 230, 56, '#3a4466', () => this.exit('menu'), 21);
+        mkLabel(ov, 'TỔNG VÀNG: +' + total, P ? 20 : 28, hex('#ffd34d'), 0, y - 12, { bold: true, outline: true });
+        if (!P) mkLabel(ov, 'Kho vàng hiện có: ' + sd.gold, 17, rgba(220, 200, 150), 0, y - 46); // màn dọc: bỏ dòng kho vàng cho gọn
+        const bw = P ? Math.floor((pw - 60) / 2) : 230, bx = bw / 2 + 10;
+        mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, '#2f6b4a', () => this.exit('retry'), P ? 16 : 21);
+        mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, '#3a4466', () => this.exit('menu'), P ? 16 : 21);
         this.panelNode = ov;
     }
 }

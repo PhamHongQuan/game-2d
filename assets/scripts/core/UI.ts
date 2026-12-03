@@ -67,6 +67,12 @@ export function setUiFont(f: TTFFont | null) {
     UI_FONT = f;
 }
 
+/** khoảng cách dòng theo cỡ chữ (font pixel): màn hình dọc cỡ chữ lớn nên giãn dòng hơn để không đè nhau */
+let UI_LINE = 1.05;
+export function setUiPortrait(p: boolean) {
+    UI_LINE = p ? 1.3 : 1.05;
+}
+
 /** cỡ chữ thực tế sau khi tính hệ số font */
 export function fontPx(size: number): number {
     return UI_FONT ? Math.round(size * PIXEL_FONT_SCALE) : size;
@@ -75,7 +81,7 @@ export function fontPx(size: number): number {
 export function applyFontSize(l: Label, size: number) {
     const px = fontPx(size);
     l.fontSize = px;
-    l.lineHeight = Math.round(px * (UI_FONT ? 1.05 : 1.25));
+    l.lineHeight = Math.round(px * (UI_FONT ? UI_LINE : 1.25));
 }
 
 export function mkLabel(parent: Node, text: string, size: number, color: Color, x = 0, y = 0, opts: LabelOpts = {}): Label {
@@ -136,6 +142,9 @@ export function panel(g: Graphics, x: number, y: number, w: number, h: number, r
 }
 
 /** Nút bấm vẽ bằng Graphics, hỗ trợ chuột + cảm ứng */
+/** khi đang kéo cuộn (màn xem trước dọc) thì nút không nhận lệnh bấm */
+export const dragGuard = { active: false };
+
 export function mkButton(parent: Node, text: string, x: number, y: number, w: number, h: number,
     bgHex: string, onClick: () => void, fontSize = 22, enabled = true): Node {
     const n = mkNode('Button', parent, x, y, w, h);
@@ -151,6 +160,7 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
     mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, Math.round(fontSize * 0.1), { bold: true });
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
         e.propagationStopped = true;
+        if (dragGuard.active) return; // đang kéo cuộn thì thả tay không tính là bấm nút
         Audio.play(enabled ? 'click' : 'locked');
         if (enabled) onClick();
     }, n);

@@ -38,6 +38,27 @@ const drawCalendar = (g: Graphics, s: number) => {
         g.rect((-12 + c * 7) * k, (-1 - r * 8) * k, 4 * k, 4 * k); g.fill();
     }
 };
+/** hai thanh kiếm chéo nhau: thử thách tuần (màn dọc) */
+const drawSwords = (g: Graphics, s: number) => {
+    const k = s / 48;
+    const sword = (ang: number) => {
+        const R = (x: number, y: number) => [(x * Math.cos(ang) - y * Math.sin(ang)) * k, (x * Math.sin(ang) + y * Math.cos(ang)) * k];
+        const part = (pts: number[], col: string) => {
+            g.fillColor = hex(col);
+            const p0 = R(pts[0], pts[1]);
+            g.moveTo(p0[0], p0[1]);
+            for (let i = 2; i < pts.length; i += 2) { const p = R(pts[i], pts[i + 1]); g.lineTo(p[0], p[1]); }
+            g.close();
+            g.fill();
+        };
+        part([0, 22, 3.5, 14, 3.5, -4, -3.5, -4, -3.5, 14], '#d9e2ec'); // lưỡi
+        part([-8, -4, 8, -4, 8, -7, -8, -7], '#ffd76a');                // tay chắn
+        part([-1.8, -7, 1.8, -7, 1.8, -15, -1.8, -15], '#8a5a2a');      // chuôi
+        part([-3, -15, 3, -15, 3, -18, -3, -18], '#ffd76a');            // đốc
+    };
+    sword(-Math.PI / 4);
+    sword(Math.PI / 4);
+};
 /** cửa hàng: mái che sọc đỏ trắng, quầy, cửa */
 const drawStore = (g: Graphics, s: number) => {
     const k = s / 48;
@@ -102,11 +123,15 @@ export class SelectScreen {
     private charIdx = 0;
     private card: Node | null = null;
     private cardX = 0;
+    private portrait = false;
+    private cardS = 1; // màn hình dọc: thu thẻ nhân vật vừa khung
+    private cardY = 0;
     private idxLabel: Label = null as any;
 
     constructor(parent: Node, w: number, h: number, onStart: (id: string) => void) {
         this.w = w;
         this.h = h;
+        this.portrait = h > w;
         this.root = mkNode('SelectScreen', parent, 0, 0, w, h);
         this.bg = new SceneryBg(this.root, w, h);
         this.motesG = mkGfx('Motes', this.root);
@@ -114,6 +139,13 @@ export class SelectScreen {
             this.motes.push({ x: (Math.random() - 0.5) * w, y: (Math.random() - 0.5) * h, vy: 10 + Math.random() * 25, s: 1 + Math.random() * 2, ph: Math.random() * 6 });
         }
 
+        // màn hình dọc (điện thoại): bố cục riêng, xếp từ trên xuống; màn hình ngang giữ nguyên
+        if (this.portrait) {
+            this.buildPortrait(onStart);
+            const run = Save.loadRun();
+            if (run) this.showResume(run, onStart);
+            return;
+        }
         mkLabel(this.root, 'TU TIÊN: VẠN YÊU SINH TỒN', 46, hex('#ffd76a'), 0, h / 2 - 62, { bold: true, outline: true });
         mkLabel(this.root, 'Chọn đệ tử bước lên con đường nghịch thiên tu tiên', 19, rgba(210, 220, 240), 0, h / 2 - 104);
         // nút cài đặt góc trên trái: nhạc và âm thanh nằm trong đó
@@ -155,6 +187,42 @@ export class SelectScreen {
         if (run) this.showResume(run, onStart);
     }
 
+    /** bố cục màn hình dọc: tiêu đề, thẻ nhân vật ở giữa (thu vừa khung), các ô tính năng xếp hàng ở dưới */
+    private buildPortrait(onStart: (id: string) => void) {
+        const w = this.w, h = this.h;
+        // kho vàng góc trên bên trái, cùng hàng với nút cài đặt (bên phải)
+        mkLabel(this.root, 'Kho vàng: ' + Save.data.gold, 18, hex('#ffd34d'), -w / 2 + 16, h / 2 - 34, { anchorX: 0, bold: true, outline: true });
+        mkLabel(this.root, 'TU TIÊN: VẠN YÊU SINH TỒN', 24, hex('#ffd76a'), 0, h / 2 - 86, { bold: true, outline: true, width: w - 40 });
+        mkButton(this.root, 'CÀI ĐẶT', w / 2 - 95, h / 2 - 34, 150, 40, '#2a3448', () => this.showSettings(), 16);
+        if (DEV_MODE) mkButton(this.root, 'DEV', w / 2 - 210, h / 2 - 34, 64, 40, '#5a3a1a', () => this.showDevPanel(onStart), 14); // dev: cùng hàng trên, ngay bên trái Cài đặt
+
+        // thẻ nhân vật: vùng giữa, từ dưới phần tiêu đề đến trên hàng ô tính năng
+        const top = h / 2 - 190, bottom = -h / 2 + 240; // đáy thẻ nằm trên khối ô tính năng dưới cùng
+        this.cardY = (top + bottom) / 2;
+        this.cardS = Math.min(1, (top - bottom) / 560, (w - 120) / 400);
+        const cardHalfW = 200 * this.cardS;
+        this.idxLabel = mkLabel(this.root, '', 16, rgba(200, 210, 230), 0, this.cardY + 280 * this.cardS + 12, { bold: true });
+        mkButton(this.root, '<', -cardHalfW - 30, this.cardY, 40, 80, '#2a3448', () => this.showChar(this.charIdx - 1, onStart), 22);
+        mkButton(this.root, '>', cardHalfW + 30, this.cardY, 40, 80, '#2a3448', () => this.showChar(this.charIdx + 1, onStart), 22);
+        this.showChar(0, onStart);
+
+        // các ô tính năng: thử thách tuần một hàng lớn, ba ô nhỏ bên dưới
+        const wk = weekIndex();
+        // ô nằm sát đáy màn hình: hàng nhỏ (bxh, shop, tàng kinh) ở dưới cùng, thử thách tuần ngay trên
+        const gp = 8, rowW = w - 32, sw = (rowW - 2 * gp) / 3;
+        const sh = 100; // ô nhỏ cao hơn để tên 2 dòng vẫn còn chỗ cho icon
+        const y2 = -h / 2 + 14 + sh / 2, yW = y2 + sh / 2 + gp + 40;
+        this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawSwords), 56, 22, true);
+        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconDrawn(drawPodium), 44, 13, false);
+        this.tileP(0, y2, sw, sh, 'BẢO LÂU', '', '#6b4e22', () => this.showComingSoon('Bảo lâu'), iconDrawn(drawStore), 44, 13, false);
+        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 44, 13, false);
+
+        const tier = tierOf();
+        if (tier > 0) {
+            mkLabel(this.root, 'Luân hồi bậc ' + tier + ' · quái máu +' + Math.round(TIER_HP * tier * 100) + '% · thưởng vàng +' + Math.round(TIER_GOLD * tier * 100) + '% · sát thương +' + Math.round(TIER_DMG * tier * 100) + '%', 12, hex('#ff9ad5'), 0, yW + 56, { bold: true, outline: true, width: w - 40 });
+        }
+    }
+
     /** ô kiểu Windows Phone: màu đặc, icon góc trên trái, tiêu đề (và dòng phụ) góc dưới trái */
     private tile(x: number, y: number, w: number, h: number, title: string, sub: string, col: string, fn: () => void, icon: IconFn, isz: number, tsz: number) {
         const b = mkButton(this.root, '', x, y, w, h, col, fn, 16);
@@ -179,6 +247,34 @@ export class SelectScreen {
         icon(b, -w / 2 + pad + size / 2, (regionTop + regionBot) / 2, size);
     }
 
+    /**
+     * ô màn dọc, nội dung căn kín ô: ô ngang (thử thách tuần) để icon bên trái và khối chữ căn giữa theo chiều dọc;
+     * ô vuông nhỏ xếp icon ở trên, chữ căn giữa ở dưới. Icon và chữ đo theo chiều cao thật, không để trống.
+     */
+    private tileP(x: number, y: number, w: number, h: number, title: string, sub: string, col: string, fn: () => void, icon: IconFn, isz: number, tsz: number, wide: boolean) {
+        const b = mkButton(this.root, '', x, y, w, h, col, fn, 16);
+        const pad = 12, gap = 6;
+        const bg = mkGfx('Border', b);
+        bg.lineWidth = 2;
+        bg.strokeColor = rgba(255, 215, 106, 110);
+        bg.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 4);
+        bg.stroke();
+        if (wide) {
+            const isize = Math.min(isz, h - 2 * pad);
+            const left = -w / 2 + pad + isize + 14, tw = w / 2 - pad - left;
+            // khối chữ căn quanh tâm ô: tên ở trên, dòng phụ ở dưới (toạ độ cố định, không đo)
+            // không có dòng phụ thì tên căn đúng giữa theo chiều dọc (anchor 0.5 ở tâm ô)
+            mkLabel(b, title, tsz, hex('#f4ecd8'), left, sub ? 4 : 0, { anchorX: 0, anchorY: sub ? 0 : 0.5, bold: true, outline: true, width: tw });
+            if (sub) mkLabel(b, sub, 13, rgba(222, 214, 190), left, -20, { anchorX: 0, anchorY: 0, width: tw });
+            icon(b, -w / 2 + pad + isize / 2, 0, isize);
+        } else {
+            const tl = mkLabel(b, title, tsz, hex('#f4ecd8'), 0, -h / 2 + pad, { anchorX: 0.5, anchorY: 0, bold: true, outline: true, width: w - 2 * pad, align: 'center' });
+            const regionTop = h / 2 - pad + 2, regionBot = -h / 2 + pad + labelHeight(tl) + gap;
+            const size = Math.min(isz, regionTop - regionBot);
+            icon(b, 0, (regionTop + regionBot) / 2, size);
+        }
+    }
+
     /** Yêu Quái Đồ Giám: tất cả yêu quái, con đã gặp và chỉ số */
     private showDex() {
         const dex = new DexScreen(this.root, this.w, this.h, () => dex.root.destroy());
@@ -193,15 +289,15 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = 460, ph = 280;
+        const pw = Math.min(460, w - 40), ph = 280;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
-        const musB = mkButton(ov, '', 0, 30, 300, 50, '#2a3448', () => {
+        const musB = mkButton(ov, '', 0, 30, Math.min(300, pw - 40), 50, '#2a3448', () => {
             Audio.toggleMusic();
             setText(musB.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
         }, 20);
         setText(musB.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
-        const sfxB = mkButton(ov, '', 0, -36, 300, 50, '#2a3448', () => {
+        const sfxB = mkButton(ov, '', 0, -36, Math.min(300, pw - 40), 50, '#2a3448', () => {
             Audio.toggleSfx();
             setText(sfxB.getComponentInChildren(Label)!, 'Âm thanh: ' + (Save.data.sfxOn ? 'Bật' : 'Tắt'));
         }, 20);
@@ -218,14 +314,29 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = 680, rowH = 36;
-        const ph = 170 + REALMS.length * rowH;
+        const P = this.portrait;
+        // màn dọc: mỗi cảnh giới 2 dòng (tên, rồi 5 nút tầng xếp kín ngang) để vừa khung hẹp
+        const pw = P ? Math.min(680, w - 24) : 680, rowH = P ? 60 : 36;
+        const ph = 170 + REALMS.length * rowH + 56; // thêm chỗ cho nút vượt Độ Kiếp
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         const charId = CHARACTERS[this.charIdx].id;
-        mkLabel(ov, 'CHẾ ĐỘ DEV: CHỌN CẢNH GIỚI', 26, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
-        mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '   ·   chiêu ngẫu nhiên, không ghi kỷ lục', 15, rgba(200, 210, 230), 0, ph / 2 - 74);
+        mkLabel(ov, 'CHẾ ĐỘ DEV: CHỌN CẢNH GIỚI', P ? 20 : 26, hex('#ffd76a'), 0, ph / 2 - 40, P ? { bold: true, outline: true, width: pw - 24, align: 'center' } : { bold: true, outline: true });
+        mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '   ·   chiêu ngẫu nhiên, không ghi kỷ lục', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 74, P ? { width: pw - 24, align: 'center' } : undefined);
         REALMS.forEach((r, ri) => {
             const y = ph / 2 - 120 - ri * rowH;
+            if (P) {
+                mkLabel(ov, r.name, 15, hex('#f4ecd8'), -pw / 2 + 16, y, { anchorX: 0, bold: true });
+                const bw = (pw - 24 - 4 * 6) / STAGES.length;
+                STAGES.forEach((st, si) => {
+                    const lv = ri * LEVELS_PER_REALM + si + 1;
+                    const bx = -pw / 2 + 12 + bw / 2 + si * (bw + 6);
+                    mkButton(ov, st.replace(' ', '\n'), bx, y - 24, bw, 34, '#2a3448', () => {
+                        ov.destroy();
+                        onStart('dev:' + lv + ':' + charId);
+                    }, 11);
+                });
+                return;
+            }
             mkLabel(ov, r.name, 17, hex('#f4ecd8'), -pw / 2 + 24, y, { anchorX: 0, bold: true });
             STAGES.forEach((st, si) => {
                 const lv = ri * LEVELS_PER_REALM + si + 1;
@@ -235,6 +346,18 @@ export class SelectScreen {
                 }, 14);
             });
         });
+        // vượt Độ Kiếp: vào thẳng Độ Kiếp Đại Viên Mãn rồi phi thăng luôn
+        const lvFinal = (REALMS.length - 1) * LEVELS_PER_REALM + LEVELS_PER_REALM;
+        // hai nút cạnh nhau: vào thẳng thiên kiếp (sét đánh) hoặc bỏ qua thiên kiếp để vào màn Tâm Ma
+        const kw = Math.min(300, pw - 40) / 2 - 5;
+        mkButton(ov, 'THIÊN KIẾP (DEV)', -(kw / 2 + 5), -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
+            ov.destroy();
+            onStart('dev:' + lvFinal + ':' + charId + ':loi');
+        }, 14);
+        mkButton(ov, 'VƯỢT ĐỘ KIẾP (DEV)', kw / 2 + 5, -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
+            ov.destroy();
+            onStart('dev:' + lvFinal + ':' + charId + ':skip');
+        }, 14);
         mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, '#3a4466', () => ov.destroy(), 18);
     }
 
@@ -246,7 +369,7 @@ export class SelectScreen {
         dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = 460, ph = 200;
+        const pw = Math.min(460, this.w - 40), ph = 200;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, title, 26, hex('#ffd76a'), 0, 50, { bold: true, outline: true });
         mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, 0);
@@ -261,17 +384,17 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = 560, ph = 300;
+        const pw = Math.min(560, w - 40), ph = 300, P = this.portrait;
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-        mkLabel(ov, 'VÁN TU LUYỆN ĐANG DỞ', 32, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
+        mkLabel(ov, 'VÁN TU LUYỆN ĐANG DỞ', P ? 22 : 32, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
         const c = getCharacter(run.char);
         const lv = run.level || 1, rk = Math.min(REALMS.length - 1, run.realm || 0);
         mkLabel(ov, c.name, 22, WHITE, 0, ph / 2 - 84, { bold: true });
         const info = REALMS[rk].name + ' · ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + ')   ·   ' + fmtTime(run.time || 0) + '   ·   Diệt ' + (run.kills || 0);
-        mkLabel(ov, info, 18, hex(REALMS[rk].c1), 0, ph / 2 - 120);
-        mkButton(ov, 'Tiếp tục tu luyện', 0, -24, 320, 56, '#2f6b4a', () => onStart('__continue__'), 21);
-        mkButton(ov, 'Bỏ ván này (không nhận vàng)', 0, -96, 320, 46, '#6a2f2f', () => {
+        mkLabel(ov, info, P ? 13 : 18, hex(REALMS[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
+        mkButton(ov, 'Tiếp tục tu luyện', 0, -24, Math.min(320, pw - 40), 56, '#2f6b4a', () => onStart('__continue__'), P ? 16 : 21);
+        mkButton(ov, 'Bỏ ván này (không nhận vàng)', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
             Save.clearRun();
             ov.destroy();
         }, 16);
@@ -373,7 +496,8 @@ export class SelectScreen {
                 onStart('__refresh__');
             }, 19, canBuy);
         }
-        if (unlocked) {
+        // màn ngang: bấm thẻ cũng vào ván. Màn dọc: chỉ nút BẮT ĐẦU TU LUYỆN mới vào ván
+        if (unlocked && !this.portrait) {
             card.on(Node.EventType.TOUCH_END, () => onStart(c.id), this);
         }
         return card;
@@ -386,7 +510,12 @@ export class SelectScreen {
         if (this.card) this.card.destroy();
         this.auras.length = 0;
         this.previews.length = 0;
-        this.card = this.buildCard(CHARACTERS[this.charIdx], this.cardX, -30, 400, 500, onStart);
+        if (this.portrait) {
+            this.card = this.buildCard(CHARACTERS[this.charIdx], 0, this.cardY, 400, 560, onStart);
+            this.card.setScale(this.cardS, this.cardS, 1);
+        } else {
+            this.card = this.buildCard(CHARACTERS[this.charIdx], this.cardX, -30, 400, 500, onStart);
+        }
         setText(this.idxLabel, (this.charIdx + 1) + ' / ' + n);
     }
 
