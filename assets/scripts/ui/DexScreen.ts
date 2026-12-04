@@ -111,8 +111,10 @@ export class DexScreen {
             const known = !!(Save.data.dex[d.id] && Save.data.dex[d.id].seen);
             const b = mkButton(this.root, '', cx, cy, this.cell, this.cell, '#1d2438', () => this.select(i), 14);
             if (d.sprite && Sprites.has(d.sprite)) {
-                const sz = Math.round(this.cell * 0.67);
+                // Yêu Vương to hơn yêu thú thường và giữ màu nhuộm như trong trận
+                const sz = Math.round(this.cell * (d.bossKind ? 0.9 : 0.67));
                 const sp = Sprites.make(b, d.sprite, sz, sz, 0, this.cell * 0.1);
+                if (d.tint) sp.color = hex(d.tint);
                 if (!known) sp.color = rgba(0, 0, 0, 255); // bóng đen
             }
             mkLabel(b, known ? d.name : '???', 12, known ? WHITE : rgba(120, 128, 150), 0, -this.cell / 2 + 14, { width: this.cell - 8, align: 'center' });

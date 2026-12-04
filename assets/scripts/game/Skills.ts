@@ -18,6 +18,25 @@ const RUNEBURST = ['fx_runeburst_0', 'fx_runeburst_1', 'fx_runeburst_2', 'fx_run
 const SHIELD = ['fx_shield_0', 'fx_shield_1', 'fx_shield_2', 'fx_shield_3', 'fx_shield_4', 'fx_shield_5'];
 const RUNES = ['fx_runes_0', 'fx_runes_1', 'fx_runes_2', 'fx_runes_3', 'fx_runes_4'];
 const AURA = ['fx_aura_0', 'fx_aura_1', 'fx_aura_2', 'fx_aura_3'];
+// hình riêng của từng công pháp (art/CONG_PHAP.md); chưa có trong atlas thì chiêu dùng hình chung / vẽ bằng code như cũ
+const LOI_TIA = ['skill_loi_tia_0', 'skill_loi_tia_1', 'skill_loi_tia_2'];
+const KIEM_HA = ['skill_kiem_ha_0', 'skill_kiem_ha_1', 'skill_kiem_ha_2', 'skill_kiem_ha_3'];
+const HUYET_AN = ['skill_huyet_an_0', 'skill_huyet_an_1', 'skill_huyet_an_2', 'skill_huyet_an_3'];
+const HUYET_GIOT = 'skill_huyet_giot';
+
+/** tia sét bằng hình: mỗi đoạn giữa 2 điểm lát các ô sét ngang (dải LOI_TIA) xoay theo hướng đoạn */
+function boltSprites(g: GameApi, pts: number[], life: number, w: number) {
+    for (let i = 2; i < pts.length; i += 2) {
+        const x0 = pts[i - 2], y0 = pts[i - 1], dx = pts[i] - x0, dy = pts[i + 1] - y0;
+        const len = Math.hypot(dx, dy);
+        if (len < 4) continue;
+        const n = Math.max(1, Math.round(len / w)), step = len / n, rot = Math.atan2(dy, dx) * 180 / Math.PI;
+        for (let j = 0; j < n; j++) {
+            const k = (j + 0.5) / n;
+            g.fx.spr(LOI_TIA, x0 + dx * k, y0 + dy * k, step * 1.2, life, { rot, loop: true, fps: 24 });
+        }
+    }
+}
 
 function angDiff(a: number, b: number): number {
     let d = a - b;
@@ -473,7 +492,8 @@ class LoiKiem extends Skill {
         const pts: number[] = [g.px, g.py + 14];
         // thiên lôi đánh thẳng từ trời xuống mục tiêu đầu tiên
         const fx0 = first.x, fy0 = first.y;
-        fx.bolt([fx0 + (Math.random() - 0.5) * 60, fy0 + 480, fx0 + (Math.random() - 0.5) * 40, fy0 + 240, fx0, fy0], this.sky, 0.3, 3);
+        const own = Sprites.has(LOI_TIA[0]);
+        if (!own) fx.bolt([fx0 + (Math.random() - 0.5) * 60, fy0 + 480, fx0 + (Math.random() - 0.5) * 40, fy0 + 240, fx0, fy0], this.sky, 0.3, 3);
         fx.spr(THUNDER, fx0, fy0 + 60, 160, 0.35);
         fx.ring(fx0, fy0, 8, 70, this.col, 0.3, 4);
         let cur: Enemy | null = first;
@@ -494,9 +514,12 @@ class LoiKiem extends Skill {
             }
             cur = best;
         }
-        // tia sét chính (vàng) + lõi trắng mảnh
-        fx.bolt(pts, this.col, 0.28, 3);
-        fx.bolt(pts, this.core, 0.16, 1.2);
+        // tia sét lan: hình riêng nếu có, không thì tia vàng + lõi trắng vẽ bằng code
+        if (own) boltSprites(g, pts, 0.28, 48);
+        else {
+            fx.bolt(pts, this.col, 0.28, 3);
+            fx.bolt(pts, this.core, 0.16, 1.2);
+        }
     }
 }
 
@@ -513,6 +536,7 @@ class KiemVuc extends Skill {
     private top: Node | null = null; // vệt kiếm khí (đè lên quái)
     private topG: Graphics | null = null;
     private slashes: WindSlash[] = [];
+    private dom: Sprite | null = null; // hình kiếm vực riêng trên mặt đất (art/CONG_PHAP.md)
     private spawnT = 0;
     private tick = 0;
     private c1 = hex('#7fc8ff');
@@ -525,6 +549,7 @@ class KiemVuc extends Skill {
             this.gfx = this.node.addComponent(Graphics);
             this.top = mkNode('KiemVucSlash', g.projLayer);
             this.topG = this.top.addComponent(Graphics);
+            if (Sprites.has('skill_kiem_vuc')) this.dom = Sprites.make(this.node, 'skill_kiem_vuc', 100, 100);
         }
         const lv = this.level;
         const R = (85 + 12 * (lv - 1)) * g.stats.areaMult;
@@ -534,6 +559,14 @@ class KiemVuc extends Skill {
         gr.clear();
         this.topG!.clear();
         this.updateSlashes(dt, R, this.topG!, g);
+        if (this.dom) {
+            // đúng bằng vùng gây sát thương, xoay chậm, thở nhẹ
+            const sc = R * 2 / 100;
+            this.dom.node.setScale(sc, sc, 1);
+            this.dom.node.angle -= dt * 18;
+            this.tmp.set(255, 255, 255, 150 + 30 * Math.sin(g.time * 3));
+            this.dom.color = this.tmp;
+        }
 
         this.tick -= dt;
         if (this.tick > 0) return;
@@ -638,6 +671,7 @@ class KiemVuc extends Skill {
         if (this.top && this.top.isValid) this.top.destroy();
         this.node = null;
         this.top = null;
+        this.dom = null;
         this.slashes.length = 0;
     }
 }
@@ -667,10 +701,12 @@ class KiemHa extends Skill {
             g.damageEnemy(e, dmg, ux * 240, uy * 240);
         }
         // vệt chém pixel dọc theo dải kiếm, mỗi đoạn lệch nhẹ để trông như lửa cuộn
-        const n = Math.ceil(len / 64);
+        const n = Math.ceil(len / 64), own = Sprites.has(KIEM_HA[0]);
         for (let i = 0; i <= n; i++) {
             const d = len * i / n;
-            g.fx.spr(SLASH, g.px + ux * d, g.py + uy * d, 70 + 4 * lv, 0.3, { rot: a * 180 / Math.PI, tint: this.col });
+            // hình riêng: đoạn dải kiếm lửa (cháy lặp khung); chưa có: vệt chém nhuộm cam
+            if (own) g.fx.spr(KIEM_HA, g.px + ux * d, g.py + uy * d, 72 + 4 * lv, 0.4, { rot: a * 180 / Math.PI, loop: true, fps: 14 });
+            else g.fx.spr(SLASH, g.px + ux * d, g.py + uy * d, 70 + 4 * lv, 0.3, { rot: a * 180 / Math.PI, tint: this.col });
         }
         g.shake(4);
         Audio.play('shoot');
@@ -697,13 +733,16 @@ class HuyetKiem extends Skill {
             // ấn máu dưới chân quái, làm mới mỗi giây
             if (this.sealT <= 0) {
                 this.sealT = 1.0;
-                g.fx.spr(RUNEBURST, e.x, e.y, 96, 1.0, { tint: this.col });
+                if (Sprites.has(HUYET_AN[0])) g.fx.spr(HUYET_AN, e.x, e.y, 96, 1.0, { loop: true, fps: 8 });
+                else g.fx.spr(RUNEBURST, e.x, e.y, 96, 1.0, { tint: this.col });
             }
             // tia máu bốc lên dọc đường từ quái về người chơi
             if (this.linkT <= 0) {
                 this.linkT = 0.12;
                 const k = Math.random();
-                g.fx.spr(SPARK, e.x + (g.px - e.x) * k, e.y + (g.py + 6 - e.y) * k, 28, 0.3, { tint: hex('#ff3050') });
+                const lx = e.x + (g.px - e.x) * k, ly = e.y + (g.py + 6 - e.y) * k;
+                if (Sprites.has(HUYET_GIOT)) g.fx.spr(HUYET_GIOT, lx, ly, 18, 0.3, { vy: 30 });
+                else g.fx.spr(SPARK, lx, ly, 28, 0.3, { tint: hex('#ff3050') });
             }
             if (this.tick <= 0) {
                 this.tick = 0.5;
@@ -713,7 +752,8 @@ class HuyetKiem extends Skill {
                 // giọt máu bay từ quái về người chơi
                 for (let i = 0; i < 6; i++) {
                     const sx = e.x + (Math.random() - 0.5) * e.radius * 2, sy = e.y + (Math.random() - 0.5) * e.radius * 2;
-                    g.fx.particle(sx, sy, (g.px - sx) * 1.6, (g.py + 6 - sy) * 1.6, 0.5, 5, this.col, 0);
+                    if (Sprites.has(HUYET_GIOT)) g.fx.spr(HUYET_GIOT, sx, sy, 16, 0.5, { vx: (g.px - sx) * 1.6, vy: (g.py + 6 - sy) * 1.6 });
+                    else g.fx.particle(sx, sy, (g.px - sx) * 1.6, (g.py + 6 - sy) * 1.6, 0.5, 5, this.col, 0);
                 }
                 g.fx.spr(CIRCLE, g.px, g.py, 64, 0.3, { tint: hex('#ff8fa0') });
             }
@@ -732,7 +772,7 @@ class HuyetKiem extends Skill {
     }
 }
 
-/** Đoạn Hồn Kiếm: sau 1,2 giây chém kẻ địch gần nhất, sát thương theo % sinh lực tối đa của nó (Yêu Vương chịu một nửa) */
+/** Đoạn Hồn Kiếm: sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, sát thương theo % sinh lực tối đa cộng hằng số (Yêu Vương chịu một nửa, lv6 gần đủ) */
 class DoanHon extends Skill {
     private target: Enemy | null = null;
     private wait = 0;
@@ -753,8 +793,9 @@ class DoanHon extends Skill {
             }
             if (this.wait > 0) return;
             const lv = this.level;
-            const pct = (0.10 + 0.03 * (lv - 1) + (lv >= 6 ? 0.05 : 0)) * (e.boss ? 0.5 : 1);
-            g.damageEnemy(e, e.maxHp * pct);
+            // % sinh lực tối đa cộng thêm một lượng cố định, để quái nhỏ cũng bị đòn nặng; Yêu Vương chịu một nửa
+            const pct = 0.18 + 0.06 * (lv - 1), flat = 40 + 25 * (lv - 1);
+            g.damageEnemy(e, (e.maxHp * pct + flat) * (e.boss ? (lv >= 6 ? 0.8 : 0.5) : 1));
             Audio.play('impact', 2); // tiếng nổ mạnh khi chém
             Audio.play('slash');
             // vệt chém lớn ngang quái
@@ -764,7 +805,7 @@ class DoanHon extends Skill {
             return;
         }
         if (this.timer > 0) return;
-        const t = g.nearestEnemy(g.px, g.py, 560);
+        const t = this.richest(g);
         if (!t) { this.timer = 0.15; return; }
         this.target = t;
         this.wait = this.total;
@@ -772,6 +813,17 @@ class DoanHon extends Skill {
         Audio.play('magnet', 0.6); // bắt đầu tụ lực
         // ký hiệu tụ lực dưới chân quái, kéo dài suốt thời gian chờ
         g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
+    }
+
+    /** mục tiêu có sinh lực hiện tại cao nhất trong tầm định vị; từ cấp 3 tầm nhân x1.5 (cấp này chỉ có tầm, không có nâng khác) */
+    private richest(g: GameApi): Enemy | null {
+        const k = this.level >= 3 ? 1.5 : 1;
+        let best: Enemy | null = null;
+        for (const e of g.enemiesInRadius(g.px, g.py, 560 * k)) {
+            if (!g.inReach(e, k)) continue;
+            if (!best || e.hp > best.hp) best = e;
+        }
+        return best;
     }
 }
 
@@ -858,7 +910,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'doan_hon', name: 'Đoạn Hồn Kiếm', short: 'DH', kind: 'active', maxLevel: 6, color: '#c9a0ff', chars: KT,
-        desc: ['Sau 1,2 giây chém kẻ địch gần nhất, gây sát thương theo % sinh lực tối đa của nó. Yêu Vương chịu một nửa.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: % sát thương tăng mạnh.'],
+        desc: ['Sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, gây sát thương lớn theo % sinh lực tối đa của nó cộng thêm một lượng cố định. Yêu Vương chịu một nửa.', '+% sát thương.', '+tầm định vị.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: sát thương tăng mạnh, Yêu Vương chịu gần như đủ.'],
         make: (d) => new DoanHon(d),
     },
     {
@@ -910,8 +962,9 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'phap_tuong', name: 'Pháp Tướng Thiên Địa', short: 'PT', kind: 'passive', maxLevel: 5, color: '#ffcf4a',
-        desc: ['+10% phạm vi chiêu thức.', '+10% phạm vi.', '+10% phạm vi.', '+10% phạm vi.', '+10% phạm vi.'],
-        apply: (s, lv) => { s.areaMult *= 1 + 0.1 * lv; },
+        // ponytail: passive nhân chung mọi chiêu, nên để nhỏ (4%/cấp) để nâng cấp phạm vi của từng chiêu vẫn đáng chọn
+        desc: ['+4% phạm vi chiêu thức.', '+4% phạm vi.', '+4% phạm vi.', '+4% phạm vi.', '+4% phạm vi.'],
+        apply: (s, lv) => { s.areaMult *= 1 + 0.04 * lv; },
     },
     {
         id: 'thien_nhan', name: 'Thiên Nhãn', short: 'TN', kind: 'passive', maxLevel: 5, color: '#ffe066',

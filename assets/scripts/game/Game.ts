@@ -34,7 +34,7 @@ interface Projectile {
     dmg: number; pierce: number; life: number; radius: number;
     hostile: boolean; hit: Set<number>; alive: boolean;
     trailT?: number; // Phi Kiếm: hẹn giờ thả bóng vệt sáng
-    child?: boolean; // kiếm con tách ra, không tách tiếp
+    child?: boolean; // kiếm ảnh tách ra, không tách tiếp
 }
 
 interface Pickup {
@@ -78,14 +78,14 @@ const KIEP_WAVES = 9; // Cửu Trọng Thiên Kiếp
 // Kiếm Đạo (chỉ Kiếm Tu): điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
 const KIEM_DAO_AT = [25, 70, 140, 260, 450]; // số quái hạ bằng Phi Kiếm cần để lên tầng 1..4
-const KIEM_DAO_DESC = ['', 'Phi Kiếm +10% sát thương', 'Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương Phi Kiếm, tối đa +15%', 'Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm con bay sang quái gần đó; Tuyệt Kỹ tích nhanh gấp đôi'];
+const KIEM_DAO_DESC = ['', 'Mọi chiêu kiếm +10% sát thương', 'Mọi chiêu kiếm +10% phạm vi; Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương mọi chiêu kiếm, tối đa +15%','Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh bay sang quái gần đó; Tuyệt Kỹ tích nhanh gấp đôi'];
 /** màu Phi Kiếm theo tầng Kiếm Đạo (0..4): trắng -> lam nhạt -> lam -> kim -> bạch kim rực */
 const SWORD_TINT = [new Color(255, 255, 255, 255), new Color(205, 240, 255, 255), new Color(150, 215, 255, 255), new Color(255, 236, 160, 255), new Color(255, 250, 235, 255), new Color(255, 214, 110, 255)];
 /** độ dài vệt sáng (giây) sau Phi Kiếm theo tầng */
 const SWORD_TRAIL = [0, 0.1, 0.16, 0.22, 0.3, 0.36];
 const STREAK_MAX = 5; // tầng Kiếm Thế: 5 cú trúng liên tiếp = +15% (tối đa)
 const KIEM_COL = new Color(159, 216, 255, 255);
-/** Tuyệt Kỹ Kiếm Tu — Thiên Kiếm Phá Không: mốc thời gian (giây thật) */
+/** Tuyệt Kỹ Kiếm Tu — Thiên Kiếm Phá Không: mốc thời gian thi triển */
 const REACH = 0.78; // vùng tự nhắm mục tiêu = 78% nửa khung nhìn (xem inReach)
 const ULT_RAISE = 0.3; // nhún người lấy đà -> giơ kiếm lên trời
 const ULT_LAUNCH = 1.15; // phóng kiếm lên trời
@@ -97,9 +97,16 @@ const ULT_FALL = 0.22; // thời gian một thanh kiếm rơi từ trời xuốn
 const ULT_DARK = new Color(8, 12, 28, 255);
 const ease01 = (k: number) => k * k * (3 - 2 * k);
 const ULT_GOLD = new Color(255, 236, 160, 255);
+const ORB_BLUE = new Color(90, 170, 255, 255); // quả cầu linh khí trên nút Tuyệt Kỹ
 const STREAK_GOLD = new Color(255, 215, 90, 255);
 const ASCEND_GOLD = 500;
-const LIGHTNING_COL = new Color(255, 240, 150, 255);
+// sét Độ Kiếp: tím và trắng tím, khác sét vàng-xanh của Thiên Lôi Kiếm Quyết
+const KIEP_COL = new Color(200, 150, 255, 255);
+const KIEP_HOT = new Color(250, 240, 255, 255);
+/** màu sét theo đợt: tím (đợt 1-3), hồng tím đậm (4-6), đỏ máu (7-9) để thấy thiên kiếp ngày càng dữ */
+function kiepColor(w: number): Color {
+    return w <= 3 ? KIEP_COL : w <= 6 ? new Color(255, 110, 200, 255) : new Color(255, 70, 90, 255);
+}
 const HEART_COL = new Color(255, 90, 74, 255); // đỏ quỷ tướng
 const VENOM_COL = new Color(120, 230, 90, 255);
 const VORTEX_COL = new Color(150, 110, 230, 255);
@@ -158,6 +165,9 @@ export class Game implements GameApi {
     private hurtNode: Node;
     private facing = 1;
     private playerDir = 0;
+    /** hướng phóng kiếm gần nhất: đang đánh thì quay mặt về phía quái kể cả khi đi lùi */
+    private aimDir = 0;
+    private aimT = 0; // > nhịp Phi Kiếm chậm nhất (0.95s) để không giật về hướng đi giữa hai nhát
     private moving = false;
     private walkT = 0;
     private iframe = 0;
@@ -259,6 +269,9 @@ export class Game implements GameApi {
     private ultG: Graphics | null = null;
     private ultHint: Label | null = null;
     private ultReadyT = 0;
+    private ultPulseT = 0; // thời gian còn lại của hiệu ứng nạp khi vừa diệt quái
+    /** luồng linh khí bay vào nút Tuyệt Kỹ: [góc, khoảng cách, tốc độ, màu] trong toạ độ nút */
+    private ultMotes: number[] = [];
     private playerLayerIdx = 0; // thứ tự lớp nhân vật trước khi Tuyệt Kỹ đưa lên trên cùng
     /** đang thi triển Tuyệt Kỹ: t = giây thật; drops = [x, y, giờ chạm đất, ...] */
     private ultCast: {
@@ -282,6 +295,7 @@ export class Game implements GameApi {
     private bossBarL: Label | null = null;
     private kiepWave = 0;
     private kiepT = 0;
+    private pvx = 0; private pvy = 0; // vận tốc người chơi (px/giây)
     private storyPending: StoryId | null = null;
     private storyId: StoryId | null = null;
     private kiemPrev: KiemPreview | null = null; // khung xem trước tầng Kiếm Đạo trong bảng thông báo
@@ -508,7 +522,10 @@ export class Game implements GameApi {
         this.updatePickups(dt);
         this.compactEnemies();
         this.fx.update(dt);
-        this.aura.setPosition(this.px, this.py);
+        // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (bóng dưới đất vẫn ở lại)
+        const big = this.ultCast ? this.playerNode.scale.x : 1;
+        this.aura.setPosition(this.px, this.py + (this.ultCast && this.avatar ? this.avatar.lift * big : 0));
+        this.aura.setScale(big);
         this.aura.update(dt, this.realm, this.time);
         this.updateTexts(dt);
         this.updateCamera(dt);
@@ -521,7 +538,6 @@ export class Game implements GameApi {
         if (this.arc === 1 && this.state === 'play') this.updateKiep(dt);
         if (this.dying) this.updateDeath(realDt);
         if (this.ultCast && this.state === 'play') this.updateUlt(realDt);
-        else if (this.state === 'play') this.gainUlt(dt / 150); // tự tích chậm theo thời gian
 
         if (this.storyPending && this.state === 'play') {
             const id = this.storyPending;
@@ -560,7 +576,7 @@ export class Game implements GameApi {
             armor: b.armor + Math.floor(r / 2),
             dmgMult: b.dmgMult * (1 + BALANCE.realmDmg * r) * (1 + TIER_DMG * this.tier),
             cdMult: b.cdMult * (this.kiemTier >= 4 ? 0.85 : 1),
-            areaMult: b.areaMult * (1 + 0.03 * r),
+            areaMult: b.areaMult * (1 + 0.03 * r) * (this.kiemTier >= 2 ? 1.1 : 1),
             xpMult: b.xpMult,
             regen: b.regen + 0.2 * r,
             pickup: b.pickup,
@@ -637,6 +653,7 @@ export class Game implements GameApi {
         const ox = this.px, oy = this.py;
         this.px += mx * this.stats.speed * dt;
         this.py += my * this.stats.speed * dt;
+        this.pvx = dt > 0 ? (this.px - ox) / dt : 0; this.pvy = dt > 0 ? (this.py - oy) / dt : 0; // để ngắm trước lôi kiếp
         // không đi xuyên cây / đá / tượng: đẩy vòng tròn ở chân nhân vật ra khỏi vật cản (trượt men theo)
         if (this.moving && this.obstacles.resolve(this.px, this.py - PLAYER_FOOT, PLAYER_R)) {
             this.px = this.obstacles.rx;
@@ -661,7 +678,8 @@ export class Game implements GameApi {
         if (this.moving) this.walkT += dt;
         if (this.avatar) {
             // hoạt ảnh bước đi 4 hướng; đứng yên = khung 0
-            if (this.moving) this.playerDir = Sprites.dirOf(mx, my, this.playerDir);
+            if (this.aimT > 0 && !this.ultCast) { this.aimT -= dt; this.playerDir = this.aimDir; }
+            else if (this.moving) this.playerDir = Sprites.dirOf(mx, my, this.playerDir);
             const f = this.moving ? Math.floor(this.walkT * WALK_FPS) % 4 : 0;
             this.avatar.update(dt, this.time, this.moving, this.playerDir, f);
         } else {
@@ -921,8 +939,8 @@ export class Game implements GameApi {
     }
 
     private spawnBoss() {
-        // mỗi cảnh giới có một Yêu Vương riêng, xuất hiện theo nhịp Yêu Vương khi đang ở cảnh giới đó
-        const def = REALM_BOSSES[Math.min(this.realm, REALM_BOSSES.length - 1)];
+        // mỗi Yêu Vương ra đúng lượt theo nhịp (không theo cảnh giới hiện tại, để người chơi qua nhanh vẫn gặp đủ)
+        const def = REALM_BOSSES[Math.min(this.bossSpawns, REALM_BOSSES.length - 1)];
         this.bossSpawns++;
         const e = this.spawnEnemy(def, false, true);
         if (!e) return;
@@ -1121,6 +1139,25 @@ export class Game implements GameApi {
                     }
                 }
                 break;
+            case 'thunderChain': { // bốn đạo thiên lôi nối tiếp, đạo đầu đánh vào chỗ người chơi đang đứng
+                e.hitT['_root'] = t + 1.6;
+                const lc = new Color(200, 150, 255, 255);
+                for (let i = 0; i < 4; i++) {
+                    const a = Math.random() * TAU, d = i === 0 ? 0 : 60 + Math.random() * 120;
+                    this.addStrike(this.px + Math.cos(a) * d, this.py + Math.sin(a) * d, 64, 0.9 + i * 0.35, e.dmg * 1.1, false, lc, 'kiep');
+                }
+                break;
+            }
+            case 'thunderRing': { // vòng lôi thu hẹp quanh Yêu Vương, chừa 3 khe để người chơi đứng vào né
+                e.hitT['_root'] = t + 1.8;
+                const lc = new Color(200, 150, 255, 255), gaps = 3, n = 12;
+                for (let i = 0; i < n; i++) {
+                    const a = i * TAU / n;
+                    if (i % Math.floor(n / gaps) === 0) continue;
+                    this.addStrike(e.x + Math.cos(a) * 220, e.y + Math.sin(a) * 220, 56, 1.2, e.dmg * 1.2, false, lc, 'kiep');
+                }
+                break;
+            }
             case 'soulVortex': // xoáy tử khí hút người chơi về phía rồng, hết xoáy thì nổ vòng cốt châu
                 e.hitT['_root'] = t + 2.8;
                 this.pullE = e; this.pullT = 2.5;
@@ -1167,6 +1204,7 @@ export class Game implements GameApi {
             e.hitT['_si'] = 0;
             this.showBanner(phase === 2 ? 'TÂM MA CUỒNG HOÁ' : 'TÂM MA NHẬP MA',
                 phase === 2 ? 'Giai đoạn 2/3: Ma Vực mở ra' : 'Giai đoạn 3/3: một mất một còn', HEART_COL);
+            this.spawnPickup('heal', 0, e.x + 30, e.y); // mỗi giai đoạn mới rơi 1 bình hồi máu
             Audio.play('boss');
             this.shake(12);
             this.flashT = 0.5;
@@ -1314,19 +1352,31 @@ export class Game implements GameApi {
      * Lôi kích có báo trước: vòng sáng trên mặt đất lớn dần, hết giờ thì thiên lôi đánh xuống.
      * Người chơi đứng trong vòng thì mất máu; hitEnemies = lôi kiếp cũng đánh cả yêu thú.
      */
-    private addStrike(x: number, y: number, r: number, delay: number, dmg: number, hitEnemies: boolean, col: Color, style: 'bolt' | 'boom' | 'spike' = 'bolt') {
+    private addStrike(x: number, y: number, r: number, delay: number, dmg: number, hitEnemies: boolean, col: Color, style: 'bolt' | 'boom' | 'spike' | 'kiep' = 'bolt') {
         const fx = this.fx;
+        // Độ Kiếp: vùng sét chỉ có viền mỏng, không tô nền
+        const kiep = style === 'kiep';
         fx.add(delay, (gr, k) => {
-            gr.fillColor = fx.col(col, 25 + 70 * k);
-            gr.circle(x, y, r * k);
-            gr.fill();
-            gr.lineWidth = 2;
-            gr.strokeColor = fx.col(col, 110 + 120 * k);
+            if (!kiep) {
+                gr.fillColor = fx.col(col, 25 + 70 * k);
+                gr.circle(x, y, r * k);
+                gr.fill();
+            }
+            gr.lineWidth = kiep ? 3.5 : 2;
+            gr.strokeColor = fx.col(col, kiep ? 70 + 130 * k : 110 + 120 * k);
             gr.circle(x, y, r);
             gr.stroke();
         }, () => {
             if (this.state === 'over') return;
-            if (style === 'bolt') {
+            if (style === 'kiep') {
+                // cột sét tím dày, lõi trắng, bụi pixel sét nổ quanh chân và màn chớp tím
+                fx.bolt([x + (Math.random() - 0.5) * 70, y + 560, x + (Math.random() - 0.5) * 40, y + 280, x, y], col, 0.42, 9);
+                fx.bolt([x + (Math.random() - 0.5) * 50, y + 560, x, y], KIEP_HOT, 0.34, 3);
+                fx.spr(['fx_thunder_4', 'fx_thunder_5', 'fx_thunder_6', 'fx_thunder_7'], x, y + 30, 150, 0.4, { tint: col });
+                this.flashT = 0.18;
+                this.flashColor.set(col.r, col.g, col.b, 255);
+                Audio.play('lightning');
+            } else if (style === 'bolt') {
                 fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x + (Math.random() - 0.5) * 40, y + 240, x, y], WHITE, 0.3, 5);
                 fx.bolt([x + (Math.random() - 0.5) * 60, y + 520, x, y], col, 0.25, 3);
                 Audio.play('lightning');
@@ -1340,7 +1390,7 @@ export class Game implements GameApi {
             fx.flash(x, y + 4, r * 0.8, col, 0.25);
             fx.ring(x, y, 8, r * 1.2, col, 0.35, 5);
             fx.burst(x, y, col, 10, 240, 3, 0.4);
-            this.shake(style === 'spike' ? 1.5 : 3);
+            this.shake(style === 'kiep' ? 5 : style === 'spike' ? 1.5 : 3);
             const dx = this.px - x, dy = this.py - y;
             if (dx * dx + dy * dy < (r + PLAYER_R * 0.5) * (r + PLAYER_R * 0.5)) this.hurt(dmg + this.stats.armor);
             if (hitEnemies) for (const en of this.enemiesInRadius(x, y, r)) if (!en.boss) this.damageEnemy(en, 400);
@@ -1354,7 +1404,7 @@ export class Game implements GameApi {
         this.arc = 1;
         this.kiepWave = 0;
         this.kiepT = 3;
-        this.showBanner('CỬU TRỌNG THIÊN KIẾP', 'Né vòng sáng trên mặt đất — 9 đạo thiên lôi!', LIGHTNING_COL);
+        this.showBanner('CỬU TRỌNG THIÊN KIẾP', 'Chín đạo thiên lôi sắp giáng xuống', KIEP_COL);
         Audio.play('tribulation');
         Audio.playMusic('tribulation');
         this.flashT = 0.6;
@@ -1373,15 +1423,19 @@ export class Game implements GameApi {
         }
         this.kiepWave++;
         const w = this.kiepWave;
-        this.kiepT = w >= KIEP_WAVES ? 3.5 : 4.2;
-        this.showBanner('ĐẠO THIÊN LÔI THỨ ' + w + ' / ' + KIEP_WAVES, w >= KIEP_WAVES ? 'Đạo cuối cùng — mạnh nhất!' : 'Đạo sau mạnh hơn đạo trước', LIGHTNING_COL);
+        this.kiepT = w >= KIEP_WAVES ? 3.0 : 3.6;
+        this.showBanner('ĐẠO THIÊN LÔI THỨ ' + w + ' / ' + KIEP_WAVES, w >= KIEP_WAVES ? 'Đạo cuối cùng' : '', KIEP_COL);
         const dmg = this.stats.maxHp * (0.08 + 0.012 * w);
         const n = 3 + w * 2;
-        // 1 đạo nhắm thẳng vào người, số còn lại rải xung quanh (đạo sau dày hơn, báo trước ngắn hơn)
+        // đạo nhắm thẳng (từ đạo 5 có 2 đạo) ngắm trước theo hướng đang chạy, còn lại rải xung quanh; đạo sau dày hơn, báo trước ngắn hơn
+        const direct = w >= 5 ? 2 : 1;
         for (let i = 0; i < n; i++) {
-            const a = Math.random() * TAU, d = i === 0 ? 0 : 50 + Math.random() * 280;
-            const delay = Math.max(0.75, 1.3 - w * 0.05) + (i % 3) * 0.35;
-            this.addStrike(this.px + Math.cos(a) * d, this.py + Math.sin(a) * d, 58 + w * 3, delay, dmg, true, LIGHTNING_COL);
+            const a = Math.random() * TAU, isDirect = i < direct;
+            const d = isDirect ? 0 : 50 + Math.random() * 230;
+            const delay = Math.max(0.6, 1.1 - w * 0.05) + (i % 3) * 0.3;
+            const lead = isDirect ? 0.9 * delay : 0; // lôi giáng xuống sau delay giây, người chơi đang chạy sẽ tới đó
+            const x = this.px + this.pvx * lead + Math.cos(a) * d, y = this.py + this.pvy * lead + Math.sin(a) * d;
+            this.addStrike(x, y, 58 + w * 3, delay, dmg, true, kiepColor(w), 'kiep');
         }
     }
 
@@ -1444,11 +1498,11 @@ export class Game implements GameApi {
     private storyText(id: StoryId): { title: string; lines: string[]; color: Color; btn: string } {
         const name = this.char.name;
         if (id === 'dokiep') return {
-            title: 'ĐỘ KIẾP', color: LIGHTNING_COL, btn: 'Nghênh đón thiên kiếp',
+            title: 'ĐỘ KIẾP', color: KIEP_COL, btn: 'Nghênh đón thiên kiếp',
             lines: [
                 'Linh khí trong đan điền đã viên mãn. Trời đất bỗng tối sầm, mây kiếp đen kịt cuộn xoáy trên đầu ' + name + '.',
-                'Thiên đạo không dung kẻ nghịch thiên. Cửu Trọng Thiên Kiếp sắp giáng xuống: chín đạo thiên lôi, đạo sau mạnh hơn đạo trước.',
-                'Hãy né những vòng sáng trên mặt đất. Trụ qua chín đạo lôi kiếp mới có tư cách phi thăng.',
+                'Thiên đạo không dung kẻ nghịch thiên. Cửu Trọng Thiên Kiếp sắp giáng xuống.',
+                'Trụ qua chín đạo lôi kiếp mới có tư cách phi thăng.',
             ],
         };
         if (id === 'tamma') return {
@@ -1456,7 +1510,6 @@ export class Game implements GameApi {
             lines: [
                 'Đạo thiên lôi thứ chín tan đi. Trong làn khói kiếp, một quỷ tướng khổng lồ cầm song đao chậm rãi bước ra, đôi mắt giống hệt ' + name + '.',
                 '"Ta là tham niệm, sân hận và sợ hãi của ngươi suốt con đường tu đạo. Muốn phi thăng ư? Trước hết hãy giết chính mình."',
-                'Tâm Ma có ba giai đoạn: song đao trảm, thiên lôi, phân thân; rồi Ma Vực nuốt dần đấu trường, thuấn ảnh lao tới; cuối cùng là bát phương đao vực. Nhìn dải đỏ và vòng sáng trên mặt đất mà né.',
             ],
         };
         if (id === 'kiemdao') {
@@ -2066,9 +2119,9 @@ export class Game implements GameApi {
      * Vùng tự nhắm mục tiêu của chiêu: khung giữa màn hình (REACH = 78% nửa khung nhìn mỗi chiều),
      * để quái lấp ló ở mép màn hình không bị chiêu tự động bắn trúng.
      */
-    inReach(e: Enemy): boolean {
-        const z = this.zoom;
-        return Math.abs(e.x - this.px) < this.w / 2 / z * REACH && Math.abs(e.y - this.py) < this.h / 2 / z * REACH;
+    inReach(e: Enemy, k = 1): boolean {
+        const z = this.zoom, r = REACH * k;
+        return Math.abs(e.x - this.px) < this.w / 2 / z * r && Math.abs(e.y - this.py) < this.h / 2 / z * r;
     }
 
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null {
@@ -2107,11 +2160,13 @@ export class Game implements GameApi {
             if (Math.random() < 0.06) this.floatText(e.x, e.y + e.radius + 6, 'Miễn thương', ASCEND_COL, 16);
             return;
         }
-        let dmg = base * this.stats.dmgMult;
+        // Kiếm Đạo: mọi chiêu kiếm đều được hệ số sát thương và chuỗi trúng
+        let dmg = base * this.stats.dmgMult * this.swordMult();
         const crit = Math.random() < this.stats.crit;
         if (crit) dmg *= 2;
         dmg = Math.max(1, Math.round(dmg * (0.9 + Math.random() * 0.2)));
         e.hp -= dmg;
+        if (this.kiemTier >= 3) this.swordStreak++;
         e.flashT = 0.08;
         Audio.play('hit');
         e.flash.active = true;
@@ -2139,7 +2194,7 @@ export class Game implements GameApi {
     // =====================================================================
     // Đạn / phi kiếm
     // =====================================================================
-    /** hệ số sát thương Phi Kiếm từ Kiếm Đạo (tầng hiện tại + chuỗi trúng) */
+    /** hệ số sát thương mọi chiêu kiếm từ Kiếm Đạo (tầng hiện tại + chuỗi trúng) */
     private swordMult(): number {
         let m = 1;
         if (this.kiemTier >= 1) m *= 1.1;
@@ -2222,15 +2277,15 @@ export class Game implements GameApi {
         const total = Math.round((this.swordMult() - 1) * 100);
         const nxt = KIEM_DAO_AT[t];
         if (nxt !== undefined) lines.push('Lên ' + KIEM_DAO_NAMES[t + 1] + ': hạ ' + this.kiemDao + '/' + nxt + ' quái bằng Phi Kiếm');
-        if (t >= 1) lines.push('• Phi Kiếm +' + total + '% sát thương');
-        if (t >= 2) lines.push('• Xuyên thêm 1 mục tiêu');
+        if (t >= 1) lines.push('• Chiêu kiếm +' + total + '% sát thương');
+        if (t >= 2) lines.push('• Chiêu kiếm +10% phạm vi', '• Phi Kiếm xuyên thêm 1 mục tiêu');
         if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.swordStreak, STREAK_MAX) + '/' + STREAK_MAX + ' (+' + Math.round(Math.min(0.15, 0.03 * this.swordStreak) * 100) + '%)');
         if (t >= 4) lines.push('• Hồi chiêu -15%');
-        if (t >= 5) lines.push('• Kết liễu tách 2 kiếm con', '• Tuyệt Kỹ tích nhanh gấp đôi');
+        if (t >= 5) lines.push('• Kết liễu tách 2 kiếm ảnh', '• Tuyệt Kỹ tích nhanh gấp đôi');
         setText(this.kiemStatsL, lines.join('\n'));
     }
 
-    /** Nhân Kiếm Hợp Nhất: Phi Kiếm kết liễu quái thì tách 2 kiếm con (nửa sát thương) bay sang 2 quái gần nhất */
+    /** Nhân Kiếm Hợp Nhất: Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh (nửa sát thương) bay sang 2 quái gần nhất */
     private splitSword(dead: Enemy, p: Projectile) {
         const near = this.enemiesInRadius(dead.x, dead.y, 260).filter(o => o.alive && o !== dead && !p.hit.has(o.id));
         near.sort((a, b) => ((a.x - dead.x) ** 2 + (a.y - dead.y) ** 2) - ((b.x - dead.x) ** 2 + (b.y - dead.y) ** 2));
@@ -2244,13 +2299,23 @@ export class Game implements GameApi {
     }
 
     /** tích nộ Tuyệt Kỹ (Kiếm Tu); Kiếm Đạo càng cao tích càng nhanh */
+    /** hệ số nhân tích nộ: cảnh giới càng cao càng chậm, tầng Kiếm Đạo đẩy nhanh */
+    private ultRate(): number {
+        const realmSlow = 1 / (1 + 0.2 * this.realm);
+        return realmSlow * (1 + 0.15 * this.kiemTier) * (this.kiemTier >= 5 ? 2 : 1);
+    }
+
+    /** v là lượng nộ gốc của một lần diệt quái (yêu thú thường, tinh anh, Yêu Vương) */
     private gainUlt(v: number) {
         if (this.char.id !== 'kiem_tu' || this.ultCast || this.ult >= 1 || this.dying) return;
-        this.ult = Math.min(1, this.ult + v * (1 + 0.15 * this.kiemTier) * (this.kiemTier >= 5 ? 2 : 1));
+        this.ult = Math.min(1, this.ult + v * this.ultRate());
+        this.ultPulseT = 0.4; // nút Tuyệt Kỹ lóe sáng và hút các luồng linh khí về tâm
+        const n = this.portrait ? 6 : 8, R = this.portrait ? 38 : 44;
+        if (this.ultMotes.length < 480) for (let i = 0; i < n; i++) this.ultMotes.push(Math.random() * TAU, R + 40 + Math.random() * 60, 60 + Math.random() * 60, i % 3);
         if (this.ult >= 1) {
             this.ultReadyT = 0;
             Audio.play('magnet');
-            this.floatText(this.px, this.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (this.portrait ? '' : ' (nhấn Space)'), ULT_GOLD, 22);
+            this.floatText(this.px, this.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (this.portrait ? '' : ', nhấn Space'), ULT_GOLD, 22);
         }
     }
 
@@ -2277,7 +2342,7 @@ export class Game implements GameApi {
     private castUlt() {
         if (this.char.id !== 'kiem_tu' || this.state !== 'play' || this.dying || this.ultCast) return;
         if (this.ult < 1) {
-            this.floatText(this.px, this.py + 60, 'Tuyệt Kỹ chưa đầy (' + Math.floor(this.ult * 100) + '%)', rgba(200, 210, 225), 16);
+            this.floatText(this.px, this.py + 60, 'Tuyệt Kỹ chưa đầy, ' + Math.floor(this.ult * 100) + '%', rgba(200, 210, 225), 16);
             return;
         }
         this.ult = 0;
@@ -2464,16 +2529,6 @@ export class Game implements GameApi {
             g.circle(0, cy, r0 + step * (i + 0.5));
             g.stroke();
         }
-        // tia sáng chiếu từ trên xuống lúc mưa kiếm
-        if (T >= ULT_LAUNCH && T < ULT_IMPACT) {
-            const r = Math.min(1, (T - ULT_LAUNCH) / 0.3);
-            for (let i = 0; i < 7; i++) {
-                const x = (i - 3) * w * 0.16 + Math.sin(T * 0.8 + i) * 20;
-                g.fillColor = this.fx.col(i % 2 ? KIEM_COL : ULT_GOLD, 22 * r * outK);
-                g.moveTo(x - 30, h / 2); g.lineTo(x + 30, h / 2); g.lineTo(x + 140, -h / 2); g.lineTo(x - 140, -h / 2);
-                g.close(); g.fill();
-            }
-        }
         // khung điện ảnh
         const bar = h * (this.portrait ? 0.06 : 0.09) * ease01(Math.min(1, T / 0.35)) * outK;
         g.fillColor = rgba(0, 0, 0, 255);
@@ -2525,8 +2580,9 @@ export class Game implements GameApi {
 
     spawnProjectile(s: ProjectileSpec) {
         if (s.kind === 'sword' && !s.hostile && !s.child && this.avatar && !this.ultCast && !this.avatar.acting) {
-            // vung tay phóng kiếm: đứng yên thì quay mặt về phía mục tiêu
-            if (!this.moving) this.playerDir = Sprites.dirOf(Math.cos(s.angle), Math.sin(s.angle), this.playerDir);
+            // vung tay phóng kiếm: quay mặt về phía mục tiêu và giữ hướng đó một lúc (đi lùi vẫn nhìn quái)
+            this.aimDir = this.playerDir = Sprites.dirOf(Math.cos(s.angle), Math.sin(s.angle), this.playerDir);
+            this.aimT = 1.1;
             this.avatar.act('atk', 0.14);
         }
         const pool = this.projPool[s.kind] || (this.projPool[s.kind] = []);
@@ -2589,9 +2645,8 @@ export class Game implements GameApi {
                         p.hit.add(e.id);
                         const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
                         const sword = p.kind === 'sword';
-                        this.damageEnemy(e, sword ? p.dmg * this.swordMult() : p.dmg, p.vx / sp * 110, p.vy / sp * 110);
+                        this.damageEnemy(e, p.dmg, p.vx / sp * 110, p.vy / sp * 110);
                         if (sword) {
-                            this.swordStreak++;
                             if (!e.alive) {
                                 this.addKiemDao(1);
                                 if (this.kiemTier >= 5 && !p.child) this.splitSword(e, p);
@@ -3134,11 +3189,8 @@ export class Game implements GameApi {
         const R = P ? 38 : 44;
         const n = mkNode('UltBtn', this.hud, P ? w / 2 - 58 : w / 2 - 70, P ? -h / 2 + 170 : -h / 2 + 140, R * 2 + 8, R * 2 + 8);
         this.ultBtn = n;
-        this.ultG = mkGfx('Ring', n);
-        if (Sprites.has('proj_sword')) {
-            const sp = Sprites.make(n, 'proj_sword', R * 1.3, R * 1.3);
-            sp.node.angle = -45;
-        }
+        this.ultG = mkGfx('Ring', n); // vòng tiến độ, vẽ trong drawUltButton
+        if (Sprites.has('fx_runes_0')) Sprites.make(n, 'fx_runes_0', R * 1.4, R * 1.4); // phù văn Tuyệt Kỹ
         this.ultHint = mkLabel(n, P ? 'TUYỆT KỸ' : 'SPACE', this.fs(P ? 11 : 13), WHITE, 0, -R - 12, { bold: true, outline: true });
         n.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; this.castUlt(); }, this);
     }
@@ -3156,18 +3208,54 @@ export class Game implements GameApi {
         g.strokeColor = rgba(255, 255, 255, 40);
         g.circle(0, 0, R); g.stroke();
         if (this.ult > 0) {
-            g.strokeColor = full ? ULT_GOLD : KIEM_COL;
+            g.strokeColor = full ? WHITE : KIEM_COL;
             arcPath(g, 0, 0, R, Math.PI / 2, Math.PI / 2 - this.ult * Math.PI * 2, 40);
             g.stroke();
         }
+        // kiếm khí cầu giữa nút: lớn dần theo thanh nộ, lóe lên mỗi lần nạp (kiểu cầu nguyên khí)
+        const T = this.time, pulse = this.ultPulseT / 0.4;
+        this.ultPulseT = Math.max(0, this.ultPulseT - dt);
+        if (full) this.ultReadyT += dt;
+        const br = R * (0.12 + 0.5 * this.ult) * (1 + 0.15 * pulse) + (full ? Math.sin(this.ultReadyT * 6) * 2 : Math.sin(T * 8) * 0.8);
+        if (this.ult > 0) {
+            for (let i = 3; i >= 1; i--) {
+                g.fillColor = this.fx.col(i > 1 ? ORB_BLUE : KIEM_COL, (i === 3 ? 45 : 90) * (0.7 + 0.3 * pulse) + (full ? 30 : 0));
+                g.circle(0, 0, br * (0.7 + i * 0.3)); g.fill();
+            }
+            g.fillColor = this.fx.col(WHITE, 220 + 35 * pulse);
+            g.circle(0, 0, br * 0.65); g.fill();
+        }
+        // luồng linh khí: từ xa xoáy vào tâm, nhanh dần; đầy thì linh khí vẫn tụ về liên tục
+        const M = this.ultMotes;
+        if (full && Math.random() < dt * 10) M.push(Math.random() * TAU, R + 40 + Math.random() * 50, 50, Math.floor(Math.random() * 3));
+        const cols = [KIEM_COL, ORB_BLUE, WHITE];
+        g.lineWidth = 2;
+        for (let i = 0; i < M.length;) {
+            M[i + 2] += 500 * dt;
+            M[i + 1] -= M[i + 2] * dt;
+            M[i] += dt * 2.5 * (40 / Math.max(15, M[i + 1])); // gần tâm thì xoáy nhanh hơn
+            const d = M[i + 1];
+            if (d <= br * 0.6) { M.splice(i, 4); continue; }
+            const ca = Math.cos(M[i]), sa = Math.sin(M[i]), tail = Math.min(18, M[i + 2] * 0.04);
+            const c = cols[M[i + 3]], a = 255 * Math.min(1, (R + 100 - d) / 30); // hiện dần khi mới sinh
+            g.strokeColor = this.fx.col(c, a * 0.7);
+            g.moveTo(ca * d, sa * d); g.lineTo(ca * (d + tail), sa * (d + tail)); g.stroke();
+            g.fillColor = this.fx.col(c, a);
+            g.circle(ca * d, sa * d, 2); g.fill();
+            i += 4;
+        }
         if (full) {
-            this.ultReadyT += dt;
             const k = 0.5 + 0.5 * Math.sin(this.ultReadyT * 6);
             g.lineWidth = 3;
-            g.strokeColor = this.fx.col(ULT_GOLD, 90 + 120 * k);
+            g.strokeColor = this.fx.col(KIEM_COL, 90 + 120 * k);
             g.circle(0, 0, R + 6 + 3 * k); g.stroke();
         }
-        if (this.ultHint) this.ultHint.color = full ? ULT_GOLD : rgba(200, 210, 225);
+        if (this.ultHint) {
+            // đang tích: hiện phần trăm; đầy: hiện phím tắt
+            if (full) setText(this.ultHint, P ? 'TUYỆT KỸ' : 'SPACE');
+            else setText(this.ultHint, Math.floor(this.ult * 100) + '%');
+            this.ultHint.color = full ? ULT_GOLD : rgba(200, 210, 225);
+        }
     }
 
     private endPress() {
@@ -3318,9 +3406,8 @@ export class Game implements GameApi {
         setText(this.hpLabel, Math.ceil(this.hp) + ' / ' + Math.round(this.stats.maxHp));
         setText(this.lifeL, this.extraLife > 0 ? '+1 mạng' : '');
         setText(this.realmLabel, REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)]);
-        const kNext = KIEM_DAO_AT[this.kiemTier];
         const kName = this.kiemTier ? KIEM_DAO_NAMES[this.kiemTier] : 'Chưa lĩnh ngộ';
-        setText(this.kiemLabel, this.kiemTier ? 'Kiếm Đạo tầng ' + this.kiemTier + '/' + KIEM_DAO_AT.length + ': ' + kName + (kNext === undefined ? ' (tối đa)' : '') : 'Kiếm Đạo: ' + kName.toLowerCase());
+        setText(this.kiemLabel, this.kiemTier ? 'Kiếm Đạo tầng ' + this.kiemTier + '/' + KIEM_DAO_AT.length + ': ' + kName : 'Kiếm Đạo: ' + kName.toLowerCase());
         this.realmLabel.color = rc;
         setText(this.timeLabel, fmtTime(this.time));
         setText(this.killLabel, 'Diệt yêu: ' + this.kills);
@@ -4014,7 +4101,7 @@ export class Game implements GameApi {
  * Khung xem trước tầng Kiếm Đạo (trong bảng thông báo lên tầng): Kiếm Tu đứng bên trái vung tay phóng Phi Kiếm
  * vào 3 yêu lang bên phải, lặp mãi. Hiện đúng hiệu ứng của tầng vừa đạt (cộng dồn các tầng trước):
  *  1 kiếm ngả lam + vệt sáng · 2 xuyên thêm 1 mục tiêu · 3 chuỗi trúng tăng dần, kiếm ngả vàng
- *  4 vòng kiếm khí quanh người, phóng nhanh hơn · 5 kết liễu thì tách 2 kiếm con, bóng cự kiếm vàng sau vai.
+ *  4 vòng kiếm khí quanh người, phóng nhanh hơn · 5 kết liễu thì tách 2 kiếm ảnh, bóng cự kiếm vàng sau vai.
  */
 class KiemPreview {
     private T = 0;
@@ -4129,7 +4216,7 @@ class KiemPreview {
             this.c.set(255, this.flash[i] > 0 ? 120 : 255, this.flash[i] > 0 ? 120 : 255, a);
             f.color = this.c;
         }
-        // kiếm con (tầng 5)
+        // kiếm ảnh (tầng 5)
         for (let i = this.kids.length - 1; i >= 0; i--) {
             const k = this.kids[i];
             k.t -= dt;
@@ -4166,7 +4253,7 @@ class KiemPreview {
         }
     }
 
-    /** tầng 5: kết liễu mục tiêu -> tan biến, tách 2 kiếm con bay chéo lên / xuống */
+    /** tầng 5: kết liễu mục tiêu -> tan biến, tách 2 kiếm ảnh bay chéo lên / xuống */
     private kill(i: number, x: number) {
         this.dead[i] = 0.4;
         const parent = this.player.node.parent!;

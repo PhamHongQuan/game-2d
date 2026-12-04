@@ -1,6 +1,7 @@
-import { Graphics, Color, Node } from 'cc';
+import { Graphics, Color, Node, Sprite } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
+import { Sprites } from './Sprites';
 
 interface Mote { x: number; y: number; vy: number; vx: number; life: number; max: number; size: number; alt: boolean; flame: boolean; }
 interface Ripple { t: number; }
@@ -9,6 +10,8 @@ interface Bolt { pts: number[]; life: number; max: number; big: boolean; }
 
 const TAU = Math.PI * 2;
 const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân vật)
+const KIEP_COL = new Color(200, 150, 255, 255); // tím sét Độ Kiếp
+const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
 
 /**
  * Aura theo cảnh giới — mỗi cảnh giới một biểu hiện riêng, KHÔNG cộng dồn
@@ -23,6 +26,7 @@ const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân v
  *  7 Đại Thừa  : toà sen, hào quang mặt trời sau đầu, cánh hoa rơi
  *  8 Độ Kiếp   : mây kiếp giáng sét, lôi quấn thân (quạt kiếm nhiễm lôi: Avatar)
  * Lớp dưới nhân vật là `node`; lớp đè lên nhân vật (mây kiếp, sét, hoa rơi...) là `front`.
+ * Hình riêng aura_<cảnh giới> (art/, xem art/AURA.md) có trong atlas thì dùng hình, chưa có thì vẽ bằng code như cũ.
  */
 export class Aura {
     node: Node;
@@ -46,12 +50,22 @@ export class Aura {
     private petals: Petal[] = [];
     private petalT = 0;
     private trail: number[] = []; // vệt kim đan: [x, y, ...] theo thời gian
+    private cloudNode: Node | null = null; // mây kiếp (Độ Kiếp): sprite khói pixel
+    private cloudBase: Sprite | null = null;
+    private clouds: Sprite[] = [];
+    /** sprite aura theo khoá (một hình dùng nhiều lần thì nhiều khoá); khoá không dùng trong khung này thì ẩn */
+    private sprs: { [key: string]: Sprite } = {};
+    private used: { [key: string]: boolean } = {};
+    /** mặt đất phối cảnh: nén dọc 0.42, hình con xoay trong mặt phẳng này thành elip đúng phối cảnh */
+    private groundNode: Node;
 
     constructor(parent: Node) {
         this.node = mkNode('Aura', parent);
         this.g = this.node.addComponent(Graphics);
         this.front = mkNode('AuraFront', parent);
         this.fg = this.front.addComponent(Graphics);
+        this.groundNode = mkNode('AuraGround', this.node, 0, FOOT);
+        this.groundNode.setScale(1, 0.42, 1);
         for (const r of REALMS) {
             this.cols1.push(hex(r.c1));
             this.cols2.push(hex(r.c2));
@@ -62,6 +76,13 @@ export class Aura {
     setPosition(x: number, y: number) {
         this.node.setPosition(x, y);
         this.front.setPosition(x, y);
+    }
+
+    /** phóng to cả 2 lớp (Tuyệt Kỹ phóng to nhân vật) */
+    setScale(k: number) {
+        if (this.node.scale.x === k) return;
+        this.node.setScale(k, k, 1);
+        this.front.setScale(k, k, 1);
     }
 
     private c(c: Color, a: number): Color {
@@ -93,24 +114,42 @@ export class Aura {
 
         // ---- mỗi cảnh giới một biểu hiện riêng (không cộng dồn) ----
         switch (realm) {
-            case 1: // Trúc Cơ: trận văn xoay dưới chân
-                this.dashedRing(g, 42, t * 1.2, c1, 190, 10);
-                this.dashedRing(g, 30, -t * 0.8, c2, 120, 6);
+            case 0: // Luyện Khí: vòng linh khí xoáy (hình riêng), hạt linh khí bên dưới
+                this.groundSpr('khi', 'aura_0', 104, t * 25, 170 + 40 * pulse);
+                break;
+            case 1: // Trúc Cơ: trận văn xoay dưới chân, hai vòng ngược chiều
+                if (!this.groundSpr('tran', 'aura_1', 118, t * 40, 230)) {
+                    this.dashedRing(g, 42, t * 1.2, c1, 190, 10);
+                    this.dashedRing(g, 30, -t * 0.8, c2, 120, 6);
+                } else this.groundSpr('tran2', 'aura_1', 76, -t * 60, 150);
                 break;
             case 2: // Kết Đan: kim đan bay quanh kéo vệt sáng
                 this.goldenCores(g, fg, t, c1, c2);
                 break;
             case 4: // Hoá Thần: vòng linh hoả
-                this.flameWreath(g, t, realm, c1, c2, true);
+                if (!this.flameSprites(t, realm)) this.flameWreath(g, t, realm, c1, c2, true);
                 break;
             case 5: // Luyện Hư: bát quái + gợn sóng không gian (tàn ảnh: Avatar)
-                this.bagua(g, t, realm, c1, c2);
+                if (!this.groundSpr('batquai', 'aura_5', 124, t * 28, 220)) this.bagua(g, t, realm, c1, c2);
                 this.updateRipples(g, dt, realm, c1, c2);
                 break;
-            case 7: // Đại Thừa: toà sen + hào quang mặt trời
-                this.lotus(g, t, c1, c2);
-                this.sunHalo(g, t, realm, c1, c2);
+            case 7: { // Đại Thừa: toà sen + hào quang mặt trời
+                // hình sen vẽ nhìn ngang: đứng dưới chân như toà sen nâng người, không nằm phẳng trên đất
+                const sen = this.spr('sen', 'aura_7_sen', this.node, 88);
+                if (sen) {
+                    const br = 1 + 0.04 * Math.sin(t * 2);
+                    sen.node.setPosition(0, FOOT + 10);
+                    sen.node.setScale(br, br, 1);
+                    sen.color = this.tmp.set(255, 255, 255, 235);
+                } else this.lotus(g, t, c1, c2);
+                const halo = this.spr('halo', 'aura_7_halo', this.node, 80);
+                if (halo) {
+                    halo.node.setPosition(0, 30);
+                    halo.node.angle = t * 20;
+                    halo.color = this.tmp.set(255, 255, 255, 200 + 40 * pulse);
+                } else this.sunHalo(g, t, realm, c1, c2);
                 break;
+            }
         }
         if (realm !== 2) this.trail.length = 0;
         if (realm !== 5) this.ripples.length = 0;
@@ -119,11 +158,56 @@ export class Aura {
         this.updateMotes(g, dt, realm, c1, c2);
 
         // ---- lớp trước nhân vật ----
-        if (realm === 4) this.flameWreath(fg, t, realm, c1, c2, false);
+        if (realm === 4 && !Sprites.has('aura_4_0')) this.flameWreath(fg, t, realm, c1, c2, false); // có hình riêng thì flameSprites đã vẽ cả nửa trước
         if (realm === 7) this.updatePetals(fg, dt, c2);
         else this.petals.length = 0;
         if (realm === 8) this.storm(fg, dt, t, c1, c2);
-        else { this.bolts.length = 0; this.flashT = 0; }
+        else { this.bolts.length = 0; this.flashT = 0; if (this.cloudNode) this.cloudNode.active = false; }
+        // ẩn sprite aura không dùng trong khung này (vd. vừa lên cảnh giới mới)
+        for (const k in this.sprs) {
+            if (!this.used[k]) this.sprs[k].node.active = false;
+        }
+        this.used = {};
+    }
+
+    /** sprite aura theo khoá; null nếu atlas chưa có hình (khi đó vẽ bằng code) */
+    private spr(key: string, frame: string, layer: Node, size: number): Sprite | null {
+        if (!Sprites.has(frame)) return null;
+        let s = this.sprs[key];
+        if (!s) s = this.sprs[key] = Sprites.make(layer, frame, size, size);
+        if (s.node.parent !== layer) s.node.setParent(layer);
+        Sprites.set(s, frame);
+        s.node.active = true;
+        this.used[key] = true;
+        return s;
+    }
+
+    /** hình trận / vòng nằm trên mặt đất dưới chân, xoay rot độ trong mặt phẳng đất */
+    private groundSpr(key: string, frame: string, size: number, rot: number, alpha: number, sc = 1): boolean {
+        const s = this.spr(key, frame, this.groundNode, size);
+        if (!s) return false;
+        s.node.setPosition(0, 0);
+        s.node.angle = rot;
+        s.node.setScale(sc, sc, 1);
+        s.color = this.tmp.set(255, 255, 255, alpha);
+        return true;
+    }
+
+    /** Hoá Thần bằng hình riêng: 14 lưỡi lửa (dải aura_4_0..3) quanh chân, nửa trước đè lên người */
+    private flameSprites(t: number, realm: number): boolean {
+        if (!Sprites.has('aura_4_0')) return false;
+        const n = 14, R = 34 + realm * 2;
+        for (let i = 0; i < n; i++) {
+            const a = i * TAU / n + t * 0.6, sy = Math.sin(a);
+            const front = sy <= 0; // nửa dưới quỹ đạo = gần người xem
+            const fl = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.1);
+            const s = this.spr('lua' + i, 'aura_4_' + (Math.floor(t * 10 + i * 1.7) % 4), front ? this.front : this.node, 26);
+            if (!s) return false;
+            s.node.setPosition(Math.cos(a) * R, FOOT + sy * R * 0.42 + 11 * fl);
+            s.node.setScale(1, fl, 1);
+            s.color = this.tmp.set(255, 255, 255, 235);
+        }
+        return true;
     }
 
     // =====================================================================
@@ -319,6 +403,13 @@ export class Aura {
                     g.fill();
                 }
             }
+            const dan = this.spr('dan' + i, 'aura_2', gr === fg ? this.front : this.node, 20);
+            if (dan) {
+                dan.node.setPosition(x, y);
+                gr.fillColor = this.c(c1, 60);
+                gr.circle(x, y, 11 * size); gr.fill(); // quầng mờ sau viên đan
+                continue;
+            }
             gr.fillColor = this.c(c1, 80);
             gr.circle(x, y, 9 * size); gr.fill();
             gr.fillColor = this.c(c1, 220);
@@ -354,23 +445,42 @@ export class Aura {
     }
 
     /** mây kiếp xoáy trên đầu, chốc chốc giáng sét thẳng xuống người; lôi điện quấn thân */
-    private storm(fg: Graphics, dt: number, t: number, c1: Color, c2: Color) {
-        const cy = this.compact ? 72 : 112;
-        // mây kiếp: nhiều cụm xám tối xoay quanh, loé sáng khi có sét
-        const flash = this.flashT > 0 ? this.flashT / 0.25 : 0;
-        for (let i = 0; i < 9; i++) {
-            const a = t * 0.4 + i * TAU / 9;
-            const x = Math.cos(a) * 44, y = cy + Math.sin(a) * 9;
-            const r = 20 + 6 * Math.sin(t * 1.3 + i * 1.7);
-            this.tmp.set(40 + 150 * flash, 42 + 150 * flash, 60 + 140 * flash, 175);
-            fg.fillColor = this.tmp;
-            fg.circle(x, y, r);
-            fg.fill();
+    /** tạo lần đầu: bóng đen dưới mây + 9 cụm khói pixel (sprite từ atlas) */
+    private ensureClouds() {
+        if (this.cloudNode || !Sprites.has('fx_smoke_3')) return;
+        this.cloudNode = mkNode('Storm', this.front);
+        this.cloudBase = Sprites.make(this.cloudNode, 'fx_shadow', 120, 46);
+        // có hình mây kiếp riêng: 4 đám mây lớn trôi quanh; chưa có: 9 cụm khói nhỏ
+        const own = Sprites.has('aura_8');
+        for (let i = 0; i < (own ? 4 : 9); i++) {
+            this.clouds.push(Sprites.make(this.cloudNode, own ? 'aura_8' : i % 3 === 0 ? 'fx_smoke_2' : 'fx_smoke_3', own ? 84 : 56, own ? 84 : 56));
         }
-        this.tmp.set(25, 25, 40, 200);
-        fg.fillColor = this.tmp;
-        fg.ellipse(0, cy - 4, 40, 14);
-        fg.fill();
+    }
+
+    private storm(fg: Graphics, dt: number, t: number, c1: Color, c2: Color) {
+        // sét Độ Kiếp dùng tông tím-trắng, khác sét vàng-xanh của Thiên Lôi Kiếm Quyết
+        c1 = KIEP_HOT; c2 = KIEP_COL;
+        const cy = this.compact ? 72 : 112;
+        // mây kiếp: nhiều cụm khói pixel xám tím xoay quanh, loé sáng khi có sét
+        const flash = this.flashT > 0 ? this.flashT / 0.25 : 0;
+        this.ensureClouds();
+        if (this.cloudNode) {
+            this.cloudNode.active = true;
+            this.cloudBase!.node.setPosition(0, cy - 4);
+            this.cloudBase!.color = this.tmp.set(30, 22, 50, 200);
+            const N = this.clouds.length;
+            for (let i = 0; i < N; i++) {
+                const a = t * 0.4 + i * TAU / N;
+                const x = Math.cos(a) * (N < 9 ? 36 : 44), y = cy + Math.sin(a) * 9;
+                const r = 20 + 6 * Math.sin(t * 1.3 + i * 1.7);
+                const sp = this.clouds[i];
+                sp.node.setPosition(x, y);
+                sp.node.setScale(r / 20, r / 20, 1);
+                // hình riêng đã có màu mây kiếp: chỉ sáng lên khi sét; cụm khói cũ thì nhuộm tím
+                if (N < 9) sp.color = this.tmp.set(150 + 105 * flash, 150 + 105 * flash, 160 + 95 * flash, 235);
+                else sp.color = this.tmp.set(50 + 170 * flash, 36 + 110 * flash, 80 + 170 * flash, 230);
+            }
+        }
         // tia chớp nhỏ trong mây
         if (Math.random() < dt * 6) this.addBolt(-30 + Math.random() * 60, cy, -30 + Math.random() * 60, cy - 6, 3, false);
         // sét giáng xuống người

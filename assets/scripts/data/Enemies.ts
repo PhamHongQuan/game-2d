@@ -77,6 +77,9 @@ export const REALM_BOSSES: EnemyDef[] = [
     REALM_BOSS({ id: 'boss_phuong', name: 'Cốt Long Đại Thừa', shape: 'tiger', hp: 6500, speed: 100, dmg: 44, radius: 42, xp: 500,
         c1: '#5a9ad0', c2: '#1a2a4a', sprite: 'boss_bone_dragon', size: 244, bossKind: 'blood', realm: 7,
         desc: 'Cự long chết từ thượng cổ, xác khô vẫn còn mang đạo pháp đại thành. Gai xương trồi lên thành ba hàng về phía kẻ địch, và mở xoáy tử khí hút người lại gần rồi nổ vòng cốt châu.' }),
+    REALM_BOSS({ id: 'boss_thien_loi', name: 'Lôi Hống Ma Tôn', shape: 'tiger', hp: 7800, speed: 96, dmg: 48, radius: 44, xp: 600,
+        c1: '#b08cff', c2: '#1e1438', sprite: 'boss_balrog', tint: '#9a7cff', size: 256, bossKind: 'beast', realm: 8,
+        desc: 'Ma tôn mang tàn lôi của Cửu Trọng Thiên Kiếp, thân quấn tia sét tím. Bắt liên hoàn ba đạo thiên lôi theo người chơi, rồi bủa một vòng lôi quanh mình chỉ chừa vài khe hở để né.' }),
 ];
 
 export const ALL_BOSSES: EnemyDef[] = [...REALM_BOSSES, FINAL_BOSS];
@@ -97,6 +100,7 @@ export const BOSS_SKILLS: { [id: string]: string[] } = {
     boss_bang: ['venom', 'fangs'],
     boss_long: ['twinSpin', 'tideCross'],
     boss_phuong: ['boneSpikes', 'soulVortex'],
+    boss_thien_loi: ['thunderChain', 'thunderRing'],
 };
 export const BOSS_SKILL_NAME: { [k: string]: string } = {
     fireRing: 'Hoả Châu Hoàn', hellCircle: 'Hoả Ngục Trận',
@@ -107,4 +111,5 @@ export const BOSS_SKILL_NAME: { [k: string]: string } = {
     venom: 'Vạn Độc Phún Vụ', fangs: 'Độc Nha Liên Xạ',
     twinSpin: 'Song Long Hồi Toàn', tideCross: 'Thuỷ Long Thập Tự',
     boneSpikes: 'Cốt Thứ Liên Hoàn', soulVortex: 'Tử Khí Hấp Hồn',
+    thunderChain: 'Thiên Lôi Liên Hoàn', thunderRing: 'Lôi Vòng Phong Toả',
 };

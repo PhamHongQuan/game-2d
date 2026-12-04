@@ -164,11 +164,11 @@ export class SelectScreen {
         const wkBest = Save.data.weekly.week === wk ? fmtTime(Save.data.weekly.time) : 'chưa có';
         // lưới ô kiểu Windows Phone (cột phải): 1 ô vuông lớn, 1 ô ngang, 2 ô vuông nhỏ
         const cx = w / 2 - 137, top = 200, u = 112, gp = 10, big = 2 * u + gp;
-        this.tile(cx, top - big / 2, big, big, 'THỬ THÁCH TUẦN', (Save.data.weekly.week === wk ? 'Kỷ lục ' + wkBest + '. ' : 'Chưa có kỷ lục. ') + 'Bản đồ cố định cả tuần', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawCalendar), 120, 26);
-        this.tile(cx, top - big - gp - u / 2, big, u, 'BẢNG XẾP HẠNG', '', '#2c4566', () => this.showComingSoon('Bảng xếp hạng'), iconDrawn(drawPodium), 72, 18);
+        this.tile(cx, top - big / 2, big, big, 'THỬ THÁCH TUẦN', (Save.data.weekly.week === wk ? 'Kỷ lục ' + wkBest + '. ' : 'Chưa có kỷ lục. ') + 'Bản đồ cố định cả tuần', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawSwords), 120, 26);
+        this.tileP(cx, top - big - gp - u / 2, big, u, 'BẢNG XẾP HẠNG', '', '#2c4566', () => this.showComingSoon('Bảng xếp hạng'), iconDrawn(drawPodium), 52, 15, false);
         const yRow = top - big - gp - u - gp - u / 2;
-        this.tile(cx - (u + gp) / 2, yRow, u, u, 'SHOP', '', '#6b4e22', () => this.showComingSoon('Shop'), iconDrawn(drawStore), 64, 15);
-        this.tile(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 64, 15);
+        this.tileP(cx - (u + gp) / 2, yRow, u, u, 'SHOP', '', '#6b4e22', () => this.showComingSoon('Shop'), iconDrawn(drawStore), 52, 15, false);
+        this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 52, 15, false);
         // luân hồi: bậc hiện tại và mức khó tăng thêm, dưới lưới
         const tier = tierOf();
         if (tier > 0) {
@@ -213,9 +213,9 @@ export class SelectScreen {
         const sh = 100; // ô nhỏ cao hơn để tên 2 dòng vẫn còn chỗ cho icon
         const y2 = -h / 2 + 14 + sh / 2, yW = y2 + sh / 2 + gp + 40;
         this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawSwords), 56, 22, true);
-        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconDrawn(drawPodium), 44, 13, false);
-        this.tileP(0, y2, sw, sh, 'BẢO LÂU', '', '#6b4e22', () => this.showComingSoon('Bảo lâu'), iconDrawn(drawStore), 44, 13, false);
-        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 44, 13, false);
+        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconDrawn(drawPodium), 52, 14, false);
+        this.tileP(0, y2, sw, sh, 'BẢO LÂU', '', '#6b4e22', () => this.showComingSoon('Bảo lâu'), iconDrawn(drawStore), 52, 14, false);
+        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 52, 14, false);
 
         const tier = tierOf();
         if (tier > 0) {

@@ -2,7 +2,7 @@ import { Node, AudioSource, AudioClip, resources, input, Input } from 'cc';
 import { Save } from './Save';
 
 /**
- * Âm thanh: Ninja Adventure Asset Pack (CC0) — assets/resources/audio/{sfx,music}.
+ * Âm thanh: assets/resources/audio/{sfx,music}. Tiếng tự tổng hợp: tools/make_sfx.py (còn lại: Ninja Adventure, CC0).
  * [âm lượng gốc, khoảng cách tối thiểu giữa 2 lần phát (giây)] — âm lượng đã được cân theo độ to thực của từng file.
  */
 const SFX: { [name: string]: [number, number] } = {

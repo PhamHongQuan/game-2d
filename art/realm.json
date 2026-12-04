@@ -1,0 +1,14 @@
+{
+  "_": "màu gốc Kiếm Tu: áo sáng, áo vừa, áo tối, nẹp, nẹp tối, nẹp sáng, tóc, tóc tối; mỗi dòng pal là 1 cảnh giới (1 Trúc Cơ .. 8 Độ Kiếp)",
+  "src": ["d8dce8", "9aa0b8", "5e6480", "3f88c8", "23508a", "7ec8f0", "2b2238", "3d3350"],
+  "pal": [
+    ["d8f0b0", "a8dc88", "5e9a5a", "2a5e3c", "1a3a28", "4a9a50", "2b2238", "3d3350"],
+    ["fff2b8", "f2cc62", "c08a28", "d8483a", "8a2430", "ff9070", "2b2238", "3d3350"],
+    ["e6d8ff", "c8a0f0", "8a5ad8", "4e2e88", "2b1a50", "f2cc62", "2b2238", "3d3350"],
+    ["ffd8c8", "ff9070", "d8483a", "8a2430", "4e1420", "f2cc62", "3a2626", "4e3030"],
+    ["e8f8ff", "c9f0ff", "7ec8f0", "23508a", "1a2e5a", "ffffff", "27324e", "3d4a6a"],
+    ["ffe6f4", "f2a0c8", "c0608e", "6a3c6a", "3b2a44", "f2cc62", "3b2a44", "5a3e60"],
+    ["ffffff", "e6e8f2", "b8bcd0", "f2cc62", "c08a28", "fff2b8", "c4c8de", "9aa0b8"],
+    ["fffaf0", "fff2b8", "e0c070", "6ab8ff", "3f88c8", "c9f0ff", "eef2ff", "c4c8de"]
+  ]
+}

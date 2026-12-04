@@ -140,6 +140,7 @@ export class Avatar {
         const k = this.realm;
         // Nguyên Anh trở lên: thân lơ lửng khỏi mặt đất
         const hover = k >= 3 ? 6 + Math.sin(t * 2.4) * 2.5 : 0;
+        const up = hover + this.lift; // độ cao của thân: nguyên anh, pháp tướng, quạt kiếm bay theo (Tuyệt Kỹ)
         const idle = moving ? 0 : Math.sin(t * 2) * 0.8;
         this.body.setPosition(0, idle + hover + this.lift);
         const s = Math.max(0.4, 1 - (hover + this.lift) * 0.025);
@@ -159,25 +160,32 @@ export class Avatar {
         // ---- nguyên anh: tiểu nhân trong suốt ngồi lơ lửng sau vai ----
         if (this.avatarSpirit.node.active) {
             const sp = this.avatarSpirit;
-            if (this.anim) Sprites.set(sp, this.anim[0][0]);
-            sp.node.setPosition(-26, 34 + hover + Math.sin(t * 2) * 3);
-            this.tmpC.set(Math.min(255, c1.r + 60), Math.min(255, c1.g + 60), Math.min(255, c1.b + 60), 150 + 40 * Math.sin(t * 3));
+            const own = Sprites.has('aura_3'); // hình nguyên anh riêng (art/AURA.md); chưa có thì dùng bóng nhân vật
+            if (own) Sprites.set(sp, 'aura_3');
+            else if (this.anim) Sprites.set(sp, this.anim[0][0]);
+            sp.node.setPosition(-26, 34 + up + Math.sin(t * 2) * 3);
+            if (own) this.tmpC.set(255, 255, 255, 190 + 40 * Math.sin(t * 3));
+            else this.tmpC.set(Math.min(255, c1.r + 60), Math.min(255, c1.g + 60), Math.min(255, c1.b + 60), 150 + 40 * Math.sin(t * 3));
             sp.color = this.tmpC;
         }
         // ---- pháp tướng: bóng khổng lồ sau lưng, thở nhịp nhàng ----
         if (this.giant.node.active) {
             const gs = this.giant;
-            if (this.anim) Sprites.set(gs, this.anim[dir][0]);
+            const own = Sprites.has('aura_6'); // hình pháp tướng riêng; chưa có thì phóng to bóng nhân vật
+            if (own) Sprites.set(gs, 'aura_6');
+            else if (this.anim) Sprites.set(gs, this.anim[dir][0]);
             const breath = Math.sin(t * 1.6);
-            const big = 1.5 * (1 + 0.03 * breath);
-            const gy = 8 + 32 * big * 0.55 + hover;
+            const big = (own ? 1.8 : 1.5) * (1 + 0.03 * breath);
+            const gy = 8 + 32 * big * 0.55 + up;
             gs.node.setScale(big, big, 1);
             gs.node.setPosition(0, gy);
             // thân: màu cảnh giới pha trắng, đục hơn để nhìn rõ hình người
-            this.tmpC.set(Math.min(255, c1.r + 40), Math.min(255, c1.g + 40), Math.min(255, c1.b + 40), 80 + 15 * breath);
+            if (own) this.tmpC.set(255, 255, 255, 150 + 20 * breath);
+            else this.tmpC.set(Math.min(255, c1.r + 40), Math.min(255, c1.g + 40), Math.min(255, c1.b + 40), 80 + 15 * breath);
             gs.color = this.tmpC;
             const gg = this.giantGlow;
-            if (gg) {
+            if (gg) gg.node.active = !own; // viền là bóng nhân vật: không hợp với hình pháp tướng riêng
+            if (gg && !own) {
                 if (this.glowAnim) Sprites.set(gg, this.glowAnim[dir][0]);
                 gg.node.setScale(big, big, 1);
                 gg.node.setPosition(0, gy);
@@ -193,7 +201,7 @@ export class Avatar {
             // quay lưng về màn hình (đi lên) thì kiếm ở trước thân
             const want = dir === 1 ? this.node.children.length - 1 : this.trail[TRAIL_N - 1].node.getSiblingIndex() + 1; // sau bóng, pháp tướng, tàn ảnh
             if (this.backSwords.getSiblingIndex() !== want) this.backSwords.setSiblingIndex(want);
-            this.backSwords.setPosition(0, hover);
+            this.backSwords.setPosition(0, up);
             for (let i = 0; i < cnt; i++) {
                 const tt = cnt === 1 ? 0 : (i / (cnt - 1) - 0.5) * 2;
                 const a = tt * 55 * Math.PI / 180;
