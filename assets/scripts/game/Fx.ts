@@ -12,9 +12,14 @@ export interface SprOpts {
     fadeIn?: number; // phần đời dùng để hiện dần (0..1)
     loop?: boolean; // lặp khung hình thay vì chạy 1 lượt
     fps?: number;
+    ground?: boolean; // nằm phẳng trên mặt đất (lớp `ground`, nén phối cảnh), xoay trong mặt phẳng đất
 }
 
+/** nén dọc của mặt đất phối cảnh (như Aura) */
+const FLAT = 0.42;
+
 interface SprFx {
+    ground: boolean;
     sp: Sprite; frames: string[]; x: number; y: number; size: number;
     t: number; life: number; rot: number; spin: number; s1: number;
     vx: number; vy: number; r: number; g: number; b: number;
@@ -47,6 +52,8 @@ export class Fx {
     parts: Particle[] = [];
     private tmp = new Color();
     private sprLayer: Node;
+    /** mặt đất phối cảnh cho hiệu ứng `ground` — Game đặt vào lớp dưới nhân vật nếu muốn (mặc định cùng cha) */
+    ground: Node;
     private sprs: SprFx[] = [];
     private sprPool: Sprite[] = [];
     private sprCount = 0;
@@ -54,6 +61,8 @@ export class Fx {
     constructor(parent: Node) {
         this.g = mkGfx('Fx', parent);
         this.sprLayer = mkNode('FxSprites', parent);
+        this.ground = mkNode('FxGround', parent);
+        this.ground.setScale(1, FLAT, 1);
     }
 
     /**
@@ -63,17 +72,19 @@ export class Fx {
     spr(frames: string | string[], x: number, y: number, size: number, life: number, o?: SprOpts): boolean {
         if (!Sprites.ready || this.sprCount >= MAX_SPR) return false;
         const fr = typeof frames === 'string' ? [frames] : frames;
+        const ground = !!(o && o.ground);
+        const layer = ground ? this.ground : this.sprLayer;
         let sp = this.sprPool.pop();
-        if (!sp) sp = Sprites.make(this.sprLayer, fr[0], size, size);
+        if (!sp) sp = Sprites.make(layer, fr[0], size, size);
         else {
             sp.node.active = true;
             Sprites.set(sp, fr[0]);
             sp.node.getComponent(UITransform)!.setContentSize(size, size);
         }
-        sp.node.setPosition(x, y);
+        if (sp.node.parent !== layer) sp.node.setParent(layer);
         const c = o && o.tint;
         this.sprs.push({
-            sp, frames: fr, x, y, size, t: 0, life,
+            ground, sp, frames: fr, x, y, size, t: 0, life,
             rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1,
             vx: o && o.vx || 0, vy: o && o.vy || 0,
             r: c ? c.r : 255, g: c ? c.g : 255, b: c ? c.b : 255,
@@ -91,7 +102,7 @@ export class Fx {
         if (fi !== f.fi) { f.fi = fi; Sprites.set(f.sp, f.frames[fi]); }
         const sc = 1 + (f.s1 - 1) * k;
         const node = f.sp.node;
-        node.setPosition(f.x, f.y);
+        node.setPosition(f.x, f.ground ? f.y / FLAT : f.y); // lớp đất bị nén dọc: bù lại để đứng đúng toạ độ thế giới
         node.setScale(sc, sc, 1);
         node.angle = f.rot + f.spin * f.t;
         let a = k > 0.6 ? (1 - k) / 0.4 : 1;

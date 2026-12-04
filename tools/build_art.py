@@ -54,7 +54,9 @@ NEW = set()  # khung đã có hình mới
 NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16, 'aura_5': 64,
             'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8': 48,
             # hình riêng công pháp (art/CONG_PHAP.md)
-            'skill_kiem_vuc': 96, 'skill_loi_tia': 32, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12}
+            'skill_kiem_vuc': 96, 'skill_loi_tia': 32, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
+            # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
+            'breakthrough': 128}
 
 
 def side_of(name):
@@ -148,6 +150,10 @@ for fname, sh in load('strips'):
 for name, im in load('single'):
     # tư thế nhân vật (từ slice_sheet.py) đã nằm đúng ô như khung đi bộ: giữ nguyên, không cắt sát
     put(name, pixelize(im, side_of(name), fit=not name.startswith('char_'), bottom=name.startswith(('decor_', 'poi_'))))
+
+# hình đột phá cảnh giới: ảnh to (art/aura/breakthrough_N.png) ép pixel + palette vào atlas như mọi hình đơn
+for name, im in load('aura'):
+    put(name, pixelize(im, side_of(name), fit=True))
 
 
 # ---------------- Kiếm Tu: 8 cảnh giới đổi màu + viền sáng, sinh từ hình gốc mới ----------------

@@ -358,6 +358,7 @@ export class Game implements GameApi {
         this.overlay = mkNode('Overlay', this.root);
 
         this.aura = new Aura(this.auraLayer);
+        this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
         this.avatar = Avatar.create(this.playerNode, char.id);
@@ -763,12 +764,26 @@ export class Game implements GameApi {
         this.levelUpDelay = 1.1;
         this.shake(10);
         const px = this.px, py = this.py;
-        this.fx.ring(px, py, 20, 360, c, 0.8, 10);
-        this.fx.ring(px, py, 10, 220, WHITE, 0.6, 6);
+        // hào quang đột phá: hình riêng mỗi cảnh giới (art/aura/breakthrough_<cảnh giới>.png) loé ra, xoay rồi tan, không kèm vòng tròn chung;
+        // chưa có hình thì dùng bộ vòng tròn đồng tâm + phù văn như cũ
+        const bt = 'breakthrough_' + this.realm;
+        if (Sprites.has(bt)) {
+            const r = this.realm;
+            if (r === 1 || r === 4 || r === 5) { // trận văn, vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
+                this.fx.spr(bt, px, py - 20, 200, 1.4, { s1: 1.8, spin: 40, fadeIn: 0.15, ground: true });
+            } else if (r === 8) { // mây kiếp: trên đầu
+                this.fx.spr(bt, px, py + 110, 180, 1.4, { s1: 1.5, fadeIn: 0.15 });
+            } else { // kim đan xoay quanh người; nguyên anh, pháp tướng, toà sen dựng đứng
+                this.fx.spr(bt, px, py + 8, 200, 1.4, { s1: 1.8, spin: r === 2 ? 30 : 0, fadeIn: 0.15 });
+            }
+        } else {
+            this.fx.ring(px, py, 20, 360, c, 0.8, 10);
+            this.fx.ring(px, py, 10, 220, WHITE, 0.6, 6);
+            this.fx.spr(CIRCLE, px, py + 4, 160, 0.7, { s1: 4, tint: c });
+            this.fx.spr(RUNEBURST, px, py + 8, 192, 1.0, { s1: 1.5 });
+            this.fx.spr(AURA_UP, px, py + 30, 160, 0.9, { tint: c });
+        }
         this.fx.burst(px, py, c, 40, 380, 4, 1.0);
-        this.fx.spr(CIRCLE, px, py + 4, 160, 0.7, { s1: 4, tint: c });
-        this.fx.spr(RUNEBURST, px, py + 8, 192, 1.0, { s1: 1.5 });
-        this.fx.spr(AURA_UP, px, py + 30, 160, 0.9, { tint: c });
         // thiên kiếp giáng xuống từ Kết Đan trở lên
         if (this.realm >= 2) {
             const bc = hex('#e6f2ff');

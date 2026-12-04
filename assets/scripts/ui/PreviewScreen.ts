@@ -7,6 +7,7 @@ import { Aura } from '../game/Aura';
 import { Avatar } from '../game/Avatar';
 import { Fx } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
+import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, skillIcon } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 
@@ -544,6 +545,7 @@ export class PreviewScreen implements GameApi {
         if (crit) dmg *= 2;
         dmg = Math.max(1, Math.round(dmg * (0.9 + Math.random() * 0.2)));
         e.flashT = 0.1;
+        Audio.play('hit'); // như Game.damageEnemy: Hộ Thể và các chiêu đánh trúng không tự phát tiếng
         e.kx += kx * 0.6;
         e.ky += ky * 0.6;
         this.fx.spr(SPARK, e.x + (Math.random() - 0.5) * e.radius, e.y + (Math.random() - 0.5) * e.radius, crit ? 64 : 32, 0.2);
@@ -680,6 +682,7 @@ export class PreviewScreen implements GameApi {
         const ease = (k: number) => k * k * (3 - 2 * k);
         const tier = this.level - 1, av = this.avatar, fx = this.fx;
         const tint = ULT_TINT[tier];
+        if (T0 === 0) Audio.play('breakthrough'); // âm thanh theo đúng các mốc của Game.updateUlt
         // ---- động tác nhân vật ----
         let lift = 0;
         if (T < U_RAISE) { av?.act('jmp', 0.1); lift = -3 * Math.sin(T / U_RAISE * Math.PI); }
@@ -713,7 +716,7 @@ export class PreviewScreen implements GameApi {
                 fx.particle(Math.cos(a) * r, hy + Math.sin(a) * r, -Math.cos(a) * r * 6, -Math.sin(a) * r * 6, 0.16, 3, Math.random() < 0.5 ? ULT_BLUE : ULT_GOLD, 0);
             }
         }
-        if (passed(U_RAISE + 0.25)) { this.ultTitle.node.active = this.ultSub.node.active = true; this.shake(5); }
+        if (passed(U_RAISE + 0.25)) { this.ultTitle.node.active = this.ultSub.node.active = true; this.shake(5); Audio.play('slash'); }
         if (passed(U_LAUNCH)) {
             if (this.ultHeld) { this.ultHeld.node.destroy(); this.ultHeld = null; }
             const hy = (8 + lift + 70) * big;
@@ -722,6 +725,7 @@ export class PreviewScreen implements GameApi {
             fx.ring(0, hy, 10, 200, ULT_GOLD, 0.45, 6);
             this.ultFlash = 0.25;
             this.shake(10);
+            Audio.play('lightning');
         }
         // ---- mưa kiếm: số thanh theo tầng (bằng nửa trong trận vì sân nhỏ) ----
         const hw = this.aW / 2 / this.zm - 20, hh = this.aH / 2 / this.zm - 20;
@@ -750,7 +754,7 @@ export class PreviewScreen implements GameApi {
             fx.spr('proj_sword', x, y + 22, 52, 0.45, { rot: 180, tint });
             fx.spr(SPARK, x, y, 48, 0.2);
             fx.ring(x, y, 4, 40, ULT_BLUE, 0.25, 2);
-            if (Math.random() < 0.25) this.shake(3);
+            if (Math.random() < 0.25) { this.shake(3); Audio.play('impact', 0.5); }
         }
         // ---- cự kiếm giáng vào một tượng đá ----
         if (passed(U_DIVE)) {
@@ -759,11 +763,14 @@ export class PreviewScreen implements GameApi {
             const V = 2600, fall = U_IMPACT - U_DIVE;
             if (Sprites.has('proj_bigsword')) fx.spr('proj_bigsword', this.ultTx, this.ultTy + 64 + V * fall, 288, fall, { rot: 180, vy: -V, tint: ULT_GOLD });
             fx.streak(this.ultTx, this.ultTy + 900, this.ultTx, this.ultTy + 80, ULT_GOLD, fall + 0.1, 14);
+            Audio.play('slash');
         }
         if (passed(U_IMPACT)) {
             const tx = this.ultTx, ty = this.ultTy;
             this.ultFlash = 0.35;
             this.shake(18);
+            Audio.play('bossdie');
+            Audio.play('thunder');
             if (Sprites.has('proj_bigsword')) fx.spr('proj_bigsword', tx, ty + 120, 288, 1.4, { rot: 180, tint: ULT_GOLD });
             fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10);
             fx.ring(tx, ty, 10, 320, WHITE, 0.45, 6);
