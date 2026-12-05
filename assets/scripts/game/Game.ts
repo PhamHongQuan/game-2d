@@ -923,7 +923,7 @@ export class Game implements GameApi {
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai hơn
         const e: Enemy = {
             id: this.enemyId++, def, node: parts.node, body: parts.body, flash: parts.flash, ring: parts.ring, bar: parts.bar, sprite: parts.sprite, tint,
-            x, y, kx: 0, ky: 0, dir: 0, animT: Math.random(),
+            x, y, kx: 0, ky: 0, dir: 0, face: x < this.px ? 1 : -1, faceT: 0, animT: Math.random(),
             hp, maxHp: hp, dmg: def.dmg * dmgScale * (elite ? 1.5 : 1),
             speed: def.speed * (elite ? 0.9 : 1) * (0.92 + Math.random() * 0.16),
             radius: def.radius * sc,
@@ -1751,21 +1751,33 @@ export class Game implements GameApi {
     /** hoạt ảnh quái: 4 hướng nếu có, dải khung (boss) nếu có, không thì lật trái/phải */
     private animateEnemy(e: Enemy, mx: number, my: number, dt: number) {
         e.animT += dt * (e.slowT > 0 ? 0.6 : 1);
-        if (e.boss) this.animateBoss(e, mx, my);
+        this.faceEnemy(e, mx, dt);
+        const da = e.def.sprite ? Sprites.dirAnim(e.def.sprite) : null;
         if (e.sprite && e.def.sprite) {
-            const da = Sprites.dirAnim(e.def.sprite);
             if (da) {
-                e.dir = Sprites.dirOf(mx, my, e.dir);
+                const d = Sprites.dirOf(mx, my, e.dir);
+                // trái/phải lấy theo hướng nhìn đã có trễ, khỏi rung khi mục tiêu gần trục dọc
+                e.dir = d === 2 || d === 3 ? (e.face < 0 ? 2 : 3) : d;
                 Sprites.set(e.sprite, da[e.dir][Math.floor(e.animT * WALK_FPS) % 4]);
-                return;
+            } else {
+                const st = Sprites.strip(e.def.sprite);
+                if (st) Sprites.set(e.sprite, st[Math.floor(e.animT * 10) % st.length]);
             }
-            const st = Sprites.strip(e.def.sprite);
-            if (st) Sprites.set(e.sprite, st[Math.floor(e.animT * 10) % st.length]);
         }
-        if (!e.boss && Math.abs(mx) > 0.05) {
-            const right = mx > 0 ? 1 : -1;
-            e.body.setScale(e.def.facesLeft ? -right : right, 1, 1);
-        }
+        if (e.boss) this.animateBoss(e, mx, my, !!da);
+        else if (!da) e.body.setScale(e.def.facesLeft ? -e.face : e.face, 1, 1);
+    }
+
+    /**
+     * Lật trái/phải có trễ: khi mục tiêu gần như thẳng trên/dưới, mx dao động quanh 0 làm quái
+     * quay qua quay lại mỗi khung hình. Chỉ đổi hướng khi lệch rõ và giữ đủ lâu.
+     */
+    private faceEnemy(e: Enemy, mx: number, dt: number) {
+        if (Math.abs(mx) < 0.12) { e.faceT = 0; return; }
+        const want = mx > 0 ? 1 : -1;
+        if (want === e.face) { e.faceT = 0; return; }
+        e.faceT += dt;
+        if (e.faceT >= 0.15) { e.face = want; e.faceT = 0; }
     }
 
     /**
@@ -1773,22 +1785,17 @@ export class Game implements GameApi {
      * gồng người trước khi bắn rồi bật lên lúc nhả chiêu, chồm người khi lao tới, giật lùi khi trúng đòn.
      * Co giãn lấy chân làm gốc để boss không bị "trôi" khỏi mặt đất.
      */
-    private animateBoss(e: Enemy, mx: number, my: number) {
+    private animateBoss(e: Enemy, mx: number, my: number, walks: boolean) {
         const t = e.animT, mv = Math.min(1, Math.sqrt(mx * mx + my * my));
         // boss có hoạt ảnh đi 4 hướng thì hình đã tự quay mặt và tự bước: không lật, không lắc lư giả
-        const walks = !!(e.def.sprite && Sprites.dirAnim(e.def.sprite));
-        let face = walks ? 1 : e.body.scale.x < 0 ? -1 : 1;
-        if (!walks && Math.abs(mx) > 0.05) {
-            const right = mx > 0 ? 1 : -1;
-            face = e.def.facesLeft ? -right : right;
-        }
+        const face = walks ? 1 : e.def.facesLeft ? -e.face : e.face;
         // thở: phồng lên thì hẹp lại
         const br = Math.sin(t * 2.2);
         let sx = 1 - 0.025 * br, sy = 1 + 0.04 * br;
         let y = Math.sin(t * 2.5) * 3, ang = 0;
         if (e.dashT > 0) {
             // lao tới: chồm người về phía trước, kéo dài thân
-            ang = -13 * (mx >= 0 ? 1 : -1);
+            ang = -13 * e.face;
             sx *= 1.14; sy *= 0.9;
         } else if (mv > 0.1 && !walks) {
             // bước đi nặng nề: nhún, lắc lư, mỗi bước nén thân xuống
@@ -1972,8 +1979,9 @@ export class Game implements GameApi {
                 this.fx.spr(CIRCLE, x, y, 256, 1.0, { s1: 4, tint: HEART_COL });
                 for (let i = 0; i < 6; i++) this.fx.spr(ROCK, x + (Math.random() - 0.5) * 200, y + (Math.random() - 0.5) * 200, 192, 1.0);
                 // hồn Tâm Ma phình ra rồi tan vào hư không
-                const frame = Sprites.strip(e.def.sprite || '');
-                if (frame) this.fx.spr(frame[0], x, y + e.def.size * 0.1, e.def.size * 1.25, 1.4, { s1: 2.6, tint: HEART_COL });
+                const da = e.def.sprite ? Sprites.dirAnim(e.def.sprite) : null;
+                const frames = da ? [da[e.dir][0]] : Sprites.strip(e.def.sprite || '');
+                if (frames) this.fx.spr(frames[0], x, y + e.def.size * 0.1, e.def.size * 1.25, 1.4, { s1: 2.6, tint: HEART_COL });
                 // trả hình Tâm Ma về kho
                 e.node.active = false;
                 e.node.setScale(1, 1, 1);

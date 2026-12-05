@@ -52,7 +52,7 @@ export const FINAL_BOSS: EnemyDef = {
     desc: 'Tâm ma của chính người tu đạo, hiện hình lúc độ kiếp thành một quỷ tướng song đao khổng lồ. Ba giai đoạn: song đao trảm, thiên lôi, phân thân, Ma Vực thu hồn, thuấn ảnh sát và bát phương đao vực. Trảm được nó mới phi thăng.',
 };
 
-/** Mỗi cảnh giới một Yêu Vương riêng, hình có hoạt ảnh đi 4 hướng từ Stendhal (xem CREDITS.md). */
+/** Mỗi cảnh giới một Yêu Vương riêng, hình có hoạt ảnh đi 4 hướng từ art/boss. */
 const REALM_BOSS = (d: Omit<EnemyDef, 'minTime' | 'weight' | 'flying'>): EnemyDef =>
     ({ minTime: 0, weight: 0, flying: true, size: 192, ...d });
 
@@ -63,10 +63,10 @@ export const REALM_BOSSES: EnemyDef[] = [
         c1: '#8a8aa8', c2: '#14141e', sprite: 'boss_black_death', size: 256, bossKind: 'beast', realm: 2,
         desc: 'Tử thần áo đen tay cầm lưỡi hái, dưới mũ trùm không có mặt, chỉ có bóng tối. Quét lưỡi hái hình quạt, rồi tan vào khói, hiện ra cạnh kẻ địch và lao tới gặt hồn.' }),
     REALM_BOSS({ id: 'boss_tuho', name: 'Bạch Cốt Ma Tôn', shape: 'tiger', hp: 2800, speed: 90, dmg: 26, radius: 40, xp: 220,
-        c1: '#e05a5a', c2: '#3a0e0e', sprite: 'boss_high_lich', size: 186, bossKind: 'blood', realm: 3,
+        c1: '#e05a5a', c2: '#3a0e0e', sprite: 'boss_high_lich', size: 256, bossKind: 'blood', realm: 3,
         desc: 'Ma tôn chỉ còn bộ xương, đầu đội vương miện, áo choàng nhuốm máu, luyện hồn người làm pháp khí. Gọi Cương Thi đội đất chui lên vây quanh và bắn huyết châu xoắn ốc.' }),
     REALM_BOSS({ id: 'boss_lan', name: 'Ngưu Ma Vương', shape: 'tiger', hp: 3500, speed: 84, dmg: 30, radius: 44, xp: 280,
-        c1: '#4a6ad0', c2: '#141e3a', sprite: 'boss_mino_king', size: 192, bossKind: 'beast', realm: 4,
+        c1: '#4a6ad0', c2: '#141e3a', sprite: 'boss_mino_king', size: 256, bossKind: 'beast', realm: 4,
         desc: 'Ngưu ma sừng trắng, da xanh như sắt nguội, khoác giáp vương giả, to như núi. Dậm chân làm rung chuyển cả vùng quanh mình, và húc ba lần liên tiếp, mỗi lần ngắm lại.' }),
     REALM_BOSS({ id: 'boss_bang', name: 'Vạn Xà Ma Vương', shape: 'tiger', hp: 4300, speed: 96, dmg: 34, radius: 42, xp: 340,
         c1: '#3a8ad0', c2: '#0e1e3a', sprite: 'boss_king_cobra', size: 240, bossKind: 'blood', realm: 5,
@@ -78,7 +78,7 @@ export const REALM_BOSSES: EnemyDef[] = [
         c1: '#5a9ad0', c2: '#1a2a4a', sprite: 'boss_bone_dragon', size: 244, bossKind: 'blood', realm: 7,
         desc: 'Cự long chết từ thượng cổ, xác khô vẫn còn mang đạo pháp đại thành. Gai xương trồi lên thành ba hàng về phía kẻ địch, và mở xoáy tử khí hút người lại gần rồi nổ vòng cốt châu.' }),
     REALM_BOSS({ id: 'boss_thien_loi', name: 'Lôi Hống Ma Tôn', shape: 'tiger', hp: 7800, speed: 96, dmg: 48, radius: 44, xp: 600,
-        c1: '#b08cff', c2: '#1e1438', sprite: 'boss_balrog', tint: '#9a7cff', size: 256, bossKind: 'beast', realm: 8,
+        c1: '#b08cff', c2: '#1e1438', sprite: 'boss_loi_hong', size: 256, bossKind: 'beast', realm: 8,
         desc: 'Ma tôn mang tàn lôi của Cửu Trọng Thiên Kiếp, thân quấn tia sét tím. Bắt liên hoàn ba đạo thiên lôi theo người chơi, rồi bủa một vòng lôi quanh mình chỉ chừa vài khe hở để né.' }),
 ];
 

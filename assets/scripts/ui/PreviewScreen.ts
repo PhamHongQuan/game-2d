@@ -381,7 +381,7 @@ export class PreviewScreen implements GameApi {
         const sp = Sprites.has('mon_thach') ? Sprites.make(body, 'mon_thach', 72, 72, 0, 6) : null;
         const d = {
             id: this.dummyId++, def: null as any, node, body, flash: body, ring: body, bar: null as any, sprite: sp,
-            dir: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 1e9, dmg: 0, speed: 0, radius: 24, xp: 0,
+            dir: 0, face: 1, faceT: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 1e9, dmg: 0, speed: 0, radius: 24, xp: 0,
             alive: true, elite: false, boss: false, flashT: 0, slowT: 0, slowMul: 1, atkT: 0, shootT: 0,
             dashT: 0, dashCd: 0, dashX: 0, dashY: 0, hitT: {}, hx: x, hy: y,
         } as Dummy;

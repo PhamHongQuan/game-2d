@@ -27,6 +27,8 @@ export interface Enemy {
     sprite: Sprite | null; // null = đang dùng hình vẽ bằng code
     tint?: Color; // màu gốc của sprite (Yêu Vương nhuộm màu); không có = trắng
     dir: number; // hướng hoạt ảnh 0 xuống, 1 lên, 2 trái, 3 phải
+    face: number; // hướng nhìn trái/phải thật: 1 phải, -1 trái
+    faceT: number; // thời gian đang giữ hướng ngược, chống lật liên tục
     animT: number;
     x: number;
     y: number;
