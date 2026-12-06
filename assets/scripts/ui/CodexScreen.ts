@@ -30,7 +30,7 @@ const DROPS: Entry[] = [
     { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Lá bùa tụ linh. Nhặt được thì toàn bộ linh thạch trên bản đồ tự bay về phía người chơi.', info: ['Hút mọi linh thạch'] },
     { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
     { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
-    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Tăng vĩnh viễn 10 sinh lực tối đa trong ván.', info: ['+10 sinh lực tối đa'] },
+    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Tăng vĩnh viễn 10 điểm sinh lực gốc, máu nhận thêm nhân theo cảnh giới.', info: ['+10 sinh lực gốc, nhân theo cảnh giới'] },
 ];
 
 function mmss(sec: number): string {
@@ -111,11 +111,12 @@ export class CodexScreen {
     // màn hình dọc: lưới 4 cột ở trên, chi tiết ở dưới
     private P = false;
     private cols = 3;
+    private bossSel = 0;
     private pad = 14;
     private cellH = 132;
     private cellW = 0;
 
-    constructor(parent: Node, w: number, h: number, realm: number, onClose: () => void) {
+    constructor(parent: Node, w: number, h: number, realm: number, prevBossAlive: boolean, onClose: () => void) {
         this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
         this.root.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const bg = mkGfx('Bg', this.root);
@@ -126,9 +127,11 @@ export class CodexScreen {
         this.P = P;
 
         const mons = ENEMIES.slice().sort((a, b) => a.minTime - b.minTime).map(d => monsterEntry(d, false));
-        // chỉ hiện Yêu Vương của cảnh giới đang đứng; Độ Kiếp thì là Tâm Ma
-        const bossList = realm >= REALMS.length - 1 ? [FINAL_BOSS] : REALM_BOSSES.filter(d => d.realm === realm);
-        const bosses = bossList.map(d => monsterEntry(d, true));
+        // Yêu Vương của cảnh giới hiện tại; nếu Yêu Vương cảnh trước chưa bị diệt thì hiện thêm con đó
+        const bosses: Entry[] = [];
+        if (realm > 0 && prevBossAlive) bosses.push(monsterEntry(REALM_BOSSES[Math.min(realm - 1, REALM_BOSSES.length - 1)], true));
+        bosses.push(monsterEntry(realm >= REALMS.length - 1 ? FINAL_BOSS : REALM_BOSSES[realm], true));
+        this.bossSel = bosses.length - 1;
         this.tabs = [DROPS, mons, bosses];
 
         if (P) {
@@ -218,7 +221,7 @@ export class CodexScreen {
 
     private selectTab(i: number) {
         this.tab = i;
-        this.sel = 0;
+        this.sel = i === 2 ? this.bossSel : 0;
         this.buildGrid();
         this.showDetail();
         for (let k = 0; k < this.tabBtns.length; k++) {

@@ -14,7 +14,7 @@ SCRIPTS = os.path.join(ROOT, 'assets', 'scripts')
 GAME = os.path.join(SCRIPTS, 'game', 'Game.ts')
 SKILLS = os.path.join(SCRIPTS, 'game', 'Skills.ts')
 ENEMIES = os.path.join(SCRIPTS, 'data', 'Enemies.ts')
-CHARACTERS = os.path.join(SCRIPTS, 'data', 'Characters.ts')
+CHAR_DIR = os.path.join(SCRIPTS, 'game', 'characters')  # mỗi nhân vật một lớp con của Character
 ATLAS_DATA = os.path.join(SCRIPTS, 'data', 'AtlasData.ts')
 ATLAS_PNG = os.path.join(ROOT, 'assets', 'resources', 'sprites', 'atlas.png')
 SPRITES = os.path.join(SCRIPTS, 'game', 'Sprites.ts')
@@ -81,13 +81,13 @@ def check_skills():
             err('Skills.ts: id "%s" bị khai báo %d lần' % (sid, n))
 
     known = set(seen)
-    chars = read(CHARACTERS)
-    char_ids = set(re.findall(r"^\s*id: '([^']+)',", chars, re.M))
+    chars = ''.join(read(os.path.join(CHAR_DIR, f)) for f in sorted(os.listdir(CHAR_DIR)) if f.endswith('.ts'))
+    char_ids = set(re.findall(r"readonly id = '([^']+)'", chars))
 
-    for block in re.findall(r'startSkills: \[(.*?)\]', chars):
+    for block in re.findall(r'readonly startSkills(?:: string\[\])? = \[(.*?)\]', chars):
         for ref in re.findall(r"'([^']+)'", block):
             if ref not in known:
-                err('Characters.ts: startSkills trỏ tới chiêu không có trong Skills.ts: "%s"' % ref)
+                err('characters/: startSkills trỏ tới chiêu không có trong Skills.ts: "%s"' % ref)
 
     # chars: KT — alias trong Skills.ts phải trỏ tới nhân vật có thật
     skills_src = read(SKILLS)

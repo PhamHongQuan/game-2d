@@ -1,61 +1,25 @@
-import type { PlayerStats } from '../game/Types';
+import type { Character } from '../game/characters/Character';
+import { KiemTu } from '../game/characters/KiemTu';
+import { PhuTu } from '../game/characters/PhuTu';
 
-export interface CharacterDef {
-    id: string;
-    name: string;
-    title: string;
-    desc: string;
-    build: string;
-    price: number;
-    available: boolean; // false = đang phát triển
-    robe: string;
-    robe2: string;
-    hair: string;
-    accent: string;
-    weapon: 'sword' | 'talisman';
-    base: PlayerStats;
-    bars: number[]; // Sinh lực, Tốc độ, Công kích, Phòng ngự (0..1) để hiển thị
-    startSkills: string[]; // [đánh thường] luôn có; chiêu khác mở khi lên cấp
-    basicName: string;
-    skillName: string;
-}
+export type { Character } from '../game/characters/Character';
 
-export const CHARACTERS: CharacterDef[] = [
-    {
-        id: 'kiem_tu',
-        name: 'Lý Kiếm Phong',
-        title: 'Kiếm tu Thanh Vân Kiếm Tông',
-        desc: 'Thiếu niên kiếm tu, thân pháp cân bằng, lấy kiếm ngự địch. Càng tu luyện, kiếm trận càng dày đặc.',
-        build: 'Hướng build: phi kiếm số lượng, kiếm trận cận chiến, lôi kiếm bạo kích',
-        price: 0,
-        available: true,
-        robe: '#e9eef5', robe2: '#5b8fd6', hair: '#1b1b2a', accent: '#f0c75e',
-        weapon: 'sword',
-        base: { maxHp: 120, speed: 190, armor: 1, dmgMult: 1, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.3, pickup: 70, crit: 0.05, projBonus: 0 },
-        bars: [0.65, 0.6, 0.7, 0.5],
-        startSkills: ['phi_kiem'],
-        basicName: 'Phi Kiếm',
-        skillName: 'Kiếm Khí Trảm',
-    },
-    {
-        id: 'phu_tu',
-        name: 'Tô Linh Nhi',
-        title: 'Phù tu Ngũ Hành Phù Tông',
-        desc: 'Thiếu nữ tinh thông phù lục ngũ hành. Thân thể yếu nhưng pháp thuật diện rộng cực mạnh.',
-        build: 'Hướng build: hoả phù thiêu đốt, băng phù khống chế, lôi phù dây chuyền',
-        price: 3000,
-        available: false,
-        robe: '#f3d9e4', robe2: '#d64b6a', hair: '#2b1a24', accent: '#ffd36b',
-        weapon: 'talisman',
-        base: { maxHp: 85, speed: 205, armor: 0, dmgMult: 1.2, cdMult: 1, areaMult: 1.1, xpMult: 1, regen: 0.2, pickup: 80, crit: 0.05, projBonus: 0 },
-        bars: [0.4, 0.7, 0.85, 0.3],
-        startSkills: [],
-        basicName: 'Hoả Phù',
-        skillName: 'Băng Phong Phù',
-    },
-];
+/**
+ * Danh sách nhân vật theo thứ tự trên màn chọn.
+ * Thêm nhân vật: tạo lớp con của Character trong game/characters/ rồi thêm lớp đó vào đây.
+ */
+const CLASSES: (new () => Character)[] = [KiemTu, PhuTu];
 
-export function getCharacter(id: string): CharacterDef {
+/** bản mẫu chỉ để đọc dữ liệu: màn chọn, xem trước, ván đang lưu */
+export const CHARACTERS: Character[] = CLASSES.map(C => new C());
+
+export function getCharacter(id: string): Character {
     for (const c of CHARACTERS) if (c.id === id) return c;
     return CHARACTERS[0];
+}
+
+/** instance mới cho một ván chơi, trạng thái riêng của nhân vật bắt đầu từ đầu */
+export function createCharacter(id: string): Character {
+    const i = CHARACTERS.indexOf(getCharacter(id));
+    return new CLASSES[i]();
 }

@@ -125,6 +125,12 @@ export function labelHeight(l: Label): number {
     return l.node.getComponent(UITransform)!.height;
 }
 
+/** chiều rộng thật của nhãn một dòng, dùng để ôm khung vừa khít chữ */
+export function labelWidth(l: Label): number {
+    l.updateRenderData(true);
+    return l.node.getComponent(UITransform)!.width;
+}
+
 export function setText(l: Label, s: string) {
     if (l.string !== s) l.string = s;
 }

@@ -15,6 +15,12 @@ export interface SprOpts {
     ground?: boolean; // nằm phẳng trên mặt đất (lớp `ground`, nén phối cảnh), xoay trong mặt phẳng đất
 }
 
+/** chuỗi khung hình hiệu ứng pixel dùng chung giữa Game và các nhân vật */
+export const FX_ROCK = ['fx_rock_8', 'fx_rock_9', 'fx_rock_10', 'fx_rock_11', 'fx_rock_12', 'fx_rock_13'];
+export const FX_RUNEBURST = ['fx_runeburst_0', 'fx_runeburst_1', 'fx_runeburst_2', 'fx_runeburst_3', 'fx_runeburst_4', 'fx_runeburst_5'];
+export const FX_CIRCLE = ['fx_circle_0', 'fx_circle_1', 'fx_circle_2', 'fx_circle_3'];
+export const FX_SPARK = ['fx_spark_0', 'fx_spark_1', 'fx_spark_2', 'fx_spark_3', 'fx_spark_4'];
+
 /** nén dọc của mặt đất phối cảnh (như Aura) */
 const FLAT = 0.42;
 

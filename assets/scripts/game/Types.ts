@@ -56,6 +56,16 @@ export interface Enemy {
     noLoot?: boolean; // quái do Tâm Ma gọi ra / bị tiên quang quét: chết không rớt gì
 }
 
+/** đạn đang bay trong ván */
+export interface Projectile {
+    node: Node; kind: string;
+    x: number; y: number; vx: number; vy: number;
+    dmg: number; pierce: number; life: number; radius: number;
+    hostile: boolean; hit: Set<number>; alive: boolean;
+    trailT?: number; // Phi Kiếm: hẹn giờ thả bóng vệt sáng
+    child?: boolean; // kiếm ảnh tách ra, không tách tiếp
+}
+
 export interface ProjectileSpec {
     kind: string;
     x: number;
@@ -88,7 +98,7 @@ export interface GameApi {
     inReach(e: Enemy, k?: number): boolean;
     enemiesInRadius(x: number, y: number, r: number): Enemy[];
     randomEnemyNear(x: number, y: number, r: number): Enemy | null;
-    damageEnemy(e: Enemy, base: number, kx?: number, ky?: number): void;
+    damageEnemy(e: Enemy, base: number, kx?: number, ky?: number, maxFrac?: number): void;
     spawnProjectile(spec: ProjectileSpec): void;
     shake(amount: number): void;
     /** hồi sinh lực cho người chơi (không vượt quá tối đa) */

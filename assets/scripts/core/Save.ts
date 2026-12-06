@@ -10,7 +10,9 @@ export interface SaveData {
     runs: number;
     musicVol: number; // âm lượng nhạc nền 0..1, 0 = tắt
     sfxVol: number;   // âm lượng hiệu ứng 0..1, 0 = tắt
-    ascended: number; // số lần phi thăng (đánh bại Tâm Ma sau Độ Kiếp)
+    ascended: number; // tổng số lần phi thăng (thống kê; save cũ dùng chung)
+    /** số lần phi thăng riêng từng nhân vật: chỉ nhân vật đó được cộng chỉ số */
+    ascendedBy: { [id: string]: number };
     weekly: { week: number; time: number }; // kỷ lục thử thách tuần (week: số tuần, time: giây sống)
     kiemDaoBest: number; // không còn dùng (bonus vĩnh viễn Kiếm Đạo đã bỏ); giữ để đọc save cũ
     dex: { [id: string]: { seen: boolean; kills: number } }; // Yêu Quái Đồ Giám: đã gặp chưa, số lần diệt
@@ -21,16 +23,26 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
 }
 
-/** Luân hồi: mỗi lần phi thăng mở một bậc khó hơn (tối đa MAX_TIER) */
-export const MAX_TIER = 5;
-export const TIER_HP = 0.3;   // quái máu +30% mỗi bậc
-export const TIER_GOLD = 0.2; // thưởng vàng +20% mỗi bậc
-export const TIER_DMG = 0.04; // sát thương người chơi +4% mỗi bậc
-export function tierOf(): number {
-    return Math.min(MAX_TIER, Save.data.ascended || 0);
+/**
+ * Luân hồi: mỗi lần phi thăng cộng 5% máu và sát thương cho chính nhân vật đó (tối đa 10 lần),
+ * còn quái chỉ dai thêm 10% máu mỗi bậc.
+ */
+export const MAX_TIER = 10;
+export const ASCEND_BONUS = 0.05;
+export const TIER_HP = 0.1; // quái máu +10% mỗi bậc
+/** bậc luân hồi của một nhân vật, đã chặn trần */
+export function tierOf(charId: string): number {
+    const n = (Save.data.ascendedBy && Save.data.ascendedBy[charId]) || 0;
+    return Math.min(MAX_TIER, n);
+}
+
+/** chuỗi % cộng dồn theo bậc, dùng dấu phẩy thập phân */
+export function ascendPct(tier: number): string {
+    const v = Math.round(ASCEND_BONUS * tier * 1000) / 10;
+    return ('' + v).replace('.', ',');
 }
 
 /** Thử thách tuần: số tuần (tuần bắt đầu thứ Hai) và seed bản đồ cố định cho tuần đó */

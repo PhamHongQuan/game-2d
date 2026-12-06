@@ -20,10 +20,10 @@ const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
  *  0 Luyện Khí : vòng linh khí xoáy + linh khí lấm tấm bốc lên dày
  *  1 Trúc Cơ   : trận văn 2 vòng xoay ngược nhau dưới chân
  *  2 Kết Đan   : 3 kim đan bay quanh người kéo vệt sáng
- *  3 Nguyên Anh: nguyên anh tiểu nhân sau vai (Avatar)
+ *  3 Nguyên Anh: nguyên anh tiểu nhân sau vai (Avatar; thẻ chọn nhân vật vẽ bù trong Aura)
  *  4 Hoá Thần  : vòng linh hoả cháy quanh chân + hạt lửa
  *  5 Luyện Hư  : bát quái + gợn sóng không gian (tàn ảnh: Avatar)
- *  6 Hợp Thể   : pháp tướng khổng lồ sau lưng (Avatar)
+ *  6 Hợp Thể   : pháp tướng khổng lồ sau lưng (Avatar; thẻ chọn nhân vật vẽ bù trong Aura)
  *  7 Đại Thừa  : toà sen, hào quang mặt trời sau đầu, cánh hoa rơi
  *  8 Độ Kiếp   : mây kiếp giáng sét, lôi quấn thân (quạt kiếm nhiễm lôi: Avatar)
  * Lớp dưới nhân vật là `node`; lớp đè lên nhân vật (mây kiếp, sét, hoa rơi...) là `front`.
@@ -35,6 +35,8 @@ export class Aura {
     front: Node;
     /** thu gọn (thẻ chọn nhân vật): mây kiếp thấp hơn, không có cánh hoa bay xa */
     compact = false;
+    /** thẻ chọn nhân vật: vẽ thêm nguyên anh / pháp tướng phía sau (trong trận Avatar đã lo phần này) */
+    showRealmBack = false;
     private g: Graphics;
     private fg: Graphics;
     private motes: Mote[] = [];
@@ -130,12 +132,18 @@ export class Aura {
             case 2: // Kết Đan: kim đan bay quanh kéo vệt sáng
                 this.goldenCores(g, fg, t, c1, c2);
                 break;
+            case 3: // Nguyên Anh: tiểu nhân trong suốt sau vai (thẻ chọn nhân vật chưa có Avatar)
+                if (this.showRealmBack) this.realmBackSpirit(t);
+                break;
             case 4: // Hoá Thần: vòng linh hoả
                 if (!this.flameSprites(t, realm)) this.flameWreath(g, t, realm, c1, c2, true);
                 break;
             case 5: // Luyện Hư: bát quái + gợn sóng không gian (tàn ảnh: Avatar)
                 if (!this.groundSpr('batquai', 'aura_5', 124, t * 28, 220)) this.bagua(g, t, realm, c1, c2);
                 this.updateRipples(g, dt, realm, c1, c2);
+                break;
+            case 6: // Hợp Thể: pháp tướng khổng lồ sau lưng (thẻ chọn nhân vật chưa có Avatar)
+                if (this.showRealmBack) this.realmBackGiant(t);
                 break;
             case 7: { // Đại Thừa: toà sen + hào quang mặt trời
                 // hình sen vẽ nhìn ngang: đứng dưới chân như toà sen nâng người, không nằm phẳng trên đất
@@ -440,6 +448,24 @@ export class Aura {
             gr.fillColor = this.c(c2, 255);
             gr.circle(x - 1.2, y + 1.2, 2.2 * size); gr.fill();
         }
+    }
+
+    /** thẻ chọn nhân vật: nguyên anh tiểu nhân sau vai, bán trong suốt, lơ lửng */
+    private realmBackSpirit(t: number) {
+        const s = this.spr('nguyenanh', 'aura_3', this.node, 30);
+        if (!s) return;
+        s.node.setPosition(-28, 20 + Math.sin(t * 2) * 1.6);
+        s.color = this.tmp.set(255, 255, 255, 190 + 40 * Math.sin(t * 3));
+    }
+
+    /** thẻ chọn nhân vật: pháp tướng khổng lồ sau lưng, thở nhịp nhàng */
+    private realmBackGiant(t: number) {
+        const s = this.spr('phaptuong', 'aura_6', this.node, 84);
+        if (!s) return;
+        const breath = 1 + 0.03 * Math.sin(t * 1.6);
+        s.node.setPosition(0, 7.5);
+        s.node.setScale(breath, breath, 1);
+        s.color = this.tmp.set(255, 255, 255, 155 + 25 * Math.sin(t * 1.6));
     }
 
     private updatePetals(fg: Graphics, dt: number, c2: Color) {

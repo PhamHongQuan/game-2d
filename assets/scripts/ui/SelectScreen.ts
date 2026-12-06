@@ -1,8 +1,8 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE } from '../core/UI';
-import { Save, tierOf, weekIndex, TIER_HP, TIER_GOLD, TIER_DMG } from '../core/Save';
+import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
-import type { CharacterDef } from '../data/Characters';
+import type { Character } from '../data/Characters';
 import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM } from '../data/Realms';
 import { Art, makePalette } from '../game/Art';
 import { Aura } from '../game/Aura';
@@ -22,6 +22,21 @@ const iconDrawn = (draw: (g: Graphics, s: number) => void): IconFn => (p, cx, cy
     draw(mkNode('Icon', p, cx, cy).addComponent(Graphics), s);
 };
 
+/** icon atlas dùng tạm khi ảnh icon mới chưa import xong */
+const ICON_FALLBACK: { [k: string]: string } = {
+    icon_board: 'icon_phap_tuong',
+    icon_shop: 'icon_item_gold',
+    icon_book: 'icon_ngo_tinh',
+};
+
+/** icon lấy từ ảnh pixel; thiếu ảnh thì dùng icon atlas tạm rồi mới vẽ bằng code */
+const iconPic = (name: string, fallback: (g: Graphics, s: number) => void): IconFn => (p, cx, cy, s) => {
+    const alt = ICON_FALLBACK[name];
+    if (Sprites.has(name)) Sprites.make(p, name, s, s, cx, cy);
+    else if (alt && Sprites.has(alt)) Sprites.make(p, alt, s, s, cx, cy);
+    else iconDrawn(fallback)(p, cx, cy, s);
+};
+
 
 /** lịch có ô ngày: thử thách tuần */
 const drawCalendar = (g: Graphics, s: number) => {
@@ -37,27 +52,6 @@ const drawCalendar = (g: Graphics, s: number) => {
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
         g.rect((-12 + c * 7) * k, (-1 - r * 8) * k, 4 * k, 4 * k); g.fill();
     }
-};
-/** hai thanh kiếm chéo nhau: thử thách tuần (màn dọc) */
-const drawSwords = (g: Graphics, s: number) => {
-    const k = s / 48;
-    const sword = (ang: number) => {
-        const R = (x: number, y: number) => [(x * Math.cos(ang) - y * Math.sin(ang)) * k, (x * Math.sin(ang) + y * Math.cos(ang)) * k];
-        const part = (pts: number[], col: string) => {
-            g.fillColor = hex(col);
-            const p0 = R(pts[0], pts[1]);
-            g.moveTo(p0[0], p0[1]);
-            for (let i = 2; i < pts.length; i += 2) { const p = R(pts[i], pts[i + 1]); g.lineTo(p[0], p[1]); }
-            g.close();
-            g.fill();
-        };
-        part([0, 22, 3.5, 14, 3.5, -4, -3.5, -4, -3.5, 14], '#d9e2ec'); // lưỡi
-        part([-8, -4, 8, -4, 8, -7, -8, -7], '#ffd76a');                // tay chắn
-        part([-1.8, -7, 1.8, -7, 1.8, -15, -1.8, -15], '#8a5a2a');      // chuôi
-        part([-3, -15, 3, -15, 3, -18, -3, -18], '#ffd76a');            // đốc
-    };
-    sword(-Math.PI / 4);
-    sword(Math.PI / 4);
 };
 /** cửa hàng: mái che sọc đỏ trắng, quầy, cửa */
 const drawStore = (g: Graphics, s: number) => {
@@ -167,11 +161,11 @@ export class SelectScreen {
         const cx = w / 2 - 137, top = 200, u = 112, gp = 10, big = 2 * u + gp;
         this.tile(cx, top - big / 2, big, big, 'THỬ THÁCH TUẦN',
             (wkBest ? 'Kỷ lục ' + wkBest : 'Chưa có kỷ lục') + '\nBản đồ cố định cả tuần',
-            '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawSwords), 120, 26);
-        this.tileP(cx, top - big - gp - u / 2, big, u, 'BẢNG XẾP HẠNG', '', '#2c4566', () => this.showComingSoon('Bảng xếp hạng'), iconDrawn(drawPodium), 52, 15, false);
+            '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 120, 26);
+        this.tileP(cx, top - big - gp - u / 2, big, u, 'BẢNG XẾP HẠNG', '', '#2c4566', () => this.showComingSoon('Bảng xếp hạng'), iconPic('icon_board', drawPodium), 52, 15, false);
         const yRow = top - big - gp - u - gp - u / 2;
-        this.tileP(cx - (u + gp) / 2, yRow, u, u, 'SHOP', '', '#6b4e22', () => this.showComingSoon('Shop'), iconDrawn(drawStore), 52, 15, false);
-        this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 52, 15, false);
+        this.tileP(cx - (u + gp) / 2, yRow, u, u, 'SHOP', '', '#6b4e22', () => this.showComingSoon('Shop'), iconPic('icon_shop', drawStore), 52, 15, false);
+        this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 15, false);
 
         // có ván đang chơi dở (đóng trình duyệt giữa chừng) -> hỏi chơi tiếp
         const run = Save.loadRun();
@@ -204,10 +198,10 @@ export class SelectScreen {
         const gp = 8, rowW = w - 32, sw = (rowW - 2 * gp) / 3;
         const sh = 100; // ô nhỏ cao hơn để tên 2 dòng vẫn còn chỗ cho icon
         const y2 = -h / 2 + 14 + sh / 2, yW = y2 + sh / 2 + gp + 40;
-        this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconDrawn(drawSwords), 56, 22, true);
-        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconDrawn(drawPodium), 52, 14, false);
-        this.tileP(0, y2, sw, sh, 'BẢO LÂU', '', '#6b4e22', () => this.showComingSoon('Bảo lâu'), iconDrawn(drawStore), 52, 14, false);
-        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconDrawn(drawEncyclopedia), 52, 14, false);
+        this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 56, 22, true);
+        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconPic('icon_board', drawPodium), 52, 14, false);
+        this.tileP(0, y2, sw, sh, 'BẢO LÂU', '', '#6b4e22', () => this.showComingSoon('Bảo lâu'), iconPic('icon_shop', drawStore), 52, 14, false);
+        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 14, false);
     }
 
     /** ô kiểu Windows Phone: màu đặc, icon góc trên trái, tiêu đề (và dòng phụ) góc dưới trái */
@@ -271,7 +265,7 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(560, w - 32), ph = Math.min(400, h - 40);
+        const pw = Math.min(560, w - 32), ph = Math.min(370, h - 40);
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'THÀNH TÍCH', P ? 24 : 32, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
@@ -281,7 +275,6 @@ export class SelectScreen {
         const rows: [string, string][] = [
             ['Sống lâu nhất', has ? fmtTime(sd.bestTime) : '—'],
             ['Cảnh giới cao nhất', has ? realm.name : '—'],
-            ['Cấp cao nhất', has ? '' + sd.bestLevel : '—'],
             ['Số ván đã tu', '' + sd.runs],
         ];
         const rowH = P ? 38 : 42;
@@ -300,13 +293,14 @@ export class SelectScreen {
         dg.moveTo(-pw / 2 + 30, dy); dg.lineTo(pw / 2 - 30, dy);
         dg.stroke();
 
-        const tier = tierOf();
+        const tier = tierOf(CHARACTERS[this.charIdx].id);
         if (tier > 0) {
             mkLabel(ov, 'LUÂN HỒI BẬC ' + tier, P ? 14 : 17, hex('#ff9ad5'), 0, dy - 26, { bold: true });
+            const pct = ascendPct(tier);
             const cols: [string, string][] = [
                 ['MÁU QUÁI', '+' + Math.round(TIER_HP * tier * 100) + '%'],
-                ['VÀNG NHẬN', '+' + Math.round(TIER_GOLD * tier * 100) + '%'],
-                ['SÁT THƯƠNG', '+' + Math.round(TIER_DMG * tier * 100) + '%'],
+                ['MÁU BẢN THÂN', '+' + pct + '%'],
+                ['SÁT THƯƠNG', '+' + pct + '%'],
             ];
             const cw = (pw - 60) / 3;
             cols.forEach(([cap, val], i) => {
@@ -317,6 +311,7 @@ export class SelectScreen {
         } else {
             mkLabel(ov, 'LUÂN HỒI', P ? 14 : 17, hex('#ff9ad5'), 0, dy - 26, { bold: true });
             mkLabel(ov, 'Chưa mở khoá · Phi thăng để mở', P ? 12 : 15, rgba(200, 210, 230), 0, dy - 52, { width: pw - 60 });
+            mkLabel(ov, 'Mỗi lần +5% máu, sát thương · tối đa 10 lần', P ? 11 : 14, rgba(160, 172, 196), 0, dy - 74, { width: pw - 60 });
         }
         mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, '#3a4466', () => ov.destroy(), P ? 16 : 18);
     }
@@ -428,7 +423,7 @@ export class SelectScreen {
 
 
 
-    private buildCard(c: CharacterDef, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
+    private buildCard(c: Character, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
         const unlocked = c.available && Save.isUnlocked(c.id);
         const card = mkNode('Card_' + c.id, this.root, x, y, cw, ch);
         const g = card.addComponent(Graphics);
@@ -443,6 +438,7 @@ export class SelectScreen {
         if (unlocked) {
             const aura = new Aura(prev);
             aura.compact = true;
+            aura.showRealmBack = true; // thẻ chọn nhân vật: nguyên anh / pháp tướng phía sau như trong trận
             aura.node.setScale(1.9, 1.9, 1);
             aura.front.setScale(1.9, 1.9, 1);
             this.auras.push(aura);
@@ -551,7 +547,7 @@ export class SelectScreen {
     }
 
     /** Luyện Công Trường: xem trước kỹ năng + aura / ngoại hình theo cảnh giới */
-    private openPreview(c: CharacterDef) {
+    private openPreview(c: Character) {
         if (this.preview) return;
         this.preview = new PreviewScreen(this.root, this.w, this.h, c, () => {
             if (this.preview) this.preview.destroy();

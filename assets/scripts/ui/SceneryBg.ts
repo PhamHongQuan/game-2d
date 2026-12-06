@@ -1,5 +1,6 @@
 import { Node, Graphics, Color } from 'cc';
 import { mkNode, rgba } from '../core/UI';
+import { Sprites } from '../game/Sprites';
 
 interface Star { x: number; y: number; s: number; ph: number; }
 interface Cloud { x: number; y: number; w: number; h: number; v: number; a: number; }
@@ -15,9 +16,9 @@ function rnd(i: number): number {
 }
 
 /**
- * Nền tiên sơn cho màn chọn nhân vật — vẽ hoàn toàn bằng Graphics:
- * trời đêm + sao + trăng, núi đá trụ xa, dải mây, bảo tháp trên đỉnh núi (trái), đảo bay có thác nước (phải),
- * vách đá + tùng ở tiền cảnh. Phần động: sao nhấp nháy, mây trôi, hạc bay, tu sĩ ngự kiếm vụt qua.
+ * Nền tiên sơn cho màn chọn nhân vật: ưu tiên ảnh pixel art bg_home_land / bg_home_port.
+ * Nếu ảnh chưa nạp được thì vẽ cảnh bằng Graphics như cũ: trời đêm + sao + trăng, núi đá trụ,
+ * bảo tháp, đảo bay có thác nước, hạc bay và tu sĩ ngự kiếm.
  */
 export class SceneryBg {
     node: Node;
@@ -39,6 +40,8 @@ export class SceneryBg {
     private towerY: number;
     private isleX: number;
     private isleY: number;
+    private imageMode = false;
+    private imgNode: Node | null = null;
 
     constructor(parent: Node, w: number, h: number) {
         this.w = w;
@@ -48,6 +51,22 @@ export class SceneryBg {
         this.towerY = h * 0.02;
         this.isleX = w * 0.4;
         this.isleY = h * 0.08;
+
+        // nền ảnh pixel art mới; chưa nạp được thì vẽ cảnh bằng code như cũ
+        const img = h > w ? 'bg_home_port' : 'bg_home_land';
+        if (Sprites.has(img)) {
+            // ảnh lớn hơn khung một chút để có thể trôi nhẹ mà không lộ mép
+            this.imgNode = Sprites.make(this.node, img, w * 1.05, h * 1.05, 0, 0).node;
+            const dim = mkNode('Dim', this.node).addComponent(Graphics);
+            dim.fillColor = rgba(3, 5, 12, 55);
+            dim.rect(-w / 2, -h / 2, w, h);
+            dim.fill();
+            this.skyAnim = mkNode('SkyAnim', this.node).addComponent(Graphics);
+            this.frontAnim = mkNode('FrontAnim', this.node).addComponent(Graphics);
+            this.initMotion();
+            this.imageMode = true;
+            return;
+        }
 
         const sky = mkNode('Sky', this.node).addComponent(Graphics);
         this.drawSky(sky);
@@ -60,7 +79,12 @@ export class SceneryBg {
         const near = mkNode('Near', this.node).addComponent(Graphics);
         this.drawNear(near);
         this.frontAnim = mkNode('FrontAnim', this.node).addComponent(Graphics);
+        this.initMotion();
+    }
 
+    /** dữ liệu cho các lớp động dùng chung giữa nền ảnh và nền vẽ code */
+    private initMotion() {
+        const w = this.w, h = this.h;
         for (let i = 0; i < 90; i++) {
             this.stars.push({ x: (rnd(i) - 0.5) * w, y: h * (0.05 + rnd(i + 500) * 0.45), s: 0.6 + rnd(i + 900) * 1.6, ph: rnd(i + 1300) * TAU });
         }
@@ -71,7 +95,14 @@ export class SceneryBg {
             this.cloudsFront.push({ x: (rnd(i + 140) - 0.5) * w * 1.4, y: -h * (0.18 + rnd(i + 160) * 0.18), w: 260 + rnd(i + 180) * 260, h: 18 + rnd(i + 190) * 14, v: 12 + rnd(i + 170) * 10, a: 18 + rnd(i + 130) * 14 });
         }
         for (let i = 0; i < 5; i++) {
-            this.cranes.push({ x: -w / 2 - 60 - i * 34, y: h * 0.3 + (i % 2) * 14 - i * 6, v: 38, s: 0.9 + (i % 3) * 0.1, ph: i * 0.9 });
+            // rải sẵn trên bầu trời để thấy hạc ngay, không phải chờ bay vào từ mép
+            this.cranes.push({
+                x: -w / 2 + (i + 0.5) * w / 5 + (rnd(i + 200) - 0.5) * 36,
+                y: h * (0.26 + rnd(i + 210) * 0.08),
+                v: 34 + rnd(i + 220) * 12,
+                s: 0.95 + rnd(i + 230) * 0.3,
+                ph: i * 0.9,
+            });
         }
     }
 
@@ -279,9 +310,25 @@ export class SceneryBg {
     update(dt: number) {
         this.t += dt;
         const t = this.t, w = this.w, h = this.h;
+        // nền ảnh trôi rất chậm; ảnh đã phóng 5% nên không lộ mép
+        if (this.imageMode && this.imgNode) {
+            const sc = 1 + 0.005 * Math.sin(t * 0.09);
+            this.imgNode.setScale(sc, sc, 1);
+            this.imgNode.setPosition(Math.sin(t * 0.07) * w * 0.012, Math.cos(t * 0.05) * h * 0.008);
+        }
         // --- sao + mây sau núi ---
         const sg = this.skyAnim;
         sg.clear();
+        if (this.imageMode) {
+            // quầng trăng nhấp nháy nhẹ, khớp vị trí trăng trong ảnh
+            const mx = h > w ? -w * 0.06 : w * 0.21;
+            const my = h > w ? h * 0.415 : h * 0.28;
+            for (let i = 3; i >= 1; i--) {
+                sg.fillColor = this.c(210, 230, 255, 5 + 2 * Math.sin(t * 1.1 + i));
+                sg.circle(mx, my, 50 + i * 34);
+                sg.fill();
+            }
+        }
         for (const s of this.stars) {
             sg.fillColor = this.c(220, 230, 255, 110 + 110 * Math.sin(t * 1.8 + s.ph));
             sg.circle(s.x, s.y, s.s);
@@ -289,48 +336,50 @@ export class SceneryBg {
         }
         for (const c of this.cloudsBack) this.cloud(sg, c, dt);
 
-        // --- thác nước đảo bay + đèn tháp ---
-        const mg = this.midAnim;
-        mg.clear();
-        const ix = this.isleX + 50, iy = this.isleY - 30;
-        for (let i = 0; i < 3; i++) {
-            const xx = ix + i * 5;
-            mg.lineWidth = 3 - i * 0.6;
-            mg.strokeColor = this.c(190, 225, 255, 120 - i * 25);
-            mg.moveTo(xx, iy); mg.lineTo(xx + 2, iy - 150);
-            mg.stroke();
-        }
-        // giọt nước chảy xuống + sương ở chân thác
-        for (let i = 0; i < 6; i++) {
-            const k = ((t * 0.9 + i / 6) % 1);
-            mg.fillColor = this.c(225, 240, 255, 200 * (1 - k));
-            mg.circle(ix + 4 + Math.sin(i * 2.1) * 3, iy - k * 150, 2);
-            mg.fill();
-        }
-        for (let i = 0; i < 4; i++) {
-            mg.fillColor = this.c(200, 220, 255, 20 + 10 * Math.sin(t * 2 + i));
-            mg.circle(ix + 5 + (i - 1.5) * 12, iy - 152, 14 + 4 * Math.sin(t * 1.5 + i));
-            mg.fill();
-        }
-        // đèn lồng / cửa sổ bảo tháp lung linh
-        const tx = this.towerX + 6, ty = this.towerY + 6;
-        let yy = ty + 6, wd = 74;
-        for (let i = 0; i < 5; i++) {
-            const body = 22 - i * 1.5;
-            const fl = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.7);
-            mg.fillColor = this.c(255, 196, 100, 60 * fl);
-            mg.circle(tx, yy + body * 0.45, 16);
-            mg.fill();
-            mg.fillColor = this.c(255, 210, 120, 230 * fl);
-            mg.rect(tx - 4, yy + 4, 8, body - 9);
-            mg.fill();
-            // đèn lồng đỏ treo ở đầu mái
-            mg.fillColor = this.c(255, 90, 70, 200 * fl);
-            mg.circle(tx - (wd + 18) / 2 - 2, yy + body - 4 + Math.sin(t * 2 + i) * 1.5, 3);
-            mg.circle(tx + (wd + 18) / 2 + 2, yy + body - 4 + Math.sin(t * 2 + i + 1) * 1.5, 3);
-            mg.fill();
-            yy += body + 10;
-            wd -= 10;
+        // --- thác nước đảo bay + đèn tháp (chỉ dùng khi vẽ cảnh bằng code) ---
+        if (!this.imageMode) {
+            const mg = this.midAnim;
+            mg.clear();
+            const ix = this.isleX + 50, iy = this.isleY - 30;
+            for (let i = 0; i < 3; i++) {
+                const xx = ix + i * 5;
+                mg.lineWidth = 3 - i * 0.6;
+                mg.strokeColor = this.c(190, 225, 255, 120 - i * 25);
+                mg.moveTo(xx, iy); mg.lineTo(xx + 2, iy - 150);
+                mg.stroke();
+            }
+            // giọt nước chảy xuống + sương ở chân thác
+            for (let i = 0; i < 6; i++) {
+                const k = ((t * 0.9 + i / 6) % 1);
+                mg.fillColor = this.c(225, 240, 255, 200 * (1 - k));
+                mg.circle(ix + 4 + Math.sin(i * 2.1) * 3, iy - k * 150, 2);
+                mg.fill();
+            }
+            for (let i = 0; i < 4; i++) {
+                mg.fillColor = this.c(200, 220, 255, 20 + 10 * Math.sin(t * 2 + i));
+                mg.circle(ix + 5 + (i - 1.5) * 12, iy - 152, 14 + 4 * Math.sin(t * 1.5 + i));
+                mg.fill();
+            }
+            // đèn lồng / cửa sổ bảo tháp lung linh
+            const tx = this.towerX + 6, ty = this.towerY + 6;
+            let yy = ty + 6, wd = 74;
+            for (let i = 0; i < 5; i++) {
+                const body = 22 - i * 1.5;
+                const fl = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.7);
+                mg.fillColor = this.c(255, 196, 100, 60 * fl);
+                mg.circle(tx, yy + body * 0.45, 16);
+                mg.fill();
+                mg.fillColor = this.c(255, 210, 120, 230 * fl);
+                mg.rect(tx - 4, yy + 4, 8, body - 9);
+                mg.fill();
+                // đèn lồng đỏ treo ở đầu mái
+                mg.fillColor = this.c(255, 90, 70, 200 * fl);
+                mg.circle(tx - (wd + 18) / 2 - 2, yy + body - 4 + Math.sin(t * 2 + i) * 1.5, 3);
+                mg.circle(tx + (wd + 18) / 2 + 2, yy + body - 4 + Math.sin(t * 2 + i + 1) * 1.5, 3);
+                mg.fill();
+                yy += body + 10;
+                wd -= 10;
+            }
         }
 
         // --- mây trước, hạc, vệt ngự kiếm ---
@@ -340,17 +389,22 @@ export class SceneryBg {
         for (const cr of this.cranes) {
             cr.x += cr.v * dt;
             if (cr.x > w / 2 + 80) cr.x = -w / 2 - 80;
-            const flap = Math.sin(t * 5 + cr.ph);
-            const s = 9 * cr.s;
-            const y = cr.y + Math.sin(t * 0.8 + cr.ph) * 4;
-            fg.lineWidth = 2;
-            fg.strokeColor = this.c(230, 232, 245, 210);
-            fg.moveTo(cr.x - s, y + flap * s * 0.6);
-            fg.quadraticCurveTo(cr.x - s * 0.4, y + s * 0.2, cr.x, y);
-            fg.quadraticCurveTo(cr.x + s * 0.4, y + s * 0.2, cr.x + s, y + flap * s * 0.6);
-            fg.stroke();
-            fg.fillColor = this.c(230, 232, 245, 230);
-            fg.circle(cr.x + 2, y, 1.6);
+            const flap = Math.sin(t * 5.5 + cr.ph);
+            const s = 12 * cr.s;
+            const y = cr.y + Math.sin(t * 0.8 + cr.ph) * 5;
+            const wy = y + flap * s * 0.9; // đầu cánh lên xuống rõ hơn
+            const wing = (outline: boolean) => {
+                fg.lineWidth = outline ? 4 : 2;
+                fg.strokeColor = outline ? this.c(12, 16, 30, 190) : this.c(235, 240, 250, 235);
+                fg.moveTo(cr.x - s, wy);
+                fg.quadraticCurveTo(cr.x - s * 0.45, y - s * 0.12, cr.x, y);
+                fg.quadraticCurveTo(cr.x + s * 0.45, y - s * 0.12, cr.x + s, wy);
+                fg.stroke();
+            };
+            wing(true);  // viền tối để nổi trên trăng/sương
+            wing(false); // cánh trắng
+            fg.fillColor = this.c(235, 240, 250, 235);
+            fg.ellipse(cr.x, y - 1, s * 0.22, s * 0.11);
             fg.fill();
         }
         this.streakT -= dt;

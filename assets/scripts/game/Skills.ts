@@ -772,7 +772,7 @@ class HuyetKiem extends Skill {
     }
 }
 
-/** Đoạn Hồn Kiếm: sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, sát thương theo % sinh lực tối đa cộng hằng số (Yêu Vương chịu một nửa, lv6 gần đủ) */
+/** Đoạn Hồn Kiếm: sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, sát thương theo % sinh lực tối đa cộng hằng số; Yêu Vương bị giới hạn 18% sinh lực mỗi đòn */
 class DoanHon extends Skill {
     private target: Enemy | null = null;
     private wait = 0;
@@ -793,9 +793,10 @@ class DoanHon extends Skill {
             }
             if (this.wait > 0) return;
             const lv = this.level;
-            // % sinh lực tối đa cộng thêm một lượng cố định, để quái nhỏ cũng bị đòn nặng; Yêu Vương chịu một nửa
-            const pct = 0.18 + 0.06 * (lv - 1), flat = 40 + 25 * (lv - 1);
-            g.damageEnemy(e, (e.maxHp * pct + flat) * (e.boss ? (lv >= 6 ? 0.8 : 0.5) : 1));
+            // % sinh lực tối đa + lượng cố định; Yêu Vương chịu thêm hệ số giảm, elite có trần để không bị hạ trong một đòn
+            const pct = 0.12 + 0.035 * (lv - 1), flat = 30 + 20 * (lv - 1);
+            const mult = e.boss ? (lv >= 6 ? 0.7 : 0.45) : 1;
+            g.damageEnemy(e, (e.maxHp * pct + flat) * mult, 0, 0, e.boss ? 0.18 : e.elite ? 0.4 : 0);
             Audio.play('impact', 2); // tiếng nổ mạnh khi chém
             Audio.play('slash');
             // vệt chém lớn ngang quái
@@ -809,7 +810,7 @@ class DoanHon extends Skill {
         if (!t) { this.timer = 0.15; return; }
         this.target = t;
         this.wait = this.total;
-        this.timer = this.cd = (7 - 0.4 * (this.level - 1)) * g.stats.cdMult;
+        this.timer = this.cd = (8 - 0.3 * (this.level - 1)) * g.stats.cdMult;
         Audio.play('magnet', 0.6); // bắt đầu tụ lực
         // ký hiệu tụ lực dưới chân quái, kéo dài suốt thời gian chờ
         g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
@@ -910,7 +911,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'doan_hon', name: 'Đoạn Hồn Kiếm', short: 'DH', kind: 'active', maxLevel: 6, color: '#c9a0ff', chars: KT,
-        desc: ['Sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, gây sát thương lớn theo % sinh lực tối đa của nó cộng thêm một lượng cố định. Yêu Vương chịu một nửa.', '+% sát thương.', '+tầm định vị.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: sát thương tăng mạnh, Yêu Vương chịu gần như đủ.'],
+        desc: ['Sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, gây sát thương lớn theo % sinh lực tối đa của nó cộng thêm một lượng cố định. Yêu Vương không chịu quá 18% sinh lực mỗi lần chém.', '+% sát thương.', '+tầm định vị.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new DoanHon(d),
     },
     {

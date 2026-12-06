@@ -1,5 +1,6 @@
 import { Node, Graphics, Color, Label } from 'cc';
 import { mkNode, mkGfx, mkLabel, hex, rgba, setText } from '../core/UI';
+import { Sprites } from '../game/Sprites';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
 
@@ -39,6 +40,8 @@ export class LoadingScreen {
     private tipT = 0;
     private motes: Mote[] = [];
     private tmp = new Color();
+    private bgNode: Node | null = null;
+    private bgImage = false;
 
     constructor(parent: Node, w: number, h: number) {
         this.w = w;
@@ -61,6 +64,22 @@ export class LoadingScreen {
         this.drawBar();
     }
 
+    /** ảnh nền nạp xong sau khi màn loading đã hiện: thay nền vẽ code bằng ảnh */
+    useImageBg() {
+        if (this.bgImage) return;
+        const img = this.h > this.w ? 'bg_home_port' : 'bg_home_land';
+        if (!Sprites.frames[img]) return;
+        const sp = Sprites.make(this.root, img, this.w, this.h, 0, 0);
+        sp.node.setSiblingIndex(0);
+        if (this.bgNode) { this.bgNode.active = false; this.bgNode = null; }
+        const dim = mkGfx('Dim', this.root);
+        dim.fillColor = rgba(3, 5, 12, 90);
+        dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
+        dim.fill();
+        dim.node.setSiblingIndex(1);
+        this.bgImage = true;
+    }
+
     /** k: 0..1 (thanh không bao giờ chạy lùi) */
     setProgress(k: number) {
         this.target = Math.max(this.target, Math.min(1, k));
@@ -74,7 +93,19 @@ export class LoadingScreen {
 
     private drawBackground() {
         const w = this.w, h = this.h;
+        // dùng cùng ảnh nền với trang chủ; chưa có ảnh thì vẽ trời đêm bằng code
+        const img = h > w ? 'bg_home_port' : 'bg_home_land';
+        if (Sprites.frames[img]) {
+            Sprites.make(this.root, img, w, h, 0, 0);
+            const dim = mkGfx('Dim', this.root);
+            dim.fillColor = rgba(3, 5, 12, 90);
+            dim.rect(-w / 2, -h / 2, w, h);
+            dim.fill();
+            this.bgImage = true;
+            return;
+        }
         const g = mkGfx('Bg', this.root);
+        this.bgNode = g.node;
         const bands = 24;
         for (let i = 0; i < bands; i++) {
             const k = i / (bands - 1);

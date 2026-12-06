@@ -6,7 +6,7 @@ import { SelectScreen } from './ui/SelectScreen';
 import { Sprites } from './game/Sprites';
 import { Audio } from './core/Audio';
 import { LoadingScreen } from './ui/LoadingScreen';
-import { getCharacter } from './data/Characters';
+import { createCharacter } from './data/Characters';
 import { setUiPortrait } from './core/UI';
 
 const { ccclass } = _decorator;
@@ -46,10 +46,15 @@ export class GameRoot extends Component {
         Sprites.loadFont().then(() => {
             const ld = new LoadingScreen(this.node, this.w, this.h);
             this.loading = ld;
+            // nền nạp song song, xong thì thay nền code của màn loading bằng ảnh
+            const bgReady = Sprites.loadHomeBg();
+            bgReady.then(() => ld.useImageBg());
             let a = 0, b = 0;
             Promise.all([
                 Sprites.loadAtlas((k) => { a = k; ld.setProgress(a * 0.6 + b * 0.4); }),
                 Audio.load((k) => { b = k; ld.setProgress(a * 0.6 + b * 0.4); }),
+                Sprites.loadMenuIcons(),
+                bgReady,
             ]).then(() => {
                 ld.finish(() => {
                     ld.destroy();
@@ -88,7 +93,7 @@ export class GameRoot extends Component {
 
     private startGame(id: string, resume?: any, weekly = false, devLevel = 0, devStory = '') {
         this.clear();
-        const char = getCharacter(id);
+        const char = createCharacter(id); // mỗi ván một instance mới
         Audio.playMusic('battle');
         this.game = new Game(this.node, this.w, this.h, char, (a: ExitAction) => {
             this.scheduleOnce(() => {

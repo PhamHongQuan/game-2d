@@ -1,6 +1,6 @@
 import { Node, Graphics, Color, Label, Sprite, Mask, UITransform, EventTouch, EventMouse } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE } from '../core/UI';
-import type { CharacterDef } from '../data/Characters';
+import type { Character } from '../data/Characters';
 import { REALMS } from '../data/Realms';
 import { BALANCE } from '../data/Balance';
 import { Aura } from '../game/Aura';
@@ -65,7 +65,7 @@ export class PreviewScreen implements GameApi {
     underLayer: Node;
 
     root: Node;
-    private char: CharacterDef;
+    private char: Character;
     private world: Node;
     private aura: Aura;
     private avatar: Avatar | null;
@@ -80,6 +80,7 @@ export class PreviewScreen implements GameApi {
     private level = 1;
     private realm = 0;
     private shakeAmt = 0;
+    private btQueue: { at: number; fn: () => void }[] = [];
     private skillBtns: Node[] = [];
     private perPage = 6; // 2 hàng x 3 cột mỗi trang
     private skillPage = 0;
@@ -120,7 +121,7 @@ export class PreviewScreen implements GameApi {
     private scroll = 0; private dragging = false; private dragStartY = 0; private dragPrevY = 0;
     private aW = ARENA_W; private aH = ARENA_H; private zm = ZOOM; // màn dọc: sân nhỏ hơn, nằm trên
 
-    constructor(parent: Node, w: number, h: number, char: CharacterDef, onClose: () => void) {
+    constructor(parent: Node, w: number, h: number, char: Character, onClose: () => void) {
         this.char = char;
         this.onClose = onClose;
         this.root = mkNode('PreviewScreen', parent, 0, 0, w, h);
@@ -413,31 +414,86 @@ export class PreviewScreen implements GameApi {
         setText(this.realmL, R.name);
         this.realmL.color = c;
         setText(this.realmDescL, R.desc);
-        if (effect) {
-            // giống Game.breakthrough: dùng hào quang riêng của cảnh giới,
-            // chỉ dùng vòng tròn chung khi atlas thiếu hình
-            const bt = 'breakthrough_' + k;
-            if (Sprites.has(bt)) {
-                if (k === 1 || k === 4 || k === 5) {
-                    // trận văn, vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
-                    this.fx.spr(bt, 0, -20, 200, 1.4, { s1: 1.8, spin: 40, fadeIn: 0.15, ground: true });
-                } else if (k === 8) {
-                    // mây kiếp: trên đầu
-                    this.fx.spr(bt, 0, 110, 180, 1.4, { s1: 1.5, fadeIn: 0.15 });
-                } else {
-                    // kim đan xoay quanh người; nguyên anh, pháp tướng, toà sen dựng đứng
-                    this.fx.spr(bt, 0, 8, 200, 1.4, { s1: 1.8, spin: k === 2 ? 30 : 0, fadeIn: 0.15 });
-                }
-            } else {
-                this.fx.ring(0, 0, 20, 360, c, 0.8, 10);
-                this.fx.ring(0, 0, 10, 220, WHITE, 0.6, 6);
-                this.fx.spr(CIRCLE, 0, 4, 160, 0.7, { s1: 4, tint: c });
-                this.fx.spr(RUNEBURST, 0, 8, 192, 1.0, { s1: 1.5 });
-            }
-            this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
-            this.shake(8);
-        }
+        if (effect) this.playBreakthrough(k, c);
         this.drawSelection();
+    }
+
+    /** hiệu ứng đột phá giống gameplay; Độ Kiếp có màn bão lôi riêng */
+    private playBreakthrough(k: number, c: Color) {
+        this.btQueue.length = 0;
+        const bt = 'breakthrough_' + k;
+        if (k === 8 && Sprites.has(bt)) {
+            this.kiepPreview(c);
+            return;
+        }
+        if (Sprites.has(bt)) {
+            this.fx.ring(0, 0, 16, 280, c, 0.6, 8);
+            if (k === 4 || k === 5) {
+                this.fx.spr(bt, 0, -20, 200, 1.4, { s1: 1.7, spin: 40, ground: true });
+            } else {
+                this.fx.spr(bt, 0, 8, 200, 1.4, { s1: 1.6, spin: k === 2 ? 30 : k === 1 ? 20 : 0 });
+            }
+        } else {
+            this.fx.ring(0, 0, 20, 360, c, 0.8, 10);
+            this.fx.ring(0, 0, 10, 220, WHITE, 0.6, 6);
+            this.fx.spr(CIRCLE, 0, 4, 160, 0.7, { s1: 4, tint: c });
+            this.fx.spr(RUNEBURST, 0, 8, 192, 1.0, { s1: 1.5 });
+        }
+        this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
+        this.shake(8);
+    }
+
+    private scheduleBt(delay: number, fn: () => void) {
+        this.btQueue.push({ at: this.time + delay, fn });
+    }
+
+    /** Độ Kiếp: nhiều lớp mây, sét dồn dập, sóng xung kích và nhát cuối */
+    private kiepPreview(c: Color) {
+        const kc = hex('#c896ff');
+        const kh = hex('#faf0ff');
+        this.fx.spr('breakthrough_8', 0, 110, 240, 1.6, { s1: 1.9, spin: 8 });
+        this.fx.spr('breakthrough_8', -80, 96, 170, 1.5, { s1: 1.5, spin: -14 });
+        this.fx.spr('breakthrough_8', 80, 94, 170, 1.5, { s1: 1.5, spin: 14 });
+        this.fx.streak(0, 500, 0, 0, kh, 0.55, 14);
+        this.fx.streak(0, 500, 0, 0, kc, 0.8, 8);
+        this.fx.ring(0, 0, 30, 420, c, 0.9, 12);
+        this.fx.ring(0, 0, 10, 300, WHITE, 0.6, 6);
+        this.fx.flash(0, 0, 150, kh, 0.5);
+        this.fx.burst(0, 0, kc, 70, 480, 5, 1.2);
+        this.fx.burst(0, 0, WHITE, 35, 360, 4, 0.9);
+        this.shake(20);
+        Audio.play('thunder');
+
+        const strike = (delay: number, n: number) => {
+            this.scheduleBt(delay, () => {
+                for (let i = 0; i < n; i++) {
+                    const top = (Math.random() - 0.5) * 180;
+                    const mid = (Math.random() - 0.5) * 120;
+                    const hx = (Math.random() - 0.5) * 120;
+                    const hy = (Math.random() - 0.5) * 60;
+                    this.fx.bolt([top, 500, mid, 260, hx, hy], i % 2 ? kh : kc, 0.3 + Math.random() * 0.15, 4 + Math.random() * 3);
+                    this.fx.flash(hx, hy, 70 + Math.random() * 50, kh, 0.3);
+                }
+                this.fx.ring(0, 0, 40, 280 + Math.random() * 140, kc, 0.45, 6);
+                this.shake(10);
+            });
+        };
+        strike(0.12, 4);
+        strike(0.3, 5);
+        strike(0.5, 4);
+        strike(0.72, 6);
+        strike(0.95, 5);
+
+        this.scheduleBt(1.12, () => {
+            this.fx.spr('breakthrough_8', 0, 80, 280, 0.55, { s1: 1.35 });
+            this.fx.bolt([0, 520, -30, 260, 0, 0], kh, 0.4, 10);
+            this.fx.bolt([-40, 520, 45, 250, 0, 8], WHITE, 0.35, 6);
+            this.fx.ring(0, 0, 20, 560, WHITE, 0.7, 14);
+            this.fx.flash(0, 0, 240, WHITE, 0.5);
+            this.fx.burst(0, 0, kh, 90, 600, 6, 1.1);
+            this.shake(24);
+            Audio.play('lightning');
+        });
     }
 
     /** điểm nhấn ngoại hình mới có ở cảnh giới k */
@@ -471,19 +527,23 @@ export class PreviewScreen implements GameApi {
         }
         // mô tả
         const d = this.defs[this.sel];
-        setText(this.titleL, ult ? 'Tuyệt Kỹ: ' + d.name + ' (tầng ' + (this.level - 1) + ')' : d.name + ' (cấp ' + this.level + ')');
+        // Tuyệt Kỹ: bỏ hẳn tiêu đề trong khung review, tên đã có trên nút chiêu và hiệu ứng giữa sân
+        this.titleL.node.active = !ult;
+        setText(this.titleL, ult ? '' : d.name + ' (cấp ' + this.level + ')');
         // icon chiêu trước tiêu đề; tiêu đề một màu chung cho mọi chiêu
-        if (this.titleIcon) this.titleIcon.destroy();
-        const tp = this.titleL.node.position;
-        this.titleIcon = iconOf(this.titleL.node.parent!, d, 28, this.titleX + 14, tp.y);
-        this.titleL.node.setPosition(this.titleX + 34, tp.y);
+        if (this.titleIcon) { this.titleIcon.destroy(); this.titleIcon = null; }
+        if (!ult) {
+            const tp = this.titleL.node.position;
+            this.titleIcon = iconOf(this.titleL.node.parent!, d, 28, this.titleX + 14, tp.y);
+            this.titleL.node.setPosition(this.titleX + 34, tp.y);
+        }
         for (let i = 0; i < this.descLs.length; i++) {
             const line = i < d.desc.length ? (i === 0 || ult ? d.desc[i] : 'Cấp ' + (i + 1) + ': ' + d.desc[i]) : '';
             setText(this.descLs[i], line);
             this.descLs[i].color = i < this.level ? rgba(225, 235, 250) : rgba(120, 125, 140); // cấp chưa đạt thì mờ
         }
-        // xếp các dòng mô tả nối tiếp nhau theo chiều cao thật
-        let y = this.descTop;
+        // xếp các dòng mô tả nối tiếp nhau theo chiều cao thật; Tuyệt Kỹ không có tiêu đề nên kéo mô tả lên
+        let y = this.descTop + (ult ? (this.portrait ? 32 : 26) : 0);
         for (const l of this.descLs) {
             l.node.setPosition(l.node.position.x, y);
             // đo chiều cao thật của dòng (kể cả khi chữ xuống 2 dòng) để dòng sau không đè lên
@@ -541,11 +601,12 @@ export class PreviewScreen implements GameApi {
         return list.length ? list[Math.floor(Math.random() * list.length)] : null;
     }
 
-    damageEnemy(e: Enemy, base: number, kx = 0, ky = 0) {
+    damageEnemy(e: Enemy, base: number, kx = 0, ky = 0, maxFrac?: number) {
         let dmg = base * this.stats.dmgMult;
         const crit = Math.random() < this.stats.crit;
         if (crit) dmg *= 2;
         dmg = Math.max(1, Math.round(dmg * (0.9 + Math.random() * 0.2)));
+        if (maxFrac && maxFrac > 0 && e.maxHp > 0) dmg = Math.min(dmg, Math.max(1, Math.round(e.maxHp * maxFrac)));
         e.flashT = 0.1;
         Audio.play('hit'); // như Game.damageEnemy: Hộ Thể và các chiêu đánh trúng không tự phát tiếng
         e.kx += kx * 0.6;
@@ -587,6 +648,7 @@ export class PreviewScreen implements GameApi {
     update(dt: number) {
         dt = Math.min(dt, 1 / 30);
         this.time += dt;
+        while (this.btQueue.length && this.btQueue[0].at <= this.time) this.btQueue.shift()!.fn();
         const t = this.time;
         if (this.avatar) this.avatar.update(dt, t, false, 0, 0);
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (giống Game)

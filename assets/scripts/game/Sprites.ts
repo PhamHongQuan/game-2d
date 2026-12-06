@@ -42,6 +42,49 @@ export class Sprites {
         return Promise.all([Sprites.loadAtlas(), Sprites.loadFont()]).then((r) => r[0]);
     }
 
+    /** ảnh UI rời: icon ô tính năng ở trang chủ */
+    static loadMenuIcons(): Promise<boolean> {
+        const names = ['icon_week', 'icon_board', 'icon_shop', 'icon_book'];
+        return new Promise((resolve) => {
+            let left = names.length;
+            names.forEach((name) => {
+                resources.load('sprites/icons/' + name, ImageAsset, (err, img) => {
+                    if (!err && img) Sprites.makeImageFrame(name, img);
+                    else console.warn('[Sprites] Không nạp được icon ' + name, err);
+                    if (--left === 0) resolve(true);
+                });
+            });
+        });
+    }
+
+    private static makeImageFrame(name: string, img: ImageAsset) {
+        const tex = new Texture2D();
+        tex.image = img;
+        tex.setFilters(Texture2D.Filter.NEAREST, Texture2D.Filter.NEAREST);
+        tex.setMipFilter(Texture2D.Filter.NONE);
+        const sf = new SpriteFrame();
+        sf.texture = tex;
+        sf.rect = new Rect(0, 0, img.width, img.height);
+        sf.originalSize = new Size(img.width, img.height);
+        sf.offset = new Vec2(0, 0);
+        Sprites.frames[name] = sf;
+    }
+
+    /** nền trang chủ: ảnh tĩnh ngang/dọc, nạp cùng lúc với atlas để màn chọn không bị trống */
+    static loadHomeBg(): Promise<boolean> {
+        const names = ['bg_home_land', 'bg_home_port'];
+        return new Promise((resolve) => {
+            let left = names.length;
+            names.forEach((name) => {
+                resources.load('sprites/' + name, ImageAsset, (err, img) => {
+                    if (!err && img) Sprites.makeImageFrame(name, img);
+                    else console.warn('[Sprites] Không nạp được nền ' + name, err);
+                    if (--left === 0) resolve(true);
+                });
+            });
+        });
+    }
+
     /** onProgress: 0..1 theo tiến độ tải thật của atlas */
     static loadAtlas(onProgress?: (k: number) => void): Promise<boolean> {
         return new Promise((resolve) => {
