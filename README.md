@@ -45,8 +45,8 @@ Mọi màn hình được dựng bằng code, nên project chỉ cần **1 scene
 - **Kiếm Tu**: luôn có Phi Kiếm (đánh thường). Vào ván **chọn 1 trong 2 chiêu khởi đầu** (ngẫu nhiên từ Kiếm Khí Trảm, Hộ Thể Kiếm Trận, Vạn Kiếm Quy Tông, Thiên Lôi Kiếm Quyết, Kiếm Vực). Lên cấp thì **chọn 1 trong 3**:
   - Chủ động: tối đa 4 chiêu chủ động (không tính Phi Kiếm), mỗi chiêu 6 cấp. Khi đã đủ 4, chiêu mới hiện thẻ **ĐỔI CHIÊU**: chọn chiêu nào trong 4 cái đang có sẽ bị thay.
   - Bị động: Phân Kiếm Thuật, Kim Cang Bất Hoại Thể, Truy Phong Bộ, Kiếm Ý Thông Huyền, Ngộ Tính, Thanh Mộc Quyết, Thần Thức, Tĩnh Tâm Quyết, Pháp Tướng Thiên Địa, Thiên Nhãn (tối đa 6).
-- **Yêu thú**: Yêu Lang, Huyết Bức, Cương Thi, Âm Hồn (bắn xa), Thạch Yêu, Huyết Xà. Ngoài ra có tinh anh (mỗi 50 giây), **Thú Triều** (mỗi 2 phút), **Thiên Cẩu Yêu Vương** (phút 5, rồi mỗi 3 phút), và **Thiên Kiếp** từ phút 20 (quái cuồng bạo, ván nào cũng có hồi kết).
-- **Vật phẩm rơi**: linh thạch (tu vi), đồng xu vàng, Hồi Nguyên Đan, Thu Linh Phù (hút toàn bộ linh thạch).
+- **Yêu thú**: Yêu Lang, Huyết Bức, Cương Thi, Âm Hồn (bắn xa), Thạch Yêu, Huyết Xà. Ngoài ra có tinh anh (mỗi 50 giây), **Thú Triều** (mỗi 2 phút), **Yêu Vương riêng cho từng cảnh giới** (xuất hiện ở cấp Đại Viên Mãn), và **Thiên Kiếp** từ phút 20 (quái cuồng bạo, ván nào cũng có hồi kết).
+- **Vật phẩm rơi**: linh thạch (tu vi), đồng xu vàng, Bình Hồi Huyết, Tụ Linh Phù (hút toàn bộ linh thạch).
 - **Hết máu thì thua**. Vàng được tính theo vàng nhặt + thời gian + số yêu diệt + cảnh giới + Yêu Vương đã trảm, rồi lưu lại để mở nhân vật mới.
 
 ## Cấu trúc code
@@ -89,7 +89,7 @@ Thông số trong `data/Balance.ts` đã được dò bằng mô phỏng hàng t
 
 Pixel art phong cách Á Đông lấy từ **Ninja Adventure Asset Pack** của pixel-boy & AAA (giấy phép **CC0**,
 https://pixel-boy.itch.io/ninja-adventure-asset-pack), gộp vào `assets/resources/sprites/atlas.png` (1024×512, 290 khung).
-- Nhân vật và yêu thú có hoạt ảnh bước đi 4 hướng; Thiên Cẩu Yêu Vương có dải hoạt ảnh 10 khung.
+- Nhân vật, yêu thú và Yêu Vương đều có hoạt ảnh bước đi 4 hướng.
 - Bản đồ vô tận sinh theo toạ độ: bãi cỏ hoa, rừng trúc / anh đào / cây xanh mọc thành cụm, và di tích (sơn môn có cổng torii + tượng canh, phế tích cổng đá, Phật đài) khoảng mỗi 1.100 bước.
 - Viền tối mờ quanh màn hình.
 - **Vật cản**: gốc cây, gốc trúc, tảng đá, tượng, cột, chân cổng chặn đường (đi vào thì trượt men theo). Cổng torii / cổng đá đi xuyên qua giữa được. Tán cây và phần trên tượng che nhân vật khi đi ra phía sau (tự mờ đi để vẫn thấy người). Quái bay (Huyết Bức, Âm Hồn, Thiên Cẩu) bay qua; đạn và chiêu thức không bị chặn. Vùng va chạm từng loại chỉnh trong `game/Obstacles.ts`.

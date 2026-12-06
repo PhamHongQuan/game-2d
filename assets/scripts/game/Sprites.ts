@@ -103,22 +103,16 @@ export class Sprites {
     private static dirCache: { [base: string]: string[][] | null } = {};
     private static stripCache: { [base: string]: string[] | null } = {};
 
-    /**
-     * Sheet quái AI (tools/convert_monster_sheets.py sinh ra art/actors) chỉ có 3 khung bước
-     * đúng hướng; khung thứ 4 bị xoay sai hướng nên chạy hết 4 khung sẽ thấy quái giật qua lại.
-     * Đi 3 khung rồi lùi lại: 0, 1, 2, 1.
-     */
-    private static AI_WALK_SHEETS = ['mon_thi'];
-
     /** khung đi 4 hướng [xuống, lên, trái, phải][0..3] nếu atlas có, ngược lại null */
     static dirAnim(base: string): string[][] | null {
         if (base in Sprites.dirCache) return Sprites.dirCache[base];
         let r: string[][] | null = null;
         if (Sprites.frames[base + '_d0']) {
-            const step = Sprites.AI_WALK_SHEETS.indexOf(base) >= 0 ? [0, 1, 2, 1] : [0, 1, 2, 3];
             r = [];
             for (const d of ['d', 'u', 'l', 'r']) {
-                r.push(step.map((i) => base + '_' + d + i));
+                const a: string[] = [];
+                for (let i = 0; i < 4; i++) a.push(base + '_' + d + i);
+                r.push(a);
             }
         }
         Sprites.dirCache[base] = r;

@@ -1,8 +1,7 @@
-import { Node, Graphics, Color, Label, EventTouch } from 'cc';
+import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
-import { BALANCE } from '../data/Balance';
 import { REALMS } from '../data/Realms';
 import { Sprites } from '../game/Sprites';
 import { Art } from '../game/Art';
@@ -16,6 +15,7 @@ interface Entry {
     color: string;
     desc: string;
     info: string[]; // các dòng chỉ số
+    stats?: { label: string; frac: number; color: string }[]; // chỉ số dạng thanh bar
     tint?: string;
     flip?: boolean;
 }
@@ -28,9 +28,9 @@ const DROPS: Entry[] = [
     { icon: 'item_gold', name: 'Kim Tệ', tag: 'Vật phẩm rơi', color: '#ffd34d', desc: 'Thỉnh thoảng rơi từ yêu thú, rơi nhiều từ tinh anh và Yêu Vương. Cuối ván cộng vào kho vàng để mở khoá nhân vật mới.', info: ['Về sau mỗi đồng giá trị hơn'] },
     { icon: 'item_heal', name: 'Bình Hồi Huyết', tag: 'Vật phẩm rơi', color: '#ff7a7a', desc: 'Bình máu. Nhặt được hồi ngay 30% sinh lực tối đa. Hiếm khi rơi từ quái thường, hay rơi từ tinh anh, Yêu Vương luôn rơi 1 bình.', info: ['Hồi 30% sinh lực'] },
     { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Lá bùa tụ linh. Nhặt được thì toàn bộ linh thạch trên bản đồ tự bay về phía người chơi.', info: ['Hút mọi linh thạch'] },
-    { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
-    { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
-    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Chỉ xuất hiện trong bảng chọn khi đã học hết công pháp. Tăng vĩnh viễn 10 sinh lực tối đa trong ván.', info: ['+10 sinh lực tối đa'] },
+    { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
+    { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
+    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Tăng vĩnh viễn 10 sinh lực tối đa trong ván.', info: ['+10 sinh lực tối đa'] },
 ];
 
 function mmss(sec: number): string {
@@ -38,28 +38,53 @@ function mmss(sec: number): string {
     return m + ':' + (s < 10 ? '0' : '') + s;
 }
 
+/** mốc lớn nhất của từng chỉ số để vẽ thanh bar tương đối */
+const ALL_MON = [...ENEMIES, ...REALM_BOSSES, FINAL_BOSS];
+const MON_MAX = {
+    hp: Math.max(...ALL_MON.map(d => d.hp)),
+    dmg: Math.max(...ALL_MON.map(d => d.dmg)),
+    speed: Math.max(...ALL_MON.map(d => d.speed)),
+    xp: Math.max(...ALL_MON.map(d => d.xp)),
+};
+
+/** 0..1 cho thanh bar: máu và tu vi dùng thang log vì chênh nhiều bậc */
+function monStat(v: number, max: number, log = false): number {
+    const f = log ? Math.log(1 + Math.max(0, v)) / Math.log(1 + Math.max(1, max)) : Math.max(0, v) / Math.max(1, max);
+    return Math.max(0, Math.min(1, f));
+}
+
+function monsterStats(d: EnemyDef): { label: string; frac: number; color: string }[] {
+    return [
+        { label: 'Sinh lực', frac: monStat(d.hp, MON_MAX.hp, true), color: '#e05a5a' },
+        { label: 'Sát thương', frac: monStat(d.dmg, MON_MAX.dmg), color: '#ffb050' },
+        { label: 'Tốc độ', frac: monStat(d.speed, MON_MAX.speed), color: '#6fe39a' },
+        { label: 'Tu vi', frac: monStat(d.xp, MON_MAX.xp, true), color: '#7fb0ff' },
+    ];
+}
+
 function monsterEntry(d: EnemyDef, boss: boolean): Entry {
     const info: string[] = [];
-    info.push('Sinh lực gốc ' + d.hp + ', sát thương ' + d.dmg + ', tốc độ ' + d.speed);
+    let tag = 'Yêu thú';
     if (boss) {
-        if (d.bossKind === 'heart') info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp');
-        else {
-            if (d.realm !== undefined) info.push('Cảnh giới: ' + REALMS[d.realm].name);
-            info.push('Xuất hiện: mỗi ' + mmss(BALANCE.bossEvery) + ' khi đang ở cảnh giới này');
+        tag = d.bossKind === 'heart' ? 'Tâm Ma' : 'Yêu Vương';
+        if (d.bossKind === 'heart') {
+            info.push('Xuất hiện: sau Cửu Trọng Thiên Kiếp');
+        } else {
+            if (d.realm !== undefined) tag += ' · ' + REALMS[d.realm].name;
             const sk = BOSS_SKILLS[d.id];
             if (sk) info.push('Chiêu: ' + sk.map(k => BOSS_SKILL_NAME[k]).join(', '));
         }
     } else {
         info.push('Xuất hiện: từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến ' + mmss(d.maxTime) : ' trở đi'));
+        const tags: string[] = [];
+        if (d.flying) tags.push('bay qua cây / sông');
+        if (d.ranged) tags.push('bắn từ xa');
+        tags.push('có thể thành tinh anh');
+        info.push('Đặc tính: ' + tags.join(', '));
     }
-    const tags: string[] = [];
-    if (d.flying) tags.push('bay qua cây / sông');
-    if (d.ranged) tags.push('bắn từ xa');
-    if (!boss) tags.push('có thể thành tinh anh');
-    info.push('Đặc tính: ' + tags.join(', '));
     return {
-        icon: d.sprite || '', shape: d.shape, c2: d.c2, name: d.name, tag: boss ? 'Yêu Vương' : 'Yêu thú', color: d.c1,
-        desc: d.desc || '', info, tint: d.tint,
+        icon: d.sprite || '', shape: d.shape, c2: d.c2, name: d.name, tag, color: d.c1,
+        desc: d.desc || '', info, stats: monsterStats(d), tint: d.tint,
     };
 }
 
@@ -72,6 +97,11 @@ export class CodexScreen {
     private sel = 0;
     private grid: Node;
     private detail: Node;
+    private detailWrap: Node = null as any;
+    private detailH = 0;
+    private detailScroll = 0;
+    private dragY = 0;
+    private dragging = false;
     private selG: Graphics;
     private cells: Node[] = [];
     private gw: number;
@@ -125,7 +155,7 @@ export class CodexScreen {
             panel(dp, gx, dBottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
             this.grid = mkNode('Grid', this.root, gx, top);
             this.selG = mkGfx('Sel', this.root, gx, top);
-            this.detail = mkNode('Detail', this.root, gx + this.dw / 2, dTop);
+            this.detail = mkNode('Detail', this.root, gx + this.dw / 2, dTop - this.dh / 2, this.dw, this.dh);
             mkButton(this.root, '← Quay lại', 0, -h / 2 + 28, w - 40, 40, '#5a3030', () => onClose(), 17);
         } else {
         mkLabel(this.root, 'ĐỒ GIÁM', 40, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true });
@@ -148,10 +178,42 @@ export class CodexScreen {
         panel(dp, dx, bottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
         this.grid = mkNode('Grid', this.root, gx, top);
         this.selG = mkGfx('Sel', this.root, gx, top);
-        this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top);
+        this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top - this.dh / 2, this.dw, this.dh);
         this.cellW = (this.gw - this.pad * (this.cols + 1)) / this.cols;
         }
+        // chi tiết cuộn được: nội dung Yêu Vương dài không tràn khỏi khung
+        this.detail.addComponent(Mask).type = Mask.Type.GRAPHICS_RECT;
+        this.detailWrap = mkNode('DetailContent', this.detail, 0, this.dh / 2, this.dw, this.dh);
+        this.detail.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
+            e.propagationStopped = true;
+            this.dragging = false;
+            this.dragY = e.getUILocation().y;
+        }, this);
+        this.detail.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
+            e.propagationStopped = true;
+            const y = e.getUILocation().y;
+            if (!this.dragging) {
+                if (Math.abs(y - this.dragY) < 6) return;
+                this.dragging = true;
+            }
+            this.detailScroll -= y - this.dragY;
+            this.dragY = y;
+            this.applyDetailScroll();
+        }, this);
+        const endDrag = () => { this.dragging = false; };
+        this.detail.on(Node.EventType.TOUCH_END, endDrag, this);
+        this.detail.on(Node.EventType.TOUCH_CANCEL, endDrag, this);
+        this.detail.on(Node.EventType.MOUSE_WHEEL, (e: EventMouse) => {
+            this.detailScroll -= e.getScrollY();
+            this.applyDetailScroll();
+        }, this);
         this.selectTab(0);
+    }
+
+    private applyDetailScroll() {
+        const max = Math.max(0, this.detailH - this.dh + 8);
+        this.detailScroll = Math.max(0, Math.min(max, this.detailScroll));
+        this.detailWrap.setPosition(0, this.dh / 2 + this.detailScroll);
     }
 
     private selectTab(i: number) {
@@ -207,8 +269,9 @@ export class CodexScreen {
     }
 
     private showDetail() {
-        const d = this.detail;
+        const d = this.detailWrap;
         d.destroyAllChildren();
+        this.detailScroll = 0;
         const e = this.tabs[this.tab][this.sel];
         // viền vàng quanh ô đang xem
         const g = this.selG;
@@ -245,9 +308,39 @@ export class CodexScreen {
         const tw = this.dw - (P ? 36 : 60);
         const desc = mkLabel(d, e.desc, P ? 13 : 17, rgba(225, 230, 245), 0, y, { width: tw, anchorY: 1 });
         y -= Math.max(P ? 17 : 24, labelHeight(desc)) + (P ? 8 : 12);
+        if (e.stats) {
+            y -= P ? 6 : 8;
+            y = this.statBars(e.stats, y, tw, P);
+            y -= P ? 4 : 8;
+        }
         for (const line of e.info) {
             const l = mkLabel(d, line, P ? 12 : 15, hex('#ffd76a'), 0, y, { width: tw, anchorY: 1 });
             y -= Math.max(P ? 15 : 20, labelHeight(l)) + (P ? 3 : 6);
+        }
+        this.detailH = Math.max(0, -y + 8);
+        this.applyDetailScroll();
+    }
+
+    /** 4 thanh bar chỉ số xếp 2x2 cho gọn, tránh tràn khung khi thông tin Yêu Vương dài */
+    private statBars(stats: { label: string; frac: number; color: string }[], y: number, tw: number, P: boolean): number {
+        const rowH = 22, gapX = 12;
+        const cw = (tw - gapX) / 2;
+        for (let k = 0; k < stats.length; k++) {
+            this.statBar(-tw / 2 + (k % 2) * (cw + gapX), y - Math.floor(k / 2) * rowH, cw, stats[k], P);
+        }
+        return y - 2 * rowH;
+    }
+
+    private statBar(x: number, y: number, w: number, s: { label: string; frac: number; color: string }, P: boolean) {
+        const lw = P ? 64 : 82;
+        mkLabel(this.detailWrap, s.label, P ? 10 : 12, rgba(190, 195, 210), x, y, { anchorX: 0 });
+        const bw = Math.max(20, w - lw);
+        const g = mkGfx('Stat', this.detailWrap, x + lw, y);
+        g.fillColor = rgba(255, 255, 255, 25);
+        g.roundRect(0, -4, bw, 8, 4); g.fill();
+        if (s.frac > 0.005) {
+            g.fillColor = hex(s.color);
+            g.roundRect(0, -4, Math.max(4, bw * s.frac), 8, 4); g.fill();
         }
     }
 

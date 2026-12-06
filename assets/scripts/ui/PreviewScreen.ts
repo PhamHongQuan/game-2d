@@ -32,12 +32,12 @@ const TAU = Math.PI * 2;
 const ULT_DEF: SkillDef = {
     id: 'ult_thien_kiem', name: 'Thiên Kiếm Phá Không', short: 'TK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
     desc: [
-        'Tuyệt Kỹ riêng của Kiếm Tu. Thanh Tuyệt Kỹ đầy dần khi diệt yêu thú, Yêu Vương tích nhiều hơn hẳn; đầy thì nhấn Space hoặc nút tròn để thi triển. Cảnh giới càng cao thì tích càng chậm. Vạn kiếm mưa xuống khắp màn hình, rồi cự kiếm giáng vào kẻ địch mạnh nhất, sóng xung kích quét mọi kẻ địch trong tầm nhìn. Bất tử khi đang thi triển.',
-        'Tầng 1 (Kiếm Khí): 90 thanh kiếm rơi, Tuyệt Kỹ đầy nhanh hơn 15%',
-        'Tầng 2 (Kiếm Ý): 120 thanh kiếm rơi, đầy nhanh hơn 30%',
-        'Tầng 3 (Kiếm Thế): 150 thanh kiếm rơi, đầy nhanh hơn 45%',
-        'Tầng 4 (Kiếm Tâm): 180 thanh kiếm rơi, đầy nhanh hơn 60%',
-        'Tầng 5 (Nhân Kiếm Hợp Nhất): 210 thanh kiếm rơi, đầy nhanh gấp đôi, thêm 4 cự kiếm phụ nổ quanh tâm',
+        'Tuyệt Kỹ riêng của Kiếm Tu. Thanh Tuyệt Kỹ tự hồi theo thời gian; diệt yêu thú rút ngắn thêm, Yêu Vương góp nhiều hơn nhưng mỗi lượt chỉ giảm tối đa 25%. Đầy thì nhấn Space hoặc nút tròn để thi triển. Vạn kiếm mưa xuống khắp màn hình, rồi cự kiếm giáng vào kẻ địch mạnh nhất, sóng xung kích quét mọi kẻ địch trong tầm nhìn. Bất tử khi đang thi triển.',
+        'Tầng 1 (Kiếm Khí): 90 thanh kiếm rơi',
+        'Tầng 2 (Kiếm Ý): 120 thanh kiếm rơi',
+        'Tầng 3 (Kiếm Thế): 150 thanh kiếm rơi',
+        'Tầng 4 (Kiếm Tâm): 180 thanh kiếm rơi',
+        'Tầng 5 (Nhân Kiếm Hợp Nhất): 210 thanh kiếm rơi, hồi nhanh hơn 15%, thêm 4 cự kiếm phụ nổ quanh tâm',
     ],
 };
 /** icon chiêu; Tuyệt Kỹ dùng vòng phù văn, khớp với nút tròn trong trận */
@@ -96,8 +96,6 @@ export class PreviewScreen implements GameApi {
     private descTop = 0;
     private realmL: Label;
     private realmDescL: Label;
-    private realmGroup: Node[] = [];
-    private realmY0: number[] = [];
     private lvlHdr: Label = null as any;
     // Tuyệt Kỹ xem trước
     private ultT = -1; // < 0: không chạy
@@ -113,7 +111,7 @@ export class PreviewScreen implements GameApi {
     private dummyId = 1;
     private tmp = new Color();
     private onClose: () => void;
-    private tabbed = false; // màn dọc: chia 2 tab
+    private portrait = false; // màn dọc
     private skillWrap: Node | null = null; private realmWrap: Node | null = null;
     private tabBtnsP: Node[] = [];
     // màn dọc: 2 tab nằm trong khung cắt (vTop..vBot, toạ độ bảng), kéo để cuộn tab đang mở
@@ -137,6 +135,7 @@ export class PreviewScreen implements GameApi {
         if (char.id === 'kiem_tu') this.defs.unshift(ULT_DEF); // Tuyệt Kỹ riêng đứng đầu
         this.stats = this.calcStats();
         const P = h > w;
+        this.portrait = P;
         // màn dọc: camera lùi ra (0.58) để thấy hết tượng đá và tầm đánh của chiêu, không chỉ phần giữa sân
         if (P) { this.aW = w - 24; this.aH = 292; this.zm = 0.58; this.perPage = 4; }
         // màn ngang hẹp (1280): sân tập nhường chỗ để bảng điều khiển rộng ít nhất 540px, tên chiêu đủ chỗ
@@ -158,6 +157,7 @@ export class PreviewScreen implements GameApi {
         const actors = mkNode('Actors', this.world);
         this.projLayer = mkNode('Proj', this.world);
         this.fx = new Fx(this.world);
+        this.fx.ground.parent = auraLayer; // hiệu ứng mặt đất nằm dưới nhân vật, giống trong trận
         this.textLayer = mkNode('Texts', this.world);
         this.aura = new Aura(auraLayer);
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
@@ -188,22 +188,18 @@ export class PreviewScreen implements GameApi {
             y = h / 2 - 44;
         }
         const pcx = px0 + pw / 2;
-        if (P) mkLabel(L, char.name + ' (' + char.title + ')', 14, WHITE, pcx, y, { bold: true, outline: true, width: pw - 24, align: 'center' });
-        else mkLabel(L, char.name + ' (' + char.title + ')', 18, WHITE, pcx, y, { bold: true, outline: true });
+        mkLabel(L, char.name + ' (' + char.title + ')', P ? 14 : 18, WHITE, pcx, y, { bold: true, outline: true, width: P ? pw - 24 : undefined, align: 'center' });
         y -= 34;
-        let skillWrap: Node = L, realmWrap: Node = L;
-        if (P) {
-            const tw2 = (pw - 24 - 8) / 2;
-            // tab: đậm và to hơn nút chiêu; mỗi tab có 2 nút (đang chọn / chưa chọn), showTab bật tắt
-            const tabPair = (k: number, text: string, x: number) => {
-                const on = mkButton(L, text, x, y, tw2, 36, '#5a6fa8', () => this.showTab(k), 18);
-                const off = mkButton(L, text, x, y, tw2, 36, '#161c2c', () => this.showTab(k), 18);
-                on.getComponentInChildren(Label)!.color = hex('#ffd76a');
-                return [on, off];
-            };
-            this.tabBtnsP = [...tabPair(0, 'Công pháp', -(tw2 / 2 + 4)), ...tabPair(1, 'Aura', tw2 / 2 + 4)];
-            y -= 38; // dưới hàng tab, rồi mới đến hàng chiêu đầu tiên
-        }
+        // 2 tab nằm cùng một hàng ngay dưới tên nhân vật
+        const tw2 = (pw - 24 - 8) / 2;
+        const tabPair = (k: number, text: string, dx: number) => {
+            const on = mkButton(L, text, pcx + dx, y, tw2, 36, '#5a6fa8', () => this.showTab(k), 16);
+            const off = mkButton(L, text, pcx + dx, y, tw2, 36, '#161c2c', () => this.showTab(k), 16);
+            on.getComponentInChildren(Label)!.color = hex('#ffd76a');
+            return [on, off];
+        };
+        this.tabBtnsP = [...tabPair(0, 'Công pháp', -(tw2 / 2 + 4)), ...tabPair(1, 'Cảnh giới', tw2 / 2 + 4)];
+        y -= 38; // dưới hàng tab, rồi mới đến nội dung
         const contentTop = y;
         // khung cuộn cho cả 2 màn: màn dọc kéo ngón tay, màn ngang lăn bánh xe chuột (cùng một cột nội dung)
         this.vTop = contentTop + 12; this.vBot = -h / 2 + 86; // đỉnh khung nằm trong khe giữa hàng tab (hoặc tên nhân vật) và nội dung đầu tiên
@@ -221,10 +217,9 @@ export class PreviewScreen implements GameApi {
         this.clipN.on(Node.EventType.TOUCH_CANCEL, endDrag, this);
         // bánh xe: getScrollY() âm khi lăn xuống, nội dung cuộn lên như khi kéo ngón tay lên
         this.clipN.on(Node.EventType.MOUSE_WHEEL, (e: EventMouse) => this.scrollBy(-e.getScrollY()), this);
-        skillWrap = mkNode('TabSkill', this.clipN!, this.scrollBaseX, this.scrollBaseY);
-        if (P) y -= 34; // màn dọc: chừa khoảng giữa hàng tab và nút chiêu đầu tiên (màn dọc dư chỗ, giãn rộng cho thoáng)
-        // màn dọc: tab đã ghi "Công pháp" nên bỏ tiêu đề, cho chỗ mô tả
-        if (!P) { mkLabel(skillWrap, 'CÔNG PHÁP', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true }); y -= 28; }
+        const skillWrap = mkNode('TabSkill', this.clipN!, this.scrollBaseX, this.scrollBaseY);
+        const realmWrap = mkNode('TabRealm', this.clipN!, this.scrollBaseX, this.scrollBaseY);
+        y = contentTop - 34; // khoảng giữa hàng tab và hàng chiêu đầu tiên
         // lưới chiêu: 3 cột x 2 hàng mỗi trang; nhiều hơn 6 chiêu thì chia trang bằng < >
         // PC: nới khoảng cách giữa các nút (ngang 12, dọc 14) để Phi Kiếm / đánh thường và chiêu phóng kiếm không dính sát nhau
         const cols = P ? 2 : 3, gx = P ? 6 : 12, bw = (pw - 36 - gx * (cols - 1)) / cols, rowH = P ? 48 : 44, bh = P ? 38 : 30, perPage = this.perPage;
@@ -278,17 +273,13 @@ export class PreviewScreen implements GameApi {
         y -= P ? 54 : 30;
         this.titleL = mkLabel(skillWrap, '', 17, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         this.titleX = px0 + 18;
-        y -= P ? 28 : 12;
+        y -= P ? 32 : 26;
         // mô tả neo mép trên; dòng 0 có thể dài 2 dòng -> chừa chỗ (vị trí dòng sau tính lại theo chiều cao thật)
         this.descTop = y;
         for (let i = 0; i < 6; i++) {
             this.descLs.push(mkLabel(skillWrap, '', P ? 12 : 13, rgba(200, 205, 220), px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
         }
-        y -= 38 + 5 * 24 + 8; // 6 dòng mô tả cách nhau ~24px (đo từ ảnh lỗi), dự trù sẵn để không đè
-        realmWrap = P ? mkNode('TabRealm', this.clipN!, this.scrollBaseX, this.scrollBaseY) : skillWrap;
-        if (P) y = contentTop - 34; // cùng khoảng cách dưới hàng tab như tab Công pháp
-        const realmHdr = mkLabel(realmWrap, 'CẢNH GIỚI (AURA + NGOẠI HÌNH)', 15, hex('#9fd8ff'), px0 + 18, y, { anchorX: 0, bold: true });
-        y -= P ? 54 : 34;
+        y = contentTop - 34; // cùng vị trí bắt đầu như tab Công pháp
         const rw = (pw - 48) / 3, rr = P ? 50 : 36; // rr: khoảng cách giữa các hàng nút cảnh giới
         for (let i = 0; i < REALMS.length; i++) {
             const bx = px0 + 18 + rw / 2 + (i % 3) * (rw + 6), by = y - Math.floor(i / 3) * rr;
@@ -300,18 +291,15 @@ export class PreviewScreen implements GameApi {
         this.realmL = mkLabel(realmWrap, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         // neo mép trên: mô tả dài 2 dòng (Hợp Thể, Đại Thừa, Độ Kiếp...) mọc xuống dưới thay vì đè lên tên cảnh giới
         this.realmDescL = mkLabel(realmWrap, '', 13, rgba(190, 195, 215), px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
-        // khối cảnh giới (từ tiêu đề tới mô tả): được đẩy xuống khi mô tả kỹ năng dài, xem rebuildSkills
-        this.realmGroup = [realmHdr.node, ...this.realmBtns, this.realmL.node, this.realmDescL.node];
-        this.realmY0 = this.realmGroup.map(n => n.position.y);
-        this.skillWrap = skillWrap; this.realmWrap = realmWrap; this.tabbed = P;
+        this.skillWrap = skillWrap; this.realmWrap = realmWrap;
         mkButton(this.root, '← Quay lại', pcx, -h / 2 + 46, pw - 36, 44, '#5a3030', () => this.onClose(), 18);
 
         this.selectRealm(0, false);
         this.selectSkill(0);
-        if (P) this.showTab(0);
+        this.showTab(0);
     }
 
-    /** màn dọc: 0 = Công pháp, 1 = Aura (cảnh giới) */
+    /** 0 = Công pháp, 1 = Cảnh giới */
     private showTab(i: number) {
         if (!this.skillWrap || !this.realmWrap) return;
         this.skillWrap.active = i === 0;
@@ -426,11 +414,28 @@ export class PreviewScreen implements GameApi {
         this.realmL.color = c;
         setText(this.realmDescL, R.desc);
         if (effect) {
-            this.fx.ring(0, 0, 20, 320, c, 0.8, 8);
-            this.fx.burst(0, 0, c, 30, 320, 4, 0.9);
-            this.fx.spr(CIRCLE, 0, 4, 160, 0.7, { s1: 4, tint: c });
-            this.fx.spr(RUNEBURST, 0, 8, 192, 1.0, { s1: 1.5 });
-            this.shake(6);
+            // giống Game.breakthrough: dùng hào quang riêng của cảnh giới,
+            // chỉ dùng vòng tròn chung khi atlas thiếu hình
+            const bt = 'breakthrough_' + k;
+            if (Sprites.has(bt)) {
+                if (k === 1 || k === 4 || k === 5) {
+                    // trận văn, vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
+                    this.fx.spr(bt, 0, -20, 200, 1.4, { s1: 1.8, spin: 40, fadeIn: 0.15, ground: true });
+                } else if (k === 8) {
+                    // mây kiếp: trên đầu
+                    this.fx.spr(bt, 0, 110, 180, 1.4, { s1: 1.5, fadeIn: 0.15 });
+                } else {
+                    // kim đan xoay quanh người; nguyên anh, pháp tướng, toà sen dựng đứng
+                    this.fx.spr(bt, 0, 8, 200, 1.4, { s1: 1.8, spin: k === 2 ? 30 : 0, fadeIn: 0.15 });
+                }
+            } else {
+                this.fx.ring(0, 0, 20, 360, c, 0.8, 10);
+                this.fx.ring(0, 0, 10, 220, WHITE, 0.6, 6);
+                this.fx.spr(CIRCLE, 0, 4, 160, 0.7, { s1: 4, tint: c });
+                this.fx.spr(RUNEBURST, 0, 8, 192, 1.0, { s1: 1.5 });
+            }
+            this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
+            this.shake(8);
         }
         this.drawSelection();
     }
@@ -482,11 +487,8 @@ export class PreviewScreen implements GameApi {
         for (const l of this.descLs) {
             l.node.setPosition(l.node.position.x, y);
             // đo chiều cao thật của dòng (kể cả khi chữ xuống 2 dòng) để dòng sau không đè lên
-            if (l.string) y -= labelHeight(l) + (this.tabbed ? 14 : 2);
+            if (l.string) y -= labelHeight(l) + (this.portrait ? 16 : 8);
         }
-        // mô tả dài hơn chỗ dự trù thì đẩy khối cảnh giới xuống để không đè lên dòng cuối
-        const shift = this.tabbed ? 0 : Math.min(0, (y - 14) - this.realmY0[0]);
-        this.realmGroup.forEach((n, i) => n.setPosition(n.position.x, this.realmY0[i] + shift));
         this.scroll = Math.min(this.scroll, this.maxScroll()); this.applyScroll(); // mô tả dài hơn thì cập nhật cuộn
         this.drawSelection();
     }

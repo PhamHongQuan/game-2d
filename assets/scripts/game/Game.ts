@@ -1,8 +1,8 @@
 import { Node, Graphics, Color, Label, Sprite, UITransform, input, Input, EventKeyboard, KeyCode, EventTouch, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, arcPath, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, arcPath, mkVolumeRow, WHITE } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, TIER_HP, TIER_DMG, TIER_GOLD } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
-import { REALMS, STAGES, realmOfLevel, stageOfLevel, xpForLevel } from '../data/Realms';
+import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel } from '../data/Realms';
 import type { CharacterDef } from '../data/Characters';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
@@ -78,7 +78,7 @@ const KIEP_WAVES = 9; // Cửu Trọng Thiên Kiếp
 // Kiếm Đạo (chỉ Kiếm Tu): điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
 const KIEM_DAO_AT = [25, 70, 140, 260, 450]; // số quái hạ bằng Phi Kiếm cần để lên tầng 1..4
-const KIEM_DAO_DESC = ['', 'Mọi chiêu kiếm +10% sát thương', 'Mọi chiêu kiếm +10% phạm vi; Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương mọi chiêu kiếm, tối đa +15%','Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh bay sang quái gần đó; Tuyệt Kỹ tích nhanh gấp đôi'];
+const KIEM_DAO_DESC = ['', 'Mọi chiêu kiếm +10% sát thương', 'Mọi chiêu kiếm +10% phạm vi; Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương mọi chiêu kiếm, tối đa +15%','Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh bay sang quái gần đó; Tuyệt Kỹ hồi nhanh hơn 15%'];
 /** màu Phi Kiếm theo tầng Kiếm Đạo (0..4): trắng -> lam nhạt -> lam -> kim -> bạch kim rực */
 const SWORD_TINT = [new Color(255, 255, 255, 255), new Color(205, 240, 255, 255), new Color(150, 215, 255, 255), new Color(255, 236, 160, 255), new Color(255, 250, 235, 255), new Color(255, 214, 110, 255)];
 /** độ dài vệt sáng (giây) sau Phi Kiếm theo tầng */
@@ -94,6 +94,12 @@ const ULT_DIVE = 3.35; // bay lên rồi bổ xuống, cự kiếm giáng
 const ULT_IMPACT = 3.6;
 const ULT_END = 4.3;
 const ULT_FALL = 0.22; // thời gian một thanh kiếm rơi từ trời xuống
+// Hồi Tuyệt Kỹ chủ yếu theo thời gian; diệt quái chỉ rút ngắn thêm, có trần để
+// cảnh giới cao đánh nhanh cũng không thể nạp nộ nhanh hơn mức cho phép.
+const ULT_CD_BASE = 80; // giây hồi đầy khi không có điểm diệt quái
+const ULT_CD_PER_TIER = 2.5; // mỗi tầng Kiếm Đạo giảm nhẹ
+const ULT_CD_MIN = 50; // sàn hồi chiêu
+const ULT_KILL_CAP = 0.25; // diệt quái góp tối đa 25% thanh mỗi lượt
 const ULT_DARK = new Color(8, 12, 28, 255);
 const ease01 = (k: number) => k * k * (3 - 2 * k);
 const ULT_GOLD = new Color(255, 236, 160, 255);
@@ -165,9 +171,10 @@ export class Game implements GameApi {
     private hurtNode: Node;
     private facing = 1;
     private playerDir = 0;
-    /** hướng phóng kiếm gần nhất: đang đánh thì quay mặt về phía quái kể cả khi đi lùi */
+    private dirHoldT = 0; // giữ hướng đi một nhịp ngắn, tránh quay đầu liên tục khi input đổi trục
+    /** hướng phóng kiếm gần nhất: chỉ dùng khi đứng yên, tránh quay đầu khi đang chạy ngang */
     private aimDir = 0;
-    private aimT = 0; // > nhịp Phi Kiếm chậm nhất (0.95s) để không giật về hướng đi giữa hai nhát
+    private aimT = 0; // khoá hướng ngắm; hết khoá mới đổi sang hướng ngược lại
     private moving = false;
     private walkT = 0;
     private iframe = 0;
@@ -205,8 +212,10 @@ export class Game implements GameApi {
     private spawnT = 0.5;
     private nextElite = BALANCE.eliteEvery;
     private nextTide = BALANCE.tideEvery;
-    private nextBoss = BALANCE.firstBoss;
+    private nextBoss = 0;
     private tribulation = false;
+    /** đã lên Độ Kiếp, chờ hạ Lôi Hống Ma Tôn để mở Cửu Trọng Thiên Kiếp */
+    private kiepPending = false;
 
     private keys: { [code: number]: boolean } = {};
     private joyActive = false;
@@ -262,6 +271,8 @@ export class Game implements GameApi {
     private heartSword: Sprite | null = null; // bóng kiếm vàng sau vai (tầng Nhân Kiếm Hợp Nhất)
     /** thanh Tuyệt Kỹ 0..1 (Kiếm Tu): đầy thì bấm Space / nút tròn để thi triển */
     private ult = 0;
+    /** phần thanh đã được diệt quái đóng góp trong lượt này, chặn ở ULT_KILL_CAP */
+    private ultKill = 0;
     /** mạng phụ (Hồi Sinh Đan) mua bằng vàng trước khi vào trận, tối đa 1 mỗi ván */
     private extraLife = 0;
     private lifeL: Label = null as any;
@@ -281,6 +292,10 @@ export class Game implements GameApi {
     private tier = 0; // bậc luân hồi (0 = chưa phi thăng lần nào)
     private saveT = RUN_SAVE_EVERY;
     private bossSpawns = 0;
+    /** hàng đợi cảnh giới Yêu Vương sẽ xuất hiện: mỗi cảnh giới một con, ra ở cấp Đại Viên Mãn */
+    private bossQueue: number[] = [];
+    /** cảnh giới cao nhất đã đưa Yêu Vương vào hàng đợi, chặn đưa trùng */
+    private bossRealmDone = -1;
     // ---- cốt truyện Độ Kiếp: 0 chưa, 1 Cửu Trọng Thiên Kiếp, 2 đánh Tâm Ma, 3 đã phi thăng ----
     private arc = 0;
     // trận Tâm Ma: đấu trường tròn riêng (tâm, bán kính, đếm giờ rơi hồi máu); null = đang ở bản đồ thường
@@ -399,7 +414,13 @@ export class Game implements GameApi {
         this.bindInput();
         if (resume) this.restore(resume);
         else {
-            if (this.dev) this.devWarmup();
+            if (this.dev) {
+                this.devWarmup();
+                this.bossQueue.push(this.realm); // dev vào thẳng cảnh giới cao: cho Yêu Vương của cảnh giới đó
+                this.bossRealmDone = this.realm;
+            } else {
+                this.nextBoss = 0; // Yêu Vương đầu tiên chờ mốc Đại Viên Mãn Luyện Khí
+            }
             this.showBanner(REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
             this.saveRun(); // Phi Kiếm đánh thường đã có sẵn; chiêu mới chỉ mở khi lên cấp
             if (!this.dev) this.openLifeOffer();
@@ -441,7 +462,7 @@ export class Game implements GameApi {
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
         const pw = Math.min(520, w - 40), ph = P ? 330 : 320, bw = Math.min(210, (pw - 60) / 2);
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), hex('#ff7a8a'), 3);
-        if (Sprites.has('item_heal')) Sprites.make(ov, 'item_heal', 56, 56, 0, ph / 2 - 46);
+        this.drawLifeIcon(mkGfx('LifeIcon', ov, 0, ph / 2 - 46));
         mkLabel(ov, 'HỒI SINH ĐAN', P ? 26 : 32, hex('#ff9aa8'), 0, ph / 2 - 98, { bold: true, outline: true });
         mkLabel(ov, 'Thêm 1 mạng cho ván này: khi sinh lực về 0, bạn hồi sinh tại chỗ với đầy sinh lực. Chỉ mua được 1 lần, trước khi vào trận.',
             P ? 15 : 17, rgba(230, 232, 245), 0, ph / 2 - 150, { width: pw - 48 });
@@ -451,6 +472,24 @@ export class Game implements GameApi {
         mkButton(ov, 'Vào trận luôn', bw / 2 + 10, -ph / 2 + 50, bw, 50, '#3a4466', () => this.closeLifeOffer(false), P ? 15 : 18);
         if (!P) mkLabel(ov, can ? 'Enter: mua.   Esc: vào trận luôn.' : 'Esc hoặc Enter: vào trận.', 13, rgba(150, 150, 170), 0, -ph / 2 - 18);
         this.panelNode = ov;
+    }
+
+    /** icon Hồi Sinh Đan: trái tim có dấu cộng, khác hẳn bình hồi huyết */
+    private drawLifeIcon(g: Graphics) {
+        g.fillColor = rgba(70, 22, 34, 255);
+        g.circle(0, 0, 31); g.fill();
+        g.strokeColor = hex('#ff7a8a');
+        g.lineWidth = 2;
+        g.circle(0, 0, 31); g.stroke();
+        // trái tim
+        g.fillColor = hex('#ff5a6a');
+        g.circle(-11, 7, 12); g.fill();
+        g.circle(11, 7, 12); g.fill();
+        g.moveTo(-22, 5); g.lineTo(0, -20); g.lineTo(22, 5); g.close(); g.fill();
+        // dấu cộng vàng
+        g.fillColor = hex('#ffe9a8');
+        g.roundRect(-4, -8, 8, 24, 2); g.fill();
+        g.roundRect(-12, 0, 24, 8, 2); g.fill();
     }
 
     private closeLifeOffer(buy: boolean) {
@@ -540,7 +579,7 @@ export class Game implements GameApi {
         if (this.dying) this.updateDeath(realDt);
         if (this.ultCast && this.state === 'play') this.updateUlt(realDt);
 
-        if (this.storyPending && this.state === 'play') {
+        if (this.storyPending && this.state === 'play' && !this.ultCast) {
             const id = this.storyPending;
             this.storyPending = null;
             this.openStory(id);
@@ -677,10 +716,21 @@ export class Game implements GameApi {
         }
         if (mx > 0.1) this.facing = 1; else if (mx < -0.1) this.facing = -1;
         if (this.moving) this.walkT += dt;
+        if (this.aimT > 0) this.aimT -= dt;
         if (this.avatar) {
-            // hoạt ảnh bước đi 4 hướng; đứng yên = khung 0
-            if (this.aimT > 0 && !this.ultCast) { this.aimT -= dt; this.playerDir = this.aimDir; }
-            else if (this.moving) this.playerDir = Sprites.dirOf(mx, my, this.playerDir);
+            // Đang đi: ưu tiên hướng di chuyển, giữ một nhịp để không rung trái/phải.
+            // Đứng yên: quay mặt theo hướng vừa phóng kiếm.
+            if (this.moving) {
+                this.dirHoldT -= dt;
+                const nd = Sprites.dirOf(mx, my, this.playerDir);
+                if (nd !== this.playerDir && this.dirHoldT <= 0) {
+                    this.playerDir = nd;
+                    this.dirHoldT = 0.22;
+                }
+            } else {
+                this.dirHoldT = 0;
+                if (this.aimT > 0 && !this.ultCast) this.playerDir = this.aimDir;
+            }
             const f = this.moving ? Math.floor(this.walkT * WALK_FPS) % 4 : 0;
             this.avatar.update(dt, this.time, this.moving, this.playerDir, f);
         } else {
@@ -736,6 +786,8 @@ export class Game implements GameApi {
             this.level++;
             this.xpNeed = xpForLevel(this.level);
             this.pendingLevels++;
+            // Yêu Vương của cảnh giới ra đúng cấp Đại Viên Mãn, trước khi đột phá sang cảnh giới kế
+            if (this.level % LEVELS_PER_REALM === 0) this.queueRealmBoss(realmOfLevel(this.level));
             const nr = realmOfLevel(this.level);
             if (nr > this.realm) {
                 this.realm = nr;
@@ -798,8 +850,6 @@ export class Game implements GameApi {
             const a = Math.atan2(e.y - py, e.x - px);
             this.damageEnemy(e, dmg, Math.cos(a) * 500, Math.sin(a) * 500);
         }
-        // cảnh giới cuối -> mở màn cốt truyện Độ Kiếp
-        if (this.realm >= REALMS.length - 1 && this.arc === 0) this.storyPending = 'dokiep';
     }
 
     // =====================================================================
@@ -854,9 +904,12 @@ export class Game implements GameApi {
             this.flashColor.set(255, 240, 150, 255);
             this.shake(10);
         }
-        if (t >= this.nextBoss) {
-            this.nextBoss += BALANCE.bossEvery;
-            if (this.arc === 0 || this.arc === 3) this.spawnBoss(); // đang độ kiếp thì không có Yêu Vương thường
+        // Yêu Vương ra theo mốc cảnh giới: hàng đợi được nạp khi đột phá, cách nhau tối thiểu bossEvery
+        if (this.bossQueue.length > 0 && t >= this.nextBoss) {
+            if (this.arc === 0 || this.arc === 3) {
+                this.spawnBoss(this.bossQueue.shift()!);
+                this.nextBoss = t + BALANCE.bossEvery;
+            }
         }
     }
 
@@ -919,7 +972,7 @@ export class Game implements GameApi {
         if (elite) hp *= 7;
         if (boss) hp = def.bossKind === 'heart'
             ? def.hp * BALANCE.finalBossHp * (1 + t / 900) * (1 + this.bossKills * 0.25)
-            : def.hp * (1 + this.bossKills * 0.9) * (1 + t / 600);
+            : def.hp * BALANCE.bossHpMult * (1 + this.bossKills * 0.9) * (1 + t / 600);
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai hơn
         const e: Enemy = {
             id: this.enemyId++, def, node: parts.node, body: parts.body, flash: parts.flash, ring: parts.ring, bar: parts.bar, sprite: parts.sprite, tint,
@@ -953,9 +1006,18 @@ export class Game implements GameApi {
         g.fill();
     }
 
-    private spawnBoss() {
-        // mỗi Yêu Vương ra đúng lượt theo nhịp (không theo cảnh giới hiện tại, để người chơi qua nhanh vẫn gặp đủ)
-        const def = REALM_BOSSES[Math.min(this.bossSpawns, REALM_BOSSES.length - 1)];
+    /** đưa Yêu Vương của cảnh giới vào hàng đợi; gọi đúng cấp Đại Viên Mãn */
+    private queueRealmBoss(realm: number) {
+        if (realm < 0 || realm >= REALM_BOSSES.length || this.bossRealmDone >= realm) return;
+        this.bossRealmDone = realm;
+        if (realm >= REALMS.length - 1) this.kiepPending = true; // Lôi Hống canh cửa Độ Kiếp
+        this.bossQueue.push(realm);
+        this.nextBoss = Math.max(this.nextBoss, this.time + 4);
+    }
+
+    private spawnBoss(realm: number) {
+        // Yêu Vương của đúng cảnh giới vừa đột phá
+        const def = REALM_BOSSES[Math.max(0, Math.min(REALM_BOSSES.length - 1, realm))];
         this.bossSpawns++;
         const e = this.spawnEnemy(def, false, true);
         if (!e) return;
@@ -1744,6 +1806,8 @@ export class Game implements GameApi {
                 e.y = py + Math.sin(a) * sd;
             }
             e.node.setPosition(e.x, e.y);
+            // Yêu Vương: bám hướng đuổi / hướng lao, không bám độ dời thật.
+            // Độ dời còn cộng knockback mỗi lần trúng đòn nên hình quay trái/phải liên tục.
             this.animateEnemy(e, mx, my, dt);
         }
     }
@@ -1758,7 +1822,10 @@ export class Game implements GameApi {
                 const d = Sprites.dirOf(mx, my, e.dir);
                 // trái/phải lấy theo hướng nhìn đã có trễ, khỏi rung khi mục tiêu gần trục dọc
                 e.dir = d === 2 || d === 3 ? (e.face < 0 ? 2 : 3) : d;
-                Sprites.set(e.sprite, da[e.dir][Math.floor(e.animT * WALK_FPS) % 4]);
+                // Yêu Vương: các khung "đi" do AI vẽ không phải một chu kỳ bước sạch
+                // (thân xoay qua lại giữa các khung) -> giữ 1 khung mỗi hướng, cho lắc lư bằng code
+                const fi = e.boss ? 0 : Math.floor(e.animT * WALK_FPS) % 4;
+                Sprites.set(e.sprite, da[e.dir][fi]);
             } else {
                 const st = Sprites.strip(e.def.sprite);
                 if (st) Sprites.set(e.sprite, st[Math.floor(e.animT * 10) % st.length]);
@@ -1777,7 +1844,8 @@ export class Game implements GameApi {
         const want = mx > 0 ? 1 : -1;
         if (want === e.face) { e.faceT = 0; return; }
         e.faceT += dt;
-        if (e.faceT >= 0.15) { e.face = want; e.faceT = 0; }
+        // Yêu Vương to xác: giữ hướng lâu hơn để không giật trái/phải khi người chơi lách quanh
+        if (e.faceT >= (e.boss ? 0.4 : 0.15)) { e.face = want; e.faceT = 0; }
     }
 
     /**
@@ -1798,10 +1866,9 @@ export class Game implements GameApi {
             ang = -13 * e.face;
             sx *= 1.14; sy *= 0.9;
         } else if (mv > 0.1 && !walks) {
-            // bước đi nặng nề: nhún, lắc lư, mỗi bước nén thân xuống
+            // bước đi nặng nề: nhún, nén thân xuống; không lắc ngang để khỏi bị coi là quay trái/phải
             const step = t * 6.5;
             y += Math.abs(Math.sin(step)) * 7 * mv;
-            ang = Math.sin(step) * 5 * mv;
             sy *= 1 - 0.06 * mv * (1 - Math.abs(Math.sin(step)));
         }
         // gồng người trước khi bắn châu, rồi bật lên lúc nhả
@@ -1837,6 +1904,11 @@ export class Game implements GameApi {
         this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
         this.kills++;
         Audio.play('kill');
+        // hạ Lôi Hống Ma Tôn canh cửa Độ Kiếp -> mở Cửu Trọng Thiên Kiếp
+        if (this.kiepPending && e.def.id === REALM_BOSSES[REALM_BOSSES.length - 1].id) {
+            this.kiepPending = false;
+            this.storyPending = 'dokiep';
+        }
         this.fx.burst(e.x, e.y, hex(e.def.c1), e.boss ? 40 : 7, e.boss ? 300 : 140, e.boss ? 5 : 3, 0.5);
         if (e.boss || e.elite) {
             this.fx.spr(ROCK, e.x, e.y, e.boss ? 256 : 128, e.boss ? 0.8 : 0.5);
@@ -2249,6 +2321,8 @@ export class Game implements GameApi {
      */
     private updateKiemFx(dt: number) {
         if (this.char.id !== 'kiem_tu') return;
+        // nộ Tuyệt Kỹ tự hồi theo thời gian; diệt quái chỉ rút ngắn thêm có trần
+        this.fillUlt(dt / this.ultCooldown());
         const t = this.kiemTier;
         // chuỗi trúng (Kiếm Thế)
         if (t >= 3 && this.swordStreak > 0) {
@@ -2304,7 +2378,7 @@ export class Game implements GameApi {
         if (t >= 2) lines.push('• Chiêu kiếm +10% phạm vi', '• Phi Kiếm xuyên thêm 1 mục tiêu');
         if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.swordStreak, STREAK_MAX) + '/' + STREAK_MAX + ' (+' + Math.round(Math.min(0.15, 0.03 * this.swordStreak) * 100) + '%)');
         if (t >= 4) lines.push('• Hồi chiêu -15%');
-        if (t >= 5) lines.push('• Kết liễu tách 2 kiếm ảnh', '• Tuyệt Kỹ tích nhanh gấp đôi');
+        if (t >= 5) lines.push('• Kết liễu tách 2 kiếm ảnh', '• Tuyệt Kỹ hồi nhanh hơn 15%');
         setText(this.kiemStatsL, lines.join('\n'));
     }
 
@@ -2321,25 +2395,41 @@ export class Game implements GameApi {
         this.fx.spr(SPARK, dead.x, dead.y, 56, 0.25, { tint: SWORD_TINT[5] });
     }
 
-    /** tích nộ Tuyệt Kỹ (Kiếm Tu); Kiếm Đạo càng cao tích càng nhanh */
-    /** hệ số nhân tích nộ: cảnh giới càng cao càng chậm, tầng Kiếm Đạo đẩy nhanh */
-    private ultRate(): number {
-        const realmSlow = 1 / (1 + 0.2 * this.realm);
-        return realmSlow * (1 + 0.15 * this.kiemTier) * (this.kiemTier >= 5 ? 2 : 1);
+    /** thời gian hồi đầy Tuyệt Kỹ hiện tại; Kiếm Đạo chỉ giảm nhẹ, cảnh giới không còn nhân theo tốc độ diệt quái */
+    private ultCooldown(): number {
+        const t = this.kiemTier;
+        let cd = ULT_CD_BASE - ULT_CD_PER_TIER * t;
+        if (t >= 5) cd *= 0.85; // Nhân Kiếm Hợp Nhất: hồi nhanh hơn 15%
+        return Math.max(ULT_CD_MIN, cd);
+    }
+
+    /** nộ tự hồi theo thời gian; diệt quái chỉ góp thêm phần có trần nên nhịp hồi ổn định */
+    private fillUlt(v: number) {
+        if (this.char.id !== 'kiem_tu' || this.ultCast || this.ult >= 1 || this.dying) return;
+        this.ult = Math.min(1, this.ult + v);
+        if (this.ult >= 1) this.ultReady();
+    }
+
+    private ultReady() {
+        if (this.ult < 1) return;
+        this.ult = 1;
+        this.ultReadyT = 0;
+        Audio.play('magnet');
+        this.floatText(this.px, this.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (this.portrait ? '' : ', nhấn Space'), ULT_GOLD, 22);
     }
 
     /** v là lượng nộ gốc của một lần diệt quái (yêu thú thường, tinh anh, Yêu Vương) */
     private gainUlt(v: number) {
         if (this.char.id !== 'kiem_tu' || this.ultCast || this.ult >= 1 || this.dying) return;
-        this.ult = Math.min(1, this.ult + v * this.ultRate());
+        // diệt quái nhanh chỉ giúp chạm trần sớm hơn, không thể vượt quá ULT_KILL_CAP
+        const add = Math.min(v * (1 + 0.1 * this.kiemTier), ULT_KILL_CAP - this.ultKill);
+        if (add <= 0) return;
+        this.ult = Math.min(1, this.ult + add);
+        this.ultKill = Math.min(ULT_KILL_CAP, this.ultKill + add);
         this.ultPulseT = 0.4; // nút Tuyệt Kỹ lóe sáng và hút các luồng linh khí về tâm
         const n = this.portrait ? 6 : 8, R = this.portrait ? 38 : 44;
         if (this.ultMotes.length < 480) for (let i = 0; i < n; i++) this.ultMotes.push(Math.random() * TAU, R + 40 + Math.random() * 60, 60 + Math.random() * 60, i % 3);
-        if (this.ult >= 1) {
-            this.ultReadyT = 0;
-            Audio.play('magnet');
-            this.floatText(this.px, this.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (this.portrait ? '' : ', nhấn Space'), ULT_GOLD, 22);
-        }
+        if (this.ult >= 1) this.ultReady();
     }
 
     /** nhịp thời gian thế giới lúc thi triển: gần như đứng lại khi vận công, khựng hình lúc phóng kiếm và lúc cự kiếm giáng */
@@ -2369,6 +2459,7 @@ export class Game implements GameApi {
             return;
         }
         this.ult = 0;
+        this.ultKill = 0;
         const g = mkGfx('UltCinematic', this.hud);
         g.node.setSiblingIndex(0); // dưới lớp chớp màn hình và chữ HUD
         const P = this.portrait;
@@ -2603,9 +2694,12 @@ export class Game implements GameApi {
 
     spawnProjectile(s: ProjectileSpec) {
         if (s.kind === 'sword' && !s.hostile && !s.child && this.avatar && !this.ultCast && !this.avatar.acting) {
-            // vung tay phóng kiếm: quay mặt về phía mục tiêu và giữ hướng đó một lúc (đi lùi vẫn nhìn quái)
-            this.aimDir = this.playerDir = Sprites.dirOf(Math.cos(s.angle), Math.sin(s.angle), this.playerDir);
-            this.aimT = 1.1;
+            // ngắm về phía mục tiêu; chỉ đổi khi hết khoá hoặc cùng hướng để khỏi quay đầu mỗi phát
+            const nd = Sprites.dirOf(Math.cos(s.angle), Math.sin(s.angle), this.playerDir);
+            if (this.aimT <= 0 || nd === this.aimDir) {
+                this.aimDir = nd;
+                this.aimT = 1.1;
+            }
             this.avatar.act('atk', 0.14);
         }
         const pool = this.projPool[s.kind] || (this.projPool[s.kind] = []);
@@ -3126,10 +3220,13 @@ export class Game implements GameApi {
             else if (k === KeyCode.DIGIT_2 || k === KeyCode.NUM_2) this.choose(1);
             else if (k === KeyCode.DIGIT_3 || k === KeyCode.NUM_3) this.choose(2);
             else if (k === KeyCode.DIGIT_4 || k === KeyCode.NUM_4) this.choose(3);
+            else if (k === KeyCode.ESCAPE) this.skipLevelUp();
         } else if (k === KeyCode.KEY_M) {
-            this.floatText(this.px, this.py + 50, Audio.toggleMusic() ? 'Nhạc: BẬT' : 'Nhạc: TẮT', WHITE, 18);
+            const on = Audio.toggleMusic();
+            this.floatText(this.px, this.py + 50, on ? 'Nhạc nền: ' + Math.round(Save.data.musicVol * 100) + '%' : 'Nhạc nền: TẮT', WHITE, 18);
         } else if (k === KeyCode.KEY_N) {
-            this.floatText(this.px, this.py + 50, Audio.toggleSfx() ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT', WHITE, 18);
+            const on = Audio.toggleSfx();
+            this.floatText(this.px, this.py + 50, on ? 'Hiệu ứng: ' + Math.round(Save.data.sfxVol * 100) + '%' : 'Hiệu ứng: TẮT', WHITE, 18);
         } else if (k === KeyCode.ESCAPE || k === KeyCode.KEY_P) {
             this.togglePause();
         } else if (this.state === 'play' && k === KeyCode.SPACE) {
@@ -3562,17 +3659,36 @@ export class Game implements GameApi {
     }
 
     private rollChoices(): Choice[] {
-        const opts: Choice[] = [];
+        const grow: Choice[] = [];
+        const swaps: Choice[] = [];
         for (const def of SKILLS) {
             if (def.chars && def.chars.indexOf(this.char.id) < 0) continue;
             const c = this.choiceFromKey('x:' + def.id);
-            if (c) opts.push(c);
+            if (!c) continue;
+            if (c.tag === 'ĐỔI CHIÊU') swaps.push(c);
+            else grow.push(c);
         }
-        // xáo trộn
-        for (let i = opts.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            const t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+        this.shuffleChoices(grow);
+        this.shuffleChoices(swaps);
+
+        // đã đầy ô công pháp: 2 thẻ nâng cấp + 1 thẻ thưởng ngẫu nhiên (đổi chiêu hoặc vật phẩm)
+        if (this.chosenActives().length >= MAX_ACTIVE && this.passives.length >= MAX_PASSIVE) {
+            const res = grow.slice(0, 2);
+            const used = res.map(o => o.key);
+            let guard = 0;
+            while (res.length < 3 && guard++ < 8) {
+                const c = this.bonusChoice(swaps);
+                if (used.indexOf(c.key) >= 0) continue;
+                used.push(c.key);
+                res.push(c);
+            }
+            let fi = 0;
+            while (res.length < 3 && fi < 3) res.push(this.itemChoice(fi++)!);
+            return res;
         }
+
+        const opts = grow.concat(swaps);
+        this.shuffleChoices(opts);
         // 4 cấp đầu luôn có ít nhất 1 chiêu chủ động mới (để mở khoá skill sớm)
         if (this.level <= 5) {
             const idx = opts.findIndex(o => o.kind === 'active' && o.tag === 'MỚI LĨNH NGỘ');
@@ -3582,6 +3698,19 @@ export class Game implements GameApi {
         let fi = 0;
         while (res.length < 3 && fi < 3) res.push(this.itemChoice(fi++)!);
         return res;
+    }
+
+    /** 40% ĐỔI CHIÊU, còn lại chia đều 3 vật phẩm — dùng cho thẻ thưởng khi đã đầy ô công pháp */
+    private bonusChoice(swaps: Choice[]): Choice {
+        if (swaps.length > 0 && Math.random() < 0.4) return swaps.splice(Math.floor(Math.random() * swaps.length), 1)[0];
+        return this.itemChoice(Math.floor(Math.random() * 3))!;
+    }
+
+    private shuffleChoices(a: Choice[]) {
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+        }
     }
 
     /** keys: lựa chọn đã lưu (tải ván) -> không cho đóng / mở lại trình duyệt để đổi lựa chọn */
@@ -3667,7 +3796,7 @@ export class Game implements GameApi {
             mkButton(ov, '← Quay lại', 0, hb, 220, 48, '#2a3448', () => this.swapBack(), 18);
         } else {
             mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' công pháp' + (P ? '' : ' (nhấn chuột hoặc phím số)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' (nhấn chuột hoặc phím số · Esc bỏ qua)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
         }
 
         for (let i = 0; i < n; i++) {
@@ -3732,7 +3861,26 @@ export class Game implements GameApi {
             card.on(Node.EventType.MOUSE_ENTER, () => draw(true), this);
             card.on(Node.EventType.MOUSE_LEAVE, () => draw(false), this);
         }
+        // bỏ qua lượt lên cấp/đột phá hiện tại, không bắt buộc phải nhận 1 trong 3
+        if (!this.startPick && !this.swapMode) {
+            const bw = P ? 132 : 160, bh = P ? 40 : 46;
+            mkButton(ov, 'Bỏ qua', w / 2 - bw / 2 - (P ? 12 : 20), h / 2 - bh / 2 - (P ? 12 : 18), bw, bh, '#3a4466', () => this.skipLevelUp(), P ? 14 : 18);
+        }
         this.panelNode = ov;
+    }
+
+    /** bỏ qua lựa chọn lên cấp hiện tại; cảnh giới đã đột phá thì vẫn giữ nguyên */
+    private skipLevelUp() {
+        if (this.state !== 'levelup' || this.startPick || this.swapMode) return;
+        this.pendingLevels = Math.max(0, this.pendingLevels - 1);
+        this.swapMode = false;
+        this.mainChoices = null;
+        if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
+        this.state = 'play';
+        this.levelUpDelay = 0.15;
+        this.refreshSkillBar();
+        Audio.play('pick');
+        this.saveRun();
     }
 
     private swapBack() {
@@ -3803,7 +3951,7 @@ export class Game implements GameApi {
     // =====================================================================
     // Tạm dừng & kết thúc
     // =====================================================================
-    /** cài đặt trong lúc tạm dừng: bật / tắt nhạc và âm thanh */
+    /** cài đặt trong lúc tạm dừng: thanh trượt âm lượng nhạc nền và hiệu ứng */
     private showPauseSettings(ov: Node) {
         const w = this.w, h = this.h;
         const st = mkNode('PauseSettings', ov, 0, 0, w, h);
@@ -3812,19 +3960,12 @@ export class Game implements GameApi {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         st.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(460, w - 40), ph = 280;
+        const pw = Math.min(460, w - 40), ph = 300;
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(st, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
-        const mus = mkButton(st, '', 0, 30, 300, 50, '#2a3448', () => {
-            Audio.toggleMusic();
-            setText(mus.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
-        }, 20);
-        setText(mus.getComponentInChildren(Label)!, 'Nhạc: ' + (Save.data.musicOn ? 'Bật' : 'Tắt'));
-        const sfx = mkButton(st, '', 0, -36, 300, 50, '#2a3448', () => {
-            Audio.toggleSfx();
-            setText(sfx.getComponentInChildren(Label)!, 'Âm thanh: ' + (Save.data.sfxOn ? 'Bật' : 'Tắt'));
-        }, 20);
-        setText(sfx.getComponentInChildren(Label)!, 'Âm thanh: ' + (Save.data.sfxOn ? 'Bật' : 'Tắt'));
+        const ww = Math.min(340, pw - 60);
+        mkVolumeRow(st, 54, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
+        mkVolumeRow(st, -22, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
         mkButton(st, 'Đóng', 0, -ph / 2 + 40, 160, 46, '#3a4466', () => st.destroy(), 18);
     }
 
@@ -3908,8 +4049,8 @@ export class Game implements GameApi {
             level: this.level, xp: this.xp, xpNeed: this.xpNeed, realm: this.realm,
             kills: this.kills, bossKills: this.bossKills, bossSpawns: this.bossSpawns, goldRun: this.goldRun,
             pendingLevels: this.pendingLevels, bonusHp: this.bonusHp,
-            spawnT: this.spawnT, nextElite: this.nextElite, nextTide: this.nextTide, nextBoss: this.nextBoss, tribulation: this.tribulation,
-            arc: this.arc, kiepWave: this.kiepWave, kiepT: this.kiepT,
+            spawnT: this.spawnT, nextElite: this.nextElite, nextTide: this.nextTide, nextBoss: this.nextBoss, bossQueue: this.bossQueue.slice(), bossRealmDone: this.bossRealmDone, tribulation: this.tribulation,
+            arc: this.arc, kiepWave: this.kiepWave, kiepT: this.kiepT, kiepPending: this.kiepPending,
             story: this.storyId || this.storyPending,
             choices: this.state === 'levelup' ? this.listKeys() : null, pick: this.startPick ? 'start' : null,
             skills, enemies, pickups, shots,
@@ -3928,6 +4069,7 @@ export class Game implements GameApi {
         this.kiemDao = num(d.kiemDao, 0);
         this.kiemTier = this.kiemTierOf(this.kiemDao);
         this.ult = Math.max(0, Math.min(1, num(d.ult, 0)));
+        this.ultKill = Math.min(ULT_KILL_CAP, this.ult);
         this.extraLife = num(d.life, 0) > 0 ? 1 : 0;
         this.kills = num(d.kills, 0);
         this.bossKills = num(d.bossKills, 0);
@@ -3938,11 +4080,25 @@ export class Game implements GameApi {
         this.spawnT = num(d.spawnT, 0.5);
         this.nextElite = num(d.nextElite, BALANCE.eliteEvery);
         this.nextTide = num(d.nextTide, BALANCE.tideEvery);
-        this.nextBoss = num(d.nextBoss, BALANCE.firstBoss);
+        this.nextBoss = num(d.nextBoss, 0);
+        this.bossRealmDone = Math.max(-1, Math.min(REALM_BOSSES.length - 1, num(d.bossRealmDone, Math.floor(this.level / LEVELS_PER_REALM) - 1)));
+        if (Array.isArray(d.bossQueue)) {
+            this.bossQueue = d.bossQueue.filter((v: any) => typeof v === 'number' && v >= 0 && v < REALM_BOSSES.length).map((v: number) => Math.floor(v));
+        } else {
+            // save cũ chưa có hàng đợi: dựng lại các mốc Đại Viên Mãn đã qua mà chưa ra Yêu Vương
+            const done = Math.min(REALM_BOSSES.length - 1, Math.floor(this.level / LEVELS_PER_REALM) - 1);
+            this.bossRealmDone = done;
+            this.bossQueue = [];
+            for (let r = Math.min(this.bossSpawns, done + 1); r <= done; r++) this.bossQueue.push(r);
+            if (this.bossQueue.length) this.nextBoss = Math.min(this.nextBoss, this.time + 8);
+        }
         this.tribulation = !!d.tribulation;
         this.arc = num(d.arc, 0);
         this.kiepWave = num(d.kiepWave, 0);
         this.kiepT = num(d.kiepT, 3);
+        this.kiepPending = !!d.kiepPending;
+        // save cũ: đã tới Độ Kiếp Đại Viên Mãn mà chưa có cờ chờ hạ Lôi Hống thì bật lại
+        if (!Array.isArray(d.bossQueue) && this.level >= REALMS.length * LEVELS_PER_REALM && this.arc === 0) this.kiepPending = true;
 
         // công pháp: bỏ bộ khởi đầu, dựng lại đúng thứ tự + cấp + thời gian hồi chiêu
         if (Array.isArray(d.skills) && d.skills.length > 0) {

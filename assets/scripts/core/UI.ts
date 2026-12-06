@@ -1,4 +1,4 @@
-import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont } from 'cc';
+import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3 } from 'cc';
 import { Audio } from './Audio';
 
 export const UI_LAYER = Layers.Enum.UI_2D;
@@ -167,6 +167,62 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
     n.on(Node.EventType.MOUSE_ENTER, () => draw(true), n);
     n.on(Node.EventType.MOUSE_LEAVE, () => draw(false), n);
     return n;
+}
+
+/** thanh trượt 0..1: kéo ngón tay hoặc bấm vào vị trí bất kỳ trên thanh */
+export function mkSlider(parent: Node, x: number, y: number, w: number, value: number,
+    onChange: (v: number) => void, opts: { fill?: string; track?: string; knob?: string } = {}): Node {
+    const n = mkNode('Slider', parent, x, y, w, 34);
+    const g = n.addComponent(Graphics);
+    const knob = mkNode('Knob', n);
+    const kg = knob.addComponent(Graphics);
+    const ui = n.getComponent(UITransform)!;
+    const pad = 12, inner = Math.max(1, w - pad * 2), trackH = 10;
+    let val = Math.max(0, Math.min(1, value));
+    let dragging = false;
+    const draw = () => {
+        g.clear();
+        g.fillColor = hex(opts.track || '#141926');
+        g.roundRect(-w / 2, -trackH / 2, w, trackH, trackH / 2); g.fill();
+        if (val > 0.001) {
+            g.fillColor = hex(opts.fill || '#ffd76a');
+            const fw = Math.max(trackH, inner * val);
+            g.roundRect(-w / 2 + pad, -trackH / 2, fw, trackH, trackH / 2); g.fill();
+        }
+        knob.setPosition(-w / 2 + pad + inner * val, 0);
+        kg.clear();
+        kg.fillColor = hex('#120d08');
+        kg.circle(0, 0, 12); kg.fill();
+        kg.fillColor = hex(opts.knob || '#ffe9b0');
+        kg.circle(0, 0, 9); kg.fill();
+        kg.strokeColor = hex('#8a6a2a');
+        kg.lineWidth = 2;
+        kg.circle(0, 0, 9); kg.stroke();
+    };
+    draw();
+    const apply = (e: EventTouch) => {
+        const p = e.getUILocation();
+        const lx = ui.convertToNodeSpaceAR(new Vec3(p.x, p.y, 0)).x;
+        val = Math.max(0, Math.min(1, (lx + w / 2 - pad) / inner));
+        draw();
+        onChange(val);
+    };
+    n.on(Node.EventType.TOUCH_START, (e: EventTouch) => { e.propagationStopped = true; dragging = true; apply(e); }, n);
+    n.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => { if (!dragging) return; e.propagationStopped = true; apply(e); }, n);
+    const end = () => { dragging = false; };
+    n.on(Node.EventType.TOUCH_END, end, n);
+    n.on(Node.EventType.TOUCH_CANCEL, end, n);
+    return n;
+}
+
+/** hàng âm lượng: tên bên trái, phần trăm bên phải, thanh trượt bên dưới */
+export function mkVolumeRow(parent: Node, y: number, w: number, title: string, value: number, onChange: (v: number) => void): Node {
+    mkLabel(parent, title, 18, rgba(222, 226, 240), -w / 2, y + 24, { anchorX: 0, bold: true });
+    const pct = mkLabel(parent, Math.round(value * 100) + '%', 18, hex('#ffd76a'), w / 2, y + 24, { anchorX: 1, bold: true });
+    return mkSlider(parent, 0, y - 8, w, value, (v) => {
+        setText(pct, Math.round(v * 100) + '%');
+        onChange(v);
+    });
 }
 
 /** đường cong (cung tròn) dạng polyline, tránh phụ thuộc chiều quay của Graphics.arc */

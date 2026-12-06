@@ -1,12 +1,19 @@
-"""Chuyển sheet quái từ art/monter/ (AI format: 4 hàng hướng × 4 cột bước)
-sang art/actors/ (build_art format: 4 cột hướng d,u,l,r × 4 hàng bước).
+"""Chuyển sheet quái AI trong art/monter/ sang art/actors/ cho build_art.py.
 
-Hướng AI thường xuất: d, l, r, u → cần sắp lại thành d, u, l, r.
-Cũng xử lý viền đen giữa ô (mon_lang2).
+Sheet AI hay vẽ lẫn hướng trong cùng một hàng, có con không có khung quay trái.
+Vì vậy mỗi hướng của mỗi con được chỉ định đúng từng ô nguồn:
+
+    'd'/'u'/'l'/'r': [(hàng, cột, lật_ngang), ...] đúng 4 khung
+
+Ô nguồn lấy theo lưới 4x4 của ảnh gốc, khung thứ 0..3 theo thứ tự xuất ra.
+Có thể lặp ô và lật ngang để bỏ khung xoay sai hướng hoặc tạo hướng còn thiếu.
+
+Đầu ra luôn theo chuẩn build_art.py: 4 cột hướng d, u, l, r; 4 hàng bước đi.
+Cũng xử lý viền đen giữa ô, như mon_lang2.
 
     python3 -I tools/convert_monster_sheets.py
 """
-import os, sys
+import os
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,11 +21,55 @@ SRC = os.path.join(ROOT, 'art', 'monter')
 DST = os.path.join(ROOT, 'art', 'actors')
 os.makedirs(DST, exist_ok=True)
 
-# hàng trong ảnh AI → hướng thật
-# phổ biến: row 0=down, 1=left, 2=right, 3=up
-AI_ROW_ORDER = ['d', 'l', 'r', 'u']
-# build_art.py cần cột theo thứ tự:
-TARGET_COL_ORDER = ['d', 'u', 'l', 'r']
+# (hàng, cột, lật ngang) — lấy khung từ lưới 4x4 của ảnh gốc
+MONSTERS = {
+    # sói: cột 0/1 là mặt trước/sau; cả cột 2 và 3 đều vẽ quay phải,
+    # nên lấy cột 2 làm phải rồi lật ngang để có trái.
+    'mon_lang': {
+        'd': [(0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],
+        'u': [(0, 1, 0), (1, 1, 0), (2, 1, 0), (3, 1, 0)],
+        'l': [(0, 2, 1), (1, 2, 1), (2, 2, 1), (3, 2, 1)],
+        'r': [(0, 2, 0), (1, 2, 0), (2, 2, 0), (3, 2, 0)],
+    },
+    # rắn: hàng 0/3 là trước/sau; hàng 1/2 là trái/phải, khung 4 bị vẽ ngược hướng
+    'mon_lang2': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)],
+        'u': [(3, 0, 0), (3, 1, 0), (3, 2, 0), (3, 3, 0)],
+        'l': [(1, 0, 0), (1, 1, 0), (1, 2, 0), (1, 1, 0)],
+        'r': [(2, 0, 0), (2, 1, 0), (2, 2, 0), (2, 1, 0)],
+    },
+    # cương thi: hàng 1/2 trộn trái-phải; lọc các khung đúng hướng
+    'mon_thi': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)],
+        'u': [(3, 0, 0), (3, 1, 0), (3, 2, 0), (3, 3, 0)],
+        'l': [(1, 0, 0), (1, 1, 0), (2, 0, 0), (1, 1, 0)],
+        'r': [(1, 2, 0), (2, 1, 0), (2, 2, 0), (2, 1, 0)],
+    },
+    # dơi: hàng 0 là mặt sau, hàng 3 là mặt trước; khung quay trái nằm rải ở hàng 1/2,
+    # lấy bộ trái rồi lật ngang cho phải để không còn khung quay ngược.
+    'mon_doi': {
+        'd': [(3, 0, 0), (3, 1, 0), (3, 2, 0), (3, 3, 0)],
+        'u': [(0, 1, 0), (0, 2, 0), (0, 3, 0), (0, 2, 0)],
+        'l': [(1, 0, 0), (1, 1, 0), (1, 2, 0), (2, 0, 0)],
+        'r': [(1, 0, 1), (1, 1, 1), (1, 2, 1), (2, 0, 1)],
+    },
+    # âm hồn: chỉ khung 2/3 của hàng 1 là nghiêng hẳn sang phải;
+    # lấy bộ đó làm phải rồi lật ngang cho trái. Lên chỉ có khung 3.
+    'mon_hon': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)],
+        'u': [(3, 3, 0), (3, 3, 0), (3, 3, 0), (3, 3, 0)],
+        'l': [(1, 2, 1), (1, 3, 1), (1, 2, 1), (1, 3, 1)],
+        'r': [(1, 2, 0), (1, 3, 0), (1, 2, 0), (1, 3, 0)],
+    },
+    # thạch yêu: hàng 1/2 trộn trái-phải; lấy bộ quay phải rồi lật ngang cho trái
+    'mon_thach': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)],
+        'u': [(3, 0, 0), (3, 1, 0), (3, 2, 0), (3, 3, 0)],
+        'l': [(1, 1, 1), (2, 1, 1), (1, 2, 1), (2, 2, 1)],
+        'r': [(1, 1, 0), (2, 1, 0), (1, 2, 0), (2, 2, 0)],
+    },
+}
+
 
 def find_grid_lines(img):
     """Tìm viền đen giữa các ô (như mon_lang2). Trả về vị trí cắt thật."""
@@ -33,7 +84,6 @@ def find_grid_lines(img):
         dark = sum(1 for x in range(0, w, 4) if px[x, y][3] > 200 and sum(px[x, y][:3]) < 100)
         return dark > w // 8
 
-    # tìm cột tối dọc
     vcols = []
     x = w // 8
     while x < w - w // 8:
@@ -56,13 +106,13 @@ def find_grid_lines(img):
 
     return vcols, hrows
 
+
 def extract_cells(img):
-    """Trích 4×4 ô từ ảnh, xử lý cả trường hợp có/không viền."""
+    """Trích 4x4 ô từ ảnh, xử lý cả trường hợp có/không viền."""
     w, h = img.size
     vcols, hrows = find_grid_lines(img)
 
     if len(vcols) == 3 and len(hrows) == 3:
-        # có viền: cắt theo vị trí viền
         xs = [0] + [(a + b) // 2 for a, b in vcols] + [w]
         ys = [0] + [(a + b) // 2 for a, b in hrows] + [h]
         cells = []
@@ -70,7 +120,6 @@ def extract_cells(img):
             row_cells = []
             for col in range(4):
                 cell = img.crop((xs[col], ys[row], xs[col + 1], ys[row + 1]))
-                # xoá pixel viền còn sót
                 px = cell.load()
                 for y in range(cell.height):
                     for x in range(cell.width):
@@ -82,47 +131,40 @@ def extract_cells(img):
                 row_cells.append(cell)
             cells.append(row_cells)
         return cells
-    else:
-        # không viền: chia đều
-        cw, ch = w // 4, h // 4
-        cells = []
-        for row in range(4):
-            row_cells = []
-            for col in range(4):
-                row_cells.append(img.crop((col * cw, row * ch, (col + 1) * cw, (row + 1) * ch)))
-            cells.append(row_cells)
-        return cells
+
+    cw, ch = w // 4, h // 4
+    return [[img.crop((col * cw, row * ch, (col + 1) * cw, (row + 1) * ch))
+             for col in range(4)] for row in range(4)]
+
 
 def convert(name, img):
+    cfg = MONSTERS[name]
     cells = extract_cells(img)
-    # cells[row][col] — row = hướng (AI order), col = bước đi
-
-    # sắp xếp lại: target cột = hướng (d,u,l,r), hàng = bước đi (0-3)
-    dir_map = {d: i for i, d in enumerate(AI_ROW_ORDER)}
-
-    cw = img.width // 4
-    ch = img.height // 4
+    cw, ch = img.width // 4, img.height // 4
     out = Image.new('RGBA', (img.width, img.height), (0, 0, 0, 0))
 
-    for col_i, d in enumerate(TARGET_COL_ORDER):
-        src_row = dir_map[d]
-        for frame in range(4):
-            cell = cells[src_row][frame]
-            # resize cell to fit target slot
-            cell_resized = cell.resize((cw, ch), Image.LANCZOS)
-            out.paste(cell_resized, (col_i * cw, frame * ch))
+    # cột đầu ra = hướng d, u, l, r; hàng = bước đi 0..3
+    for col_i, d in enumerate('dulr'):
+        for frame, (row, col, flip) in enumerate(cfg[d]):
+            cell = cells[row][col]
+            if flip:
+                cell = cell.transpose(Image.FLIP_LEFT_RIGHT)
+            out.paste(cell.resize((cw, ch), Image.LANCZOS), (col_i * cw, frame * ch))
 
     return out
+
 
 count = 0
 for f in sorted(os.listdir(SRC)):
     if not f.lower().endswith('.png'):
         continue
     name = f[:-4]
+    if name not in MONSTERS:
+        print(f'  bỏ qua {name}: chưa có bảng hướng')
+        continue
     print(f'  {name}...', end=' ')
     img = Image.open(os.path.join(SRC, f)).convert('RGBA')
-    out = convert(name, img)
-    out.save(os.path.join(DST, f))
+    convert(name, img).save(os.path.join(DST, f))
     print(f'OK → art/actors/{f}')
     count += 1
 

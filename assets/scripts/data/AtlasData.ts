@@ -736,6 +736,9 @@ export const ATLAS_FRAMES: { [name: string]: number[] } = {
     water_ws_tr: [487, 663, 16, 16],
     white: [809, 663, 4, 4],
 };
+/** khung đã gấp đôi số pixel so với atlas cũ: hiển thị ×2 thay vì ×4 */
+export const ATLAS_DOUBLE: { [name: string]: 1 } = {
+};
 /** vùng va chạm tự đo: [x tâm, y trên, y dưới, bán kính] theo pixel gốc trong ô vuông */
 export const ATLAS_SOLID: { [name: string]: number[][] } = {
     decor_autumn: [[24.0, 41, 45, 4.2]],

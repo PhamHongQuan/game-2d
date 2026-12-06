@@ -15,8 +15,9 @@ const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
 
 /**
  * Aura theo cảnh giới — mỗi cảnh giới một biểu hiện riêng, KHÔNG cộng dồn
- * (chung cho mọi cảnh giới chỉ có quầng sáng dưới chân theo màu cảnh giới):
- *  0 Luyện Khí : linh khí lấm tấm bốc lên dày
+ * (chung cho mọi cảnh giới chỉ có quầng sáng dưới chân theo màu cảnh giới;
+ *  4 cảnh giới đầu còn có thêm vòng tròn vẽ bằng code cho rõ — xem earlyRing):
+ *  0 Luyện Khí : vòng linh khí xoáy + linh khí lấm tấm bốc lên dày
  *  1 Trúc Cơ   : trận văn 2 vòng xoay ngược nhau dưới chân
  *  2 Kết Đan   : 3 kim đan bay quanh người kéo vệt sáng
  *  3 Nguyên Anh: nguyên anh tiểu nhân sau vai (Avatar)
@@ -112,16 +113,19 @@ export class Aura {
             g.fill();
         }
 
+        // ---- 4 cảnh giới đầu: vòng aura dưới chân vẽ bằng code cho rõ (hình atlas chỉ phủ quanh chân) ----
+        if (realm <= 3) this.earlyRing(g, t, realm, c1, c2, pulse);
+
         // ---- mỗi cảnh giới một biểu hiện riêng (không cộng dồn) ----
         switch (realm) {
             case 0: // Luyện Khí: vòng linh khí xoáy (hình riêng), hạt linh khí bên dưới
-                this.groundSpr('khi', 'aura_0', 104, t * 25, 170 + 40 * pulse);
+                this.groundSpr('khi', 'aura_0', 128, t * 25, 205 + 30 * pulse);
                 break;
             case 1: // Trúc Cơ: trận văn xoay dưới chân, hai vòng ngược chiều
-                if (!this.groundSpr('tran', 'aura_1', 118, t * 40, 230)) {
+                if (!this.groundSpr('tran', 'aura_1', 128, t * 40, 235)) {
                     this.dashedRing(g, 42, t * 1.2, c1, 190, 10);
                     this.dashedRing(g, 30, -t * 0.8, c2, 120, 6);
-                } else this.groundSpr('tran2', 'aura_1', 76, -t * 60, 150);
+                } else this.groundSpr('tran2', 'aura_1', 100, -t * 60, 160);
                 break;
             case 2: // Kết Đan: kim đan bay quanh kéo vệt sáng
                 this.goldenCores(g, fg, t, c1, c2);
@@ -211,6 +215,25 @@ export class Aura {
     }
 
     // =====================================================================
+    /**
+     * Vòng aura dưới chân cho 4 cảnh giới đầu (Luyện Khí → Nguyên Anh).
+     * Hình atlas của Luyện Khí / Trúc Cơ chỉ phủ quanh bàn chân nên bị nhân vật che gần hết;
+     * Kết Đan và Nguyên Anh lại không có hình dưới đất. Vẽ thêm quầng + 2 vòng đồng tâm xoay
+     * ngược chiều để cảnh giới nào cũng thấy rõ vòng aura, cả khi atlas thiếu hình.
+     */
+    private earlyRing(g: Graphics, t: number, realm: number, c1: Color, c2: Color, pulse: number) {
+        // thẻ chọn nhân vật thu nhỏ sẵn (aura phóng 1.9): vòng nhỏ lại cho vừa khung
+        const R = (this.compact ? 50 : 66) + realm * 4;
+        g.fillColor = this.c(c1, 55 + 20 * pulse);
+        g.ellipse(0, FOOT, R, R * 0.42);
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeColor = this.c(c1, 165 + 50 * pulse);
+        g.ellipse(0, FOOT, R, R * 0.42);
+        g.stroke();
+        this.dashedRing(g, R * 0.72, t * (realm % 2 ? -0.9 : 0.6), c2, 190, 10 + realm * 2);
+    }
+
     private dashedRing(g: Graphics, R: number, rot: number, c: Color, alpha: number, segs: number) {
         g.lineWidth = 2;
         g.strokeColor = this.c(c, alpha);

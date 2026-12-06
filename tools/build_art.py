@@ -15,7 +15,8 @@ Nguồn trong art/ (ảnh AI cỡ nào cũng được, script tự thu về pixe
 Cỡ khung mới = gấp đôi khung cũ (16 -> 32), tối đa 128.
 """
 import sys, os, re, json
-from PIL import Image, ImageDraw, ImageFilter
+from collections import deque
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, 'art')
@@ -58,6 +59,11 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128}
 
+# Nền đất và nước: ảnh phủ kín khung, KHÔNG cắt sát, KHÔNG xoá nền — phải giữ đúng mép để ghép liền mạch
+TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')
+# Chi tiết rắc lên nền: xoá nền nhưng cũng không cắt sát, để hình nhỏ nằm đúng chỗ trong ô
+TILE_ALPHA = ('detail_',)
+
 
 def side_of(name):
     r = LEG_FR.get(name)
@@ -76,11 +82,76 @@ if os.path.exists(_pal_path):
             PAL.append(tuple(int(ln[i:i + 2], 16) for i in (0, 2, 4)))
 
 
+def _neutral(col, tol=14):
+    return max(col[:3]) - min(col[:3]) <= tol
+
+
+def _far(a, b):
+    return max(abs(a[i] - b[i]) for i in range(3))
+
+
+def checker_colors(img):
+    """Nền bàn cờ do AI vẽ thay cho trong suốt: hai màu xám xen kẽ, cách nhau > 24.
+    Trả về [màu 1, màu 2], hoặc None nếu không phải bàn cờ."""
+    w, h = img.size
+    px = img.load()
+    step = max(1, min(w, h) // 300)
+    cnt = {}
+    for x in range(0, w, step):
+        for y in (0, h - 1):
+            c = px[x, y][:3]
+            cnt[c] = cnt.get(c, 0) + 1
+    for y in range(0, h, step):
+        for x in (0, w - 1):
+            c = px[x, y][:3]
+            cnt[c] = cnt.get(c, 0) + 1
+    groups = []  # [màu đại diện, số đếm]: gom các màu gần nhau
+    for col, n in sorted(cnt.items(), key=lambda kv: -kv[1])[:80]:
+        if not _neutral(col):
+            continue
+        for g in groups:
+            if _far(col, g[0]) < 30:
+                g[1] += n
+                break
+        else:
+            groups.append([col, n])
+    groups.sort(key=lambda g: -g[1])
+    if len(groups) >= 2 and _far(groups[0][0], groups[1][0]) > 24:
+        return [groups[0][0], groups[1][0]]
+    return None
+
+
+def strip_checker(img, cols, tol=26):
+    """Xoá nền bàn cờ: pixel xám, và độ sáng nằm trong dải của hai tông bàn cờ.
+    Ảnh AI hay có nhiễu nên không thể so khớp đúng màu; dùng dải sáng thì sạch hơn.
+    Pixel bị xoá để RGB đen: khi thu nhỏ, mép hình thành viền tối thay vì lẫn xám."""
+    rgb = img.convert('RGB')
+    ch = rgb.split()
+    hi = ImageChops.lighter(ImageChops.lighter(ch[0], ch[1]), ch[2])
+    lo = ImageChops.darker(ImageChops.darker(ch[0], ch[1]), ch[2])
+    grey_ok = ImageChops.subtract(hi, lo).point(lambda v: 255 if v <= 24 else 0)
+    lum = rgb.convert('L')
+    l1 = sum(cols[0][:3]) // 3
+    l2 = sum(cols[1][:3]) // 3
+    a, b = min(l1, l2), max(l1, l2)
+    band = lum.point(lambda v: 255 if a - tol <= v <= b + tol else 0)
+    kill = ImageChops.multiply(grey_ok, band)
+    dark = Image.new('RGB', img.size, (0, 0, 0))
+    out = Image.merge('RGBA', (*Image.composite(dark, rgb, kill).split(),
+                               ImageChops.subtract(img.split()[3], kill)))
+    return out
+
+
 def strip_bg(img):
-    """ảnh AI hay có nền đặc: xoá vùng liền màu nối với 4 góc"""
-    if img.split()[3].getextrema()[0] < 250:
-        return img  # đã có nền trong suốt
-    img = img.copy()
+    """ảnh AI hay có nền đặc hoặc nền bàn cờ: xoá nền, giữ trong suốt"""
+    img = img.convert('RGBA')
+    # Ảnh đã cắt nền thì phần lớn là trong suốt. Chỉ vài pixel trong suốt lẻ tẻ thì vẫn phải xoá nền đặc,
+    # nếu không hình có một góc trong suốt do AI vẽ ẩu sẽ giữ nguyên nền trắng.
+    if img.split()[3].histogram()[0] > img.width * img.height * 0.15:
+        return img
+    cols = checker_colors(img)
+    if cols:
+        img = strip_checker(img, cols)
     w, h = img.size
     for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
         if img.getpixel(xy)[3]:
@@ -88,24 +159,32 @@ def strip_bg(img):
     return img
 
 
-def pixelize(img, side, fit=False, bottom=False):
-    """thu về ô vuông side px: alpha nhị phân, màu ép về bảng màu"""
-    img = strip_bg(img.convert('RGBA'))
+def tight_bbox(img):
+    """khung bao hình, bỏ qua chấm nhiễu 1px còn sót (co alpha 1px rồi mới đo)"""
+    a = img.split()[3].point(lambda v: 255 if v > 0 else 0)
+    return a.filter(ImageFilter.MinFilter(3)).getbbox() or a.getbbox()
+
+
+def pixelize(img, side, fit=False, bottom=False, no_bg=False):
+    """thu về ô side x side px: alpha nhị phân, màu ép về bảng màu.
+    no_bg: giữ nguyên nền (dùng cho tile nền đất, nơi nền chính là hình)."""
+    W, H = side, side
+    img = img.convert('RGBA') if no_bg else strip_bg(img)
     if fit:  # hình đơn: cắt sát rồi đặt vừa ô
-        bb = img.getbbox()
+        bb = tight_bbox(img)
         if bb:
             img = img.crop(bb)
         w, h = img.size
-        k = side / max(w, h)
+        k = min(W / w, H / h)
         nw, nh = max(1, round(w * k)), max(1, round(h * k))
         small = img.resize((nw, nh), Image.BOX)
-        out = Image.new('RGBA', (side, side), (0, 0, 0, 0))
-        out.paste(small, ((side - nw) // 2, side - nh if bottom else (side - nh) // 2))
+        out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        out.paste(small, ((W - nw) // 2, H - nh if bottom else (H - nh) // 2))
     else:  # ô trong sheet: giữ nguyên bố cục để các khung thẳng hàng
-        out = img.resize((side, side), Image.BOX)
+        out = img.resize((W, H), Image.BOX)
     px = out.load()
-    for y in range(side):
-        for x in range(side):
+    for y in range(H):
+        for x in range(W):
             r, g, b, a = px[x, y]
             if a < 128:
                 px[x, y] = (0, 0, 0, 0)
@@ -114,6 +193,62 @@ def pixelize(img, side, fit=False, bottom=False):
                 r, g, b = min(PAL, key=lambda c: (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2)
             px[x, y] = (r, g, b, 255)
     return out
+
+
+def strip_icon_frame(img):
+    """Bỏ viền khung tối quanh icon công pháp do ảnh AI vẽ sẵn.
+
+    Ảnh icon gốc là một ô bo góc tối; sau khi tách nền, viền ô còn lại thành
+    khung đen quanh hình. Xoá viền bằng lan vùng tối từ mép ảnh, rồi dọn các
+    mảnh vụn nhỏ còn bám mép.
+    """
+    img = img.copy()
+    w, h = img.size
+    px = img.load()
+
+    def dark(p):
+        return p[3] > 0 and max(p[0], p[1], p[2]) < 120
+
+    seen = set()
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if dark(px[x, y]) and (x, y) not in seen:
+                seen.add((x, y)); q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if dark(px[x, y]) and (x, y) not in seen:
+                seen.add((x, y)); q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        p = px[x, y]
+        px[x, y] = (0, 0, 0, 0)
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen:
+                np = px[nx, ny]
+                if dark(np) and max(abs(np[i] - p[i]) for i in range(3)) <= 28:
+                    seen.add((nx, ny)); q.append((nx, ny))
+
+    # mảnh vụn nhỏ còn bám mép (góc bo của khung)
+    seen = set()
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0 or (x, y) in seen:
+                continue
+            comp = []
+            q = deque([(x, y)]); seen.add((x, y))
+            x0 = x1 = x; y0 = y1 = y
+            while q:
+                a, b = q.popleft(); comp.append((a, b))
+                x0 = min(x0, a); x1 = max(x1, a); y0 = min(y0, b); y1 = max(y1, b)
+                for na, nb in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                    if 0 <= na < w and 0 <= nb < h and px[na, nb][3] > 0 and (na, nb) not in seen:
+                        seen.add((na, nb)); q.append((na, nb))
+            edge = min(x0, y0, w - 1 - x1, h - 1 - y1)
+            if len(comp) < 60 and edge <= 5:
+                for a, b in comp:
+                    px[a, b] = (0, 0, 0, 0)
+    return img
 
 
 def put(name, img):
@@ -148,8 +283,19 @@ for fname, sh in load('strips'):
         put(name, SPR[name + '_0'])
 
 for name, im in load('single'):
-    # tư thế nhân vật (từ slice_sheet.py) đã nằm đúng ô như khung đi bộ: giữ nguyên, không cắt sát
-    put(name, pixelize(im, side_of(name), fit=not name.startswith('char_'), bottom=name.startswith(('decor_', 'poi_'))))
+    if name.startswith(TILE_FULL):  # nền đất, nước: giữ kín khung để ghép liền mạch
+        if checker_colors(im.convert('RGBA')):
+            print('! %s: nền là ô bàn cờ — tile nền cần ảnh phủ kín khung, không có nền trong suốt' % name)
+        put(name, pixelize(im, side_of(name), fit=False, no_bg=True))
+    elif name.startswith(TILE_ALPHA):  # chi tiết: xoá nền nhưng không cắt sát
+        put(name, pixelize(im, side_of(name), fit=False))
+    else:
+        # tư thế nhân vật (từ slice_sheet.py) đã nằm đúng ô như khung đi bộ: giữ nguyên, không cắt sát
+        img = pixelize(im, side_of(name), fit=not name.startswith('char_'), bottom=name.startswith(('decor_', 'poi_')))
+        # icon công pháp: bỏ khung bo góc tối của ảnh AI
+        if name.startswith('icon_') and not name.startswith('icon_item_'):
+            img = strip_icon_frame(img)
+        put(name, img)
 
 # hình đột phá cảnh giới: ảnh to (art/aura/breakthrough_N.png) ép pixel + palette vào atlas như mọi hình đơn
 for name, im in load('aura'):
@@ -276,6 +422,12 @@ ts = ['// Tự sinh bởi tools/build_art.py — KHÔNG sửa tay.',
       'export const ATLAS_SIZE = [%d, %d];' % (AW, ph),
       'export const ATLAS_FRAMES: { [name: string]: number[] } = {']
 ts += ['    %s: [%s],' % (n, ', '.join(map(str, frames[n]))) for n in sorted(frames)]
+ts += ['};']
+# khung đã có hình mới thì số pixel gấp đôi atlas cũ -> game hiển thị ×2 thay vì ×4, giữ nguyên cỡ trên màn hình
+dbl = sorted(n for n in NEW if n.startswith(('decor_', 'poi_')))
+ts += ['/** khung đã gấp đôi số pixel so với atlas cũ: hiển thị ×2 thay vì ×4 */',
+       'export const ATLAS_DOUBLE: { [name: string]: 1 } = {']
+ts += ['    %s: 1,' % n for n in dbl]
 ts += ['};', '/** vùng va chạm tự đo: [x tâm, y trên, y dưới, bán kính] theo pixel gốc trong ô vuông */',
        'export const ATLAS_SOLID: { [name: string]: number[][] } = {']
 ts += ['    %s: [%s],' % (n, ', '.join('[' + ', '.join(str(v) for v in c) + ']' for c in SOLID[n])) for n in sorted(SOLID)]

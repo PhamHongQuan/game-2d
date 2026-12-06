@@ -1,4 +1,4 @@
-import { ATLAS_FRAMES, ATLAS_SOLID } from '../data/AtlasData';
+import { ATLAS_FRAMES, ATLAS_SOLID, ATLAS_DOUBLE } from '../data/AtlasData';
 
 /**
  * Vùng va chạm của từng loại vật cản, tính theo PIXEL GỐC trong ô vuông của sprite (gốc toạ độ góc trên-trái):
@@ -6,7 +6,7 @@ import { ATLAS_FRAMES, ATLAS_SOLID } from '../data/AtlasData';
  * Chỉ GỐC / CHÂN vật mới chặn; phần trên (tán cây, đầu tượng) được vẽ đè lên nhân vật khi đi ra phía sau.
  * Vật không có trong bảng (bụi cỏ, hoa) thì đi xuyên qua được.
  */
-const SOLID: { [kind: string]: number[][] } = {
+const HAND: { [kind: string]: number[][] } = {
     decor_tree1: [[24, 38, 44, 6]], // gốc cây anh đào
     decor_tree2: [[24, 38, 44, 6]],
     decor_bamboo: [[24, 38, 44, 4]], // gốc trúc
@@ -23,7 +23,15 @@ const SOLID: { [kind: string]: number[][] } = {
     poi_banner_g: [[16, 27, 29, 6]],
     poi_banner_p: [[16, 27, 29, 6]],
 };
-// cây / đá của sa mạc, thạch sơn, tuyết sơn: vùng va chạm do build_atlas.py tự đo
+/**
+ * Vùng chạm dùng lúc chạy: viên chạm viết tay + phần build_atlas.py tự đo.
+ * Số viết tay ở trên đo theo khung CŨ, nên khi khung đã vẽ lại (gấp đôi pixel) thì nhân 2.
+ */
+const SOLID: { [kind: string]: number[][] } = {};
+for (const k in HAND) {
+    SOLID[k] = ATLAS_DOUBLE[k] ? HAND[k].map((c) => c.map((v) => v * 2)) : HAND[k];
+}
+// cây / đá của sa mạc, thạch sơn, tuyết sơn: vùng va chạm do build_atlas.py tự đo theo khung hiện tại
 for (const k in ATLAS_SOLID) if (!SOLID[k]) SOLID[k] = ATLAS_SOLID[k];
 
 /** vật cao có chặn đường: vẽ ở lớp trên nhân vật (tán cây che khi đi ra sau) */

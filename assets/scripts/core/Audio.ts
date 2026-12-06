@@ -43,6 +43,8 @@ export class Audio {
     private static last: { [name: string]: number } = {};
     private static curMusic = '';
     private static wantMusic = '';
+    private static musicPrev = 0.8; // âm lượng nhạc trước khi tắt bằng phím tắt
+    private static sfxPrev = 1;
 
     /** gắn 1 lần vào node gốc (Canvas) — node này sống suốt game */
     static init(root: Node) {
@@ -77,14 +79,15 @@ export class Audio {
     }
 
     static play(name: string, volMul = 1) {
-        if (!Save.data.sfxOn || !Audio.sfxSrc) return;
+        const sfxVol = Save.data.sfxVol;
+        if (sfxVol <= 0 || !Audio.sfxSrc) return;
         const c = Audio.clips[name];
         const def = SFX[name];
         if (!c || !def) return;
         const now = Date.now() / 1000;
         if (now - (Audio.last[name] || 0) < def[1]) return; // chống dồn tiếng khi hàng trăm quái
         Audio.last[name] = now;
-        Audio.sfxSrc.playOneShot(c, def[0] * volMul);
+        Audio.sfxSrc.playOneShot(c, def[0] * volMul * sfxVol);
     }
 
     /** đổi nhạc nền: 'menu' | 'battle' | 'boss' | 'tribulation' | '' (tắt) */
@@ -93,12 +96,12 @@ export class Audio {
         const src = Audio.musicSrc;
         if (!src || name === Audio.curMusic) return;
         Audio.curMusic = name;
-        if (!name || !Save.data.musicOn) { src.stop(); return; }
+        if (!name) { src.stop(); return; }
         const start = (clip: AudioClip) => {
             if (Audio.curMusic !== name) return; // đã đổi bài khác trong lúc nạp
             src.stop();
             src.clip = clip;
-            src.volume = MUSIC_VOL;
+            src.volume = MUSIC_VOL * Save.data.musicVol;
             src.play();
         };
         const cached = Audio.music[name];
@@ -110,20 +113,37 @@ export class Audio {
         });
     }
 
-    static toggleMusic(): boolean {
-        Save.data.musicOn = !Save.data.musicOn;
+    /** đổi âm lượng nhạc nền (0..1), áp dụng ngay cho bài đang phát */
+    static setMusicVol(v: number) {
+        Save.data.musicVol = Math.max(0, Math.min(1, v));
         Save.save();
-        const want = Audio.wantMusic;
-        Audio.curMusic = '';
-        if (Save.data.musicOn) Audio.playMusic(want);
-        else if (Audio.musicSrc) Audio.musicSrc.stop();
-        Audio.wantMusic = want;
-        return Save.data.musicOn;
+        if (Audio.musicSrc) Audio.musicSrc.volume = MUSIC_VOL * Save.data.musicVol;
+    }
+
+    /** đổi âm lượng hiệu ứng (0..1) */
+    static setSfxVol(v: number) {
+        Save.data.sfxVol = Math.max(0, Math.min(1, v));
+        Save.save();
+    }
+
+    /** phím tắt: tắt hẳn / trả lại âm lượng trước đó */
+    static toggleMusic(): boolean {
+        if (Save.data.musicVol > 0) {
+            Audio.musicPrev = Save.data.musicVol;
+            Audio.setMusicVol(0);
+            return false;
+        }
+        Audio.setMusicVol(Audio.musicPrev || 0.8);
+        return true;
     }
 
     static toggleSfx(): boolean {
-        Save.data.sfxOn = !Save.data.sfxOn;
-        Save.save();
-        return Save.data.sfxOn;
+        if (Save.data.sfxVol > 0) {
+            Audio.sfxPrev = Save.data.sfxVol;
+            Audio.setSfxVol(0);
+            return false;
+        }
+        Audio.setSfxVol(Audio.sfxPrev || 1);
+        return true;
     }
 }

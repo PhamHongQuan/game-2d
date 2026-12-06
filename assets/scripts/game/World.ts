@@ -1,4 +1,4 @@
-import { ATLAS_FRAMES } from '../data/AtlasData';
+import { ATLAS_FRAMES, ATLAS_DOUBLE } from '../data/AtlasData';
 
 /**
  * Sinh thế giới vô hạn theo toạ độ ô 64px (16px gốc x4) — hoàn toàn xác định theo (seed, toạ độ).
@@ -240,7 +240,9 @@ export function nearLandmark(x: number, y: number, r = 300): boolean {
 
 function decorSize(kind: string): number {
     const f = ATLAS_FRAMES[kind];
-    return f ? f[2] * 4 : 64;
+    if (!f) return 64;
+    // khung đã vẽ lại thì số pixel gấp đôi, hiển thị ×2 để giữ nguyên cỡ trên màn hình
+    return f[2] * (ATLAS_DOUBLE[kind] ? 2 : 4);
 }
 
 /**

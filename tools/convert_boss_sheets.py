@@ -28,6 +28,57 @@ GRID = 50          # số ô ca-rô mỗi chiều (2048 / 50 = 40.96 px)
 TOL = 42           # bán kính lệch màu coi là màu nền
 MIN_FG = 6000      # đốm tiền cảnh nhỏ hơn (chữ, watermark) bị xoá
 
+# Vài sheet AI xếp hàng hướng khác [d,u,l,r] hoặc vẽ lẫn trái/phải.
+# Chọn lại hàng đúng, lấy một bên làm chuẩn rồi lật ngang cho bên còn lại.
+BOSS_FIX = {
+    'boss_balrog': dict(d=0, u=3, side=2, dir='l', frames=[0, 1, 2]),
+    'boss_mino_king': dict(d=0, u=3, side=2, dir='r', frames=[0, 1, 2]),
+    'boss_high_lich': dict(d=0, u=1, side=2, dir='l', frames=[0, 1, 2]),
+    'boss_red_dragon': dict(d=0, u=1, side=2, dir='r', frames=[1, 2, 1]),
+}
+
+# Sheet có khung lẫn hướng trong cùng một hàng: chỉ định đúng từng khung.
+# 'd'/'u'/'l'/'r': 3 khung [(hàng, cột, lật_ngang), ...]; 'rot180:<hàng>' = xoay cả hàng 180°.
+BOSS_MAP = {
+    # hàng xuống/lên lẫn khung quay trái và phải: giữ khung nhìn thẳng,
+    # trái/phải lấy khung quay phải ở hàng 2 rồi lật cho trái
+    'boss_black_death': {
+        'd': [(0, 1, 0), (0, 1, 0), (0, 1, 0)],
+        'u': [(1, 1, 0), (1, 1, 0), (1, 1, 0)],
+        'l': [(2, 1, 1), (2, 1, 1), (2, 1, 1)],
+        'r': [(2, 1, 0), (2, 1, 0), (2, 1, 0)],
+    },
+    # hàng 0 lẫn 1 khung quay trái, hàng 1 lẫn 1 khung nhìn thẳng
+    'boss_king_cobra': {
+        'd': [(0, 0, 0), (0, 2, 0), (0, 0, 0)],
+        'u': [(1, 1, 0), (1, 2, 0), (1, 1, 0)],
+        'l': [(2, 0, 0), (2, 1, 0), (2, 2, 0)],
+        'r': [(3, 0, 0), (3, 1, 0), (3, 2, 0)],
+    },
+    # hàng "Left" của AI lẫn khung quay phải: lấy hàng "Right" rồi lật ngang cho trái
+    'boss_twin_head_dragon': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0)],
+        'u': [(1, 0, 0), (1, 1, 0), (1, 2, 0)],
+        'l': [(3, 0, 1), (3, 1, 1), (3, 2, 1)],
+        'r': [(3, 0, 0), (3, 1, 0), (3, 2, 0)],
+    },
+    # hàng 1 vẽ đầu hướng xuống: xoay 180° để đầu hướng lên khi bay lên
+    # hàng 2 lẫn khung trái/phải: khung 0 quay trái, khung 1-2 quay phải
+    'boss_bone_dragon': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0)],
+        'u': 'rot180:1',
+        'l': [(2, 0, 0), (2, 1, 1), (2, 2, 1)],
+        'r': [(3, 0, 0), (3, 1, 0), (3, 2, 0)],
+    },
+    # không có khung nhìn lưng: dùng khung quay lưng 3/4 duy nhất cho hướng lên
+    'mon_tamma': {
+        'd': [(0, 0, 0), (0, 1, 0), (0, 2, 0)],
+        'u': [(2, 2, 0), (2, 2, 0), (2, 2, 0)],
+        'l': [(1, 0, 0), (1, 1, 0), (1, 2, 0)],
+        'r': [(1, 0, 1), (1, 1, 1), (1, 2, 1)],
+    },
+}
+
 
 def dist2(a, b):
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
@@ -171,12 +222,95 @@ def fill_holes(img, alpha, bg, outside):
                     q.append((nx, ny))
 
 
+def figure_boxes(alpha, row):
+    """Khung bao từng hình trong một hàng; gộp mảnh rời (vũ khí) vào cùng hình."""
+    w, h = alpha.size
+    y0, y1 = int(row * h / 4), int((row + 1) * h / 4)
+    ap = alpha.load()
+    runs = []
+    s = None
+    for x in range(w):
+        n = 0
+        for y in range(y0, y1, 3):
+            if ap[x, y] > 0:
+                n += 1
+        v = n > 1
+        if v and s is None:
+            s = x
+        elif not v and s is not None:
+            runs.append((s, x - 1))
+            s = None
+    if s is not None:
+        runs.append((s, w - 1))
+    runs = [(a, b) for a, b in runs if b - a > 40]
+    merged = []
+    for a, b in runs:
+        if merged and a - merged[-1][1] < 90:
+            merged[-1] = (merged[-1][0], b)
+        else:
+            merged.append((a, b))
+    boxes = []
+    for a, b in merged:
+        bb = alpha.crop((a, y0, b + 1, y1)).getbbox()
+        if bb:
+            boxes.append((a + bb[0], y0 + bb[1], a + bb[2], y0 + bb[3]))
+    return boxes
+
+
+IRREGULAR_SHEETS = {'boss_loi_hong'}  # số khung mỗi hàng khác nhau, không theo lưới 3 cột
+
+
+def convert_irregular(img):
+    """Cắt từng hình theo đúng vị trí thật của nó rồi dựng lại sheet 3 cột x 4 hàng.
+
+    Dùng cho sheet AI vẽ hàng giữa 4 khung, hàng khác 3 khung như loi hong:
+    cắt theo lưới 3 cột sẽ dính nửa hình của ô bên cạnh.
+    """
+    alpha = img.split()[3]
+    rows = [figure_boxes(alpha, r) for r in range(4)]
+
+    def pick(lst):
+        if not lst:
+            return []
+        while len(lst) < 3:
+            lst = lst + lst[-1:]
+        return lst[:3]
+
+    src = {'d': pick(rows[0]), 'u': pick(rows[1]), 'l': pick(rows[2])}
+    allb = [b for d in 'dul' for b in src[d]]
+    if not allb:
+        return Image.new('RGBA', (OUT * 3, OUT * 4), (0, 0, 0, 0))
+    mw = max(b[2] - b[0] for b in allb)
+    mh = max(b[3] - b[1] for b in allb)
+    k = min(OUT / mw, OUT / mh) * 0.98
+
+    out = Image.new('RGBA', (OUT * 3, OUT * 4), (0, 0, 0, 0))
+
+    def put(cell, cx, ry):
+        tw = max(1, round(cell.width * k))
+        th = max(1, round(cell.height * k))
+        small = cell.resize((tw, th), Image.LANCZOS)
+        small.putalpha(small.split()[3].point(lambda v: 255 if v >= 96 else 0))
+        out.paste(small, (cx * OUT + (OUT - tw) // 2, ry * OUT + OUT - th), small)
+
+    for ry, d in enumerate('dul'):
+        for i, b in enumerate(src[d]):
+            put(img.crop(b), i, ry)
+    # phải = lật ngang trái (các khung đo được đều quay trái)
+    for i in range(3):
+        cell = out.crop((i * OUT, 2 * OUT, (i + 1) * OUT, 3 * OUT)).transpose(Image.FLIP_LEFT_RIGHT)
+        out.paste(cell, (i * OUT, 3 * OUT))
+    return out
+
+
 def convert(img, name):
     """Cắt 3x4, đưa nhân vật vào khung vuông vừa khít rồi thu về 256x256.
 
     Khung vuông lấy theo bao chung của cả 12 khung, không vượt quá bề rộng ô,
     và chỉ lấy phần nằm trong ô để không dính hình của ô bên cạnh.
     """
+    if name in IRREGULAR_SHEETS:
+        return convert_irregular(img)
     w, h = img.size
     cw, ch = w / 3, h / 4
     cells = []
@@ -217,19 +351,66 @@ def convert(img, name):
         a = cell.split()[3].point(lambda v: 255 if v >= 96 else 0)
         cell.putalpha(a)
         out.paste(cell, (c * OUT, r * OUT), cell)
-    return out
+
+    rows = {r: [out.crop((c * OUT, r * OUT, (c + 1) * OUT, (r + 1) * OUT)) for c in range(3)] for r in range(4)}
+
+    # bảng chọn khung chi tiết: ưu tiên hơn BOSS_FIX
+    m = BOSS_MAP.get(name)
+    if m:
+        fixed = Image.new('RGBA', out.size, (0, 0, 0, 0))
+        for ri, d in enumerate('dulr'):
+            spec = m[d]
+            if isinstance(spec, str):  # rot180:<hàng>
+                row = int(spec.split(':')[1])
+                cells = [rows[row][c].rotate(180) for c in range(3)]
+            else:
+                cells = []
+                for (r, c, flip) in spec:
+                    cell = rows[r][c]
+                    cells.append(cell.transpose(Image.FLIP_LEFT_RIGHT) if flip else cell)
+            for i, cell in enumerate(cells):
+                fixed.paste(cell, (i * OUT, ri * OUT))
+        return fixed
+
+    fix = BOSS_FIX.get(name)
+    if not fix:
+        return out
+    fixed = Image.new('RGBA', out.size, (0, 0, 0, 0))
+    for i, cell in enumerate(rows[fix['d']]):
+        fixed.paste(cell, (i * OUT, 0))
+    for i, cell in enumerate(rows[fix['u']]):
+        fixed.paste(cell, (i * OUT, OUT))
+    left, right = [], []
+    for fi in fix['frames']:
+        cell = rows[fix['side']][fi]
+        if fix['dir'] == 'l':
+            left.append(cell)
+            right.append(cell.transpose(Image.FLIP_LEFT_RIGHT))
+        else:
+            right.append(cell)
+            left.append(cell.transpose(Image.FLIP_LEFT_RIGHT))
+    for i, cell in enumerate(left):
+        fixed.paste(cell, (i * OUT, 2 * OUT))
+    for i, cell in enumerate(right):
+        fixed.paste(cell, (i * OUT, 3 * OUT))
+    return fixed
 
 
 def main():
     out_dir = DST
     if '--out' in sys.argv:
         out_dir = sys.argv[sys.argv.index('--out') + 1]
+    only = None
+    if '--only' in sys.argv:
+        only = set(sys.argv[sys.argv.index('--only') + 1].split(','))
     os.makedirs(out_dir, exist_ok=True)
     count = 0
     for fn in sorted(os.listdir(SRC)):
         if not fn.lower().endswith('.png'):
             continue
         name = fn[:-4]
+        if only and name not in only:
+            continue
         print(f'  {name}...', end=' ', flush=True)
         src = Image.open(os.path.join(SRC, fn)).convert('RGB')
         dark, light = checker_refs(src)

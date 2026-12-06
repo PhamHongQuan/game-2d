@@ -8,8 +8,8 @@ export interface SaveData {
     bestRealm: number;
     totalKills: number;
     runs: number;
-    musicOn: boolean;
-    sfxOn: boolean;
+    musicVol: number; // âm lượng nhạc nền 0..1, 0 = tắt
+    sfxVol: number;   // âm lượng hiệu ứng 0..1, 0 = tắt
     ascended: number; // số lần phi thăng (đánh bại Tâm Ma sau Độ Kiếp)
     weekly: { week: number; time: number }; // kỷ lục thử thách tuần (week: số tuần, time: giây sống)
     kiemDaoBest: number; // không còn dùng (bonus vĩnh viễn Kiếm Đạo đã bỏ); giữ để đọc save cũ
@@ -21,7 +21,7 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicOn: true, sfxOn: true, ascended: 0, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
 }
 
 /** Luân hồi: mỗi lần phi thăng mở một bậc khó hơn (tối đa MAX_TIER) */
@@ -49,7 +49,13 @@ export class Save {
     static load() {
         try {
             const raw = sys.localStorage.getItem(KEY);
-            if (raw) Save.data = Object.assign(defaults(), JSON.parse(raw));
+            if (raw) {
+                const old = JSON.parse(raw) as any;
+                Save.data = Object.assign(defaults(), old);
+                // save cũ chỉ có bật / tắt: đổi sang âm lượng đầy hoặc 0
+                if (typeof old.musicVol !== 'number') Save.data.musicVol = old.musicOn === false ? 0 : 1;
+                if (typeof old.sfxVol !== 'number') Save.data.sfxVol = old.sfxOn === false ? 0 : 1;
+            }
         } catch (e) {
             Save.data = defaults();
         }

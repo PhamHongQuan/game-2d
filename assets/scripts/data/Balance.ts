@@ -21,8 +21,8 @@ export const BALANCE = {
     groupEvery: 100, // cứ mỗi ngần này giây, mỗi đợt thêm 1 con
     eliteEvery: 50,
     tideEvery: 120,
-    firstBoss: 300, // Yêu Vương đầu tiên (giây)
-    bossEvery: 180,
+    bossEvery: 45, // khoảng cách tối thiểu giữa hai Yêu Vương
+    bossHpMult: 3, // máu Yêu Vương theo cảnh giới (nhân thêm vào máu gốc)
     bossDash: 3.0, // tốc độ lao (x tốc độ thường)
     bossDashCd: 6,
     bossShootCd: 4.5,

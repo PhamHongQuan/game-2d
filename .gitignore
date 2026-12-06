@@ -6,3 +6,7 @@ profiles/
 native/
 node_modules/
 __pycache__/
+.key
+.key.*
+.env
+.env.*

@@ -9,6 +9,20 @@ import { Sprites } from '../game/Sprites';
 /** tất cả yêu quái trong Yêu Quái Đồ Giám: yêu thú, Yêu Vương từng cảnh giới, Tâm Ma */
 export const DEX_LIST: EnemyDef[] = [...ENEMIES, ...REALM_BOSSES, FINAL_BOSS];
 
+/** mốc lớn nhất của từng chỉ số, dùng để vẽ thanh bar tương đối */
+const MAX_STAT = {
+    hp: Math.max(...DEX_LIST.map(d => d.hp)),
+    dmg: Math.max(...DEX_LIST.map(d => d.dmg)),
+    speed: Math.max(...DEX_LIST.map(d => d.speed)),
+    xp: Math.max(...DEX_LIST.map(d => d.xp)),
+};
+
+/** 0..1 cho thanh bar: chỉ số chênh nhiều bậc (máu, tu vi) dùng thang log để yêu thú nhỏ vẫn thấy */
+function statFrac(v: number, max: number, log = false): number {
+    const f = log ? Math.log(1 + Math.max(0, v)) / Math.log(1 + Math.max(1, max)) : Math.max(0, v) / Math.max(1, max);
+    return Math.max(0, Math.min(1, f));
+}
+
 export function dexSeenCount(): number {
     return DEX_LIST.filter(d => Save.data.dex[d.id] && Save.data.dex[d.id].seen).length;
 }
@@ -151,7 +165,6 @@ export class DexScreen {
     /** chọn một ô: vẽ viền vàng và cập nhật khung chi tiết */
     private select(i: number) {
         const d = DEX_LIST[i];
-        const P = this.P;
         const p = this.cellPos[i];
         this.ring.clear();
         this.ring.strokeColor = hex('#ffd76a');
@@ -163,34 +176,62 @@ export class DexScreen {
         const bg = mkGfx('DetailBg', this.detail);
         panel(bg, 0, -this.dh, this.dw, this.dh, 12, rgba(15, 20, 32, 240), rgba(255, 255, 255, 60), 2);
         const known = !!(Save.data.dex[d.id] && Save.data.dex[d.id].seen);
-        const rows: [string, number, ReturnType<typeof hex>, boolean][] = [];
-        if (known) {
-            const rec = Save.data.dex[d.id];
-            rows.push([d.name, 22, hex(d.c1), true]);
-            if (P) {
-                // màn hình dọc: gộp chỉ số thành ít dòng để khung chi tiết nằm gọn dưới lưới
-                rows.push([tagOf(d) + ': sinh lực ' + d.hp + ', sát thương ' + d.dmg + ', tốc độ ' + d.speed + (d.xp > 0 ? ', cho ' + d.xp + ' tu vi' : ''), 14, WHITE, false]);
-                rows.push(['Xuất hiện: ' + appearOf(d) + '. Đã diệt ' + rec.kills + ' con.', 14, hex('#ffd76a'), false]);
-            } else {
-                rows.push([tagOf(d), 13, rgba(170, 180, 200), false]);
-                rows.push(['Sinh lực gốc: ' + d.hp, 15, WHITE, false]);
-                rows.push(['Sát thương: ' + d.dmg, 15, WHITE, false]);
-                rows.push(['Tốc độ: ' + d.speed, 15, WHITE, false]);
-                if (d.xp > 0) rows.push(['Tu vi: ' + d.xp, 15, WHITE, false]);
-                rows.push(['Xuất hiện: ' + appearOf(d), 15, WHITE, false]);
-                rows.push(['Đã diệt: ' + rec.kills + ' con', 15, hex('#ffd76a'), false]);
-            }
-            if (d.desc) rows.push([d.desc, 14, rgba(210, 220, 240), false]);
-        } else {
-            rows.push(['???', 22, rgba(120, 128, 150), true]);
-            rows.push(['Chưa gặp. Hãy tu luyện để gặp nó.', 15, rgba(170, 180, 200), false]);
-        }
         const PAD = 14, GAP = 8;
         let cursor = 0;
-        for (const [text, size, col, bold] of rows) {
+        const put = (text: string, size: number, col: ReturnType<typeof hex>, bold = false) => {
             const l = mkLabel(this.detail, text, size, col, PAD, -PAD - cursor, { anchorX: 0, anchorY: 1, bold, outline: bold, width: this.dw - 2 * PAD });
-            // dọc: tên đậm (một dòng) tính theo cỡ chữ, vì khung nhãn mặc định cao hơn dòng chữ
-            cursor += (P && bold ? Math.round(size * 1.4) : labelHeight(l)) + GAP;
+            cursor += (this.P && bold ? Math.round(size * 1.4) : labelHeight(l)) + GAP;
+        };
+        if (!known) {
+            put('???', 22, rgba(120, 128, 150), true);
+            put('Chưa gặp. Hãy tu luyện để gặp nó.', 15, rgba(170, 180, 200));
+            return;
+        }
+        const rec = Save.data.dex[d.id];
+        put(d.name, 22, hex(d.c1), true);
+        put(this.P ? tagOf(d) + ' · đã diệt ' + rec.kills + ' con' : tagOf(d), this.P ? 14 : 13,
+            this.P ? hex('#ffd76a') : rgba(170, 180, 200));
+        // chỉ số dạng thanh bar thay cho các dòng chữ
+        const stats = this.statRows(d);
+        if (this.P) {
+            const gapX = 14;
+            const cw = (this.dw - 2 * PAD - gapX) / 2;
+            for (let k = 0; k < stats.length; k++) {
+                this.statRow(PAD + (k % 2) * (cw + gapX), -PAD - cursor - Math.floor(k / 2) * 26, cw, stats[k]);
+            }
+            cursor += 2 * 26;
+        } else {
+            for (const s of stats) {
+                this.statRow(PAD, -PAD - cursor, this.dw - 2 * PAD, s);
+                cursor += 22;
+            }
+        }
+        put('Xuất hiện: ' + appearOf(d), 14, WHITE);
+        if (!this.P) put('Đã diệt: ' + rec.kills + ' con', 15, hex('#ffd76a'));
+        if (d.desc) put(d.desc, 14, rgba(210, 220, 240));
+    }
+
+    /** các chỉ số hiển thị bằng thanh bar: máu và tu vi dùng thang log vì chênh nhiều bậc */
+    private statRows(d: EnemyDef): { label: string; frac: number; color: string }[] {
+        return [
+            { label: 'Sinh lực', frac: statFrac(d.hp, MAX_STAT.hp, true), color: '#e05a5a' },
+            { label: 'Sát thương', frac: statFrac(d.dmg, MAX_STAT.dmg), color: '#ffb050' },
+            { label: 'Tốc độ', frac: statFrac(d.speed, MAX_STAT.speed), color: '#6fe39a' },
+            { label: 'Tu vi', frac: statFrac(d.xp, MAX_STAT.xp, true), color: '#7fb0ff' },
+        ];
+    }
+
+    /** một dòng chỉ số: tên bên trái, thanh bar bên phải */
+    private statRow(x: number, y: number, w: number, s: { label: string; frac: number; color: string }) {
+        const lw = this.P ? 78 : 90;
+        mkLabel(this.detail, s.label, this.P ? 11 : 13, rgba(190, 195, 210), x, y, { anchorX: 0 });
+        const bw = Math.max(24, w - lw);
+        const g = mkGfx('Bar', this.detail, x + lw, y);
+        g.fillColor = rgba(255, 255, 255, 25);
+        g.roundRect(0, -4, bw, 8, 4); g.fill();
+        if (s.frac > 0.005) {
+            g.fillColor = hex(s.color);
+            g.roundRect(0, -4, Math.max(4, bw * s.frac), 8, 4); g.fill();
         }
     }
 }
