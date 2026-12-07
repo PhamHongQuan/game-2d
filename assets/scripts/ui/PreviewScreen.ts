@@ -181,7 +181,7 @@ export class PreviewScreen implements GameApi {
         this.textLayer = mkNode('Texts', this.world);
         this.aura = new Aura(auraLayer);
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
-        this.avatar = Avatar.create(actors, char.id);
+        this.avatar = Avatar.create(actors, char.id, char.weapon);
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
         this.ultFrame = mkGfx('UltFrame', clip);
         const tY = this.aH / 2 - (P ? 52 : 70);
@@ -657,7 +657,7 @@ export class PreviewScreen implements GameApi {
     }
 
     heal(_v: number) { } // sân tập không có người chơi thật để hồi máu
-    sacrifice(_frac: number): number { return 0; } // sân tập không có người chơi thật để hiến tế
+    addShield(_v: number, _dur: number) { } // sân tập không có người chơi thật để che chắn
     castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
 
     shake(a: number) {
@@ -944,9 +944,9 @@ export class PreviewScreen implements GameApi {
             av?.act('raise', 0.1);
             lift = 22 * ease((T - P_RAISE) / (P_PULSE0 - P_RAISE));
         } else if (T < P_FINAL) {
-            const pp = (T - P_PULSE0) % P_GAP;
-            if (pp < 0.12) av?.act('atk', 0.1); else av?.act('raise', 0.1);
-            lift = 22 + Math.sin(T * 3.2) * 3 + (pp < 0.15 ? -6 * (1 - pp / 0.15) : 0);
+            // như trong ván: giữ tư thế niệm trận, không diễn lại động tác mỗi nhịp
+            av?.act('raise', 0.1);
+            lift = 22 + Math.sin(T * 3.2) * 3;
         } else if (T < P_FINAL + 0.2) {
             av?.act('atk', 0.1);
             lift = 22 * (1 - ease((T - P_FINAL) / 0.2));

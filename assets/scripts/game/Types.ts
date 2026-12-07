@@ -103,10 +103,10 @@ export interface GameApi {
     damageEnemy(e: Enemy, base: number, kx?: number, ky?: number, maxFrac?: number): void;
     spawnProjectile(spec: ProjectileSpec): void;
     shake(amount: number): void;
-    /** hồi sinh lực cho người chơi (không vượt quá tối đa) */
-    heal(v: number): void;
-    /** hiến tế một phần sinh lực, trả về lượng máu đã mất; dùng cho Huyết Tế Phù */
-    sacrifice(frac: number): number;
+    /** hồi sinh lực cho người chơi (không vượt quá tối đa); silent = không hiện số hồi máu */
+    heal(v: number, silent?: boolean): void;
+    /** tạo lá phù hộ thân hấp thụ v sát thương trong dur giây (dùng cho Hộ Mệnh Phù) */
+    addShield(v: number, dur: number): void;
     /** diễn tư thế nhân vật nếu atlas có khung tương ứng; dùng cho Phù Tu */
     castPose?(pose: 'atk' | 'jmp' | 'raise', dur: number): void;
 }

@@ -1,6 +1,7 @@
 import type { Character } from '../game/characters/Character';
 import { KiemTu } from '../game/characters/KiemTu';
 import { PhuTu } from '../game/characters/PhuTu';
+import { Save } from '../core/Save';
 
 export type { Character } from '../game/characters/Character';
 
@@ -16,6 +17,11 @@ export const CHARACTERS: Character[] = CLASSES.map(C => new C());
 export function getCharacter(id: string): Character {
     for (const c of CHARACTERS) if (c.id === id) return c;
     return CHARACTERS[0];
+}
+
+/** nhân vật giá 0 luôn mở sẵn, không cần mua và không cần lưu vào danh sách đã mở */
+export function isCharacterUnlocked(c: Character): boolean {
+    return c.available && (c.price <= 0 || Save.isUnlocked(c.id));
 }
 
 /** instance mới cho một ván chơi, trạng thái riêng của nhân vật bắt đầu từ đầu */

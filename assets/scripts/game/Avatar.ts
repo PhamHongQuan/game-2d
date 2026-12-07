@@ -2,6 +2,7 @@ import { Node, Sprite, Color, Vec3 } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import { Sprites } from './Sprites';
+import type { WeaponKind } from './Types';
 
 const SHADOW_COL = new Color(0, 0, 0, 110);
 
@@ -14,7 +15,7 @@ const SHADOW_COL = new Color(0, 0, 0, 110);
  *    Nguyên Anh: nguyên anh (bản sao nhỏ trong suốt) ngồi lơ lửng sau vai
  *    Luyện Hư: tàn ảnh khi di chuyển
  *    Hợp Thể: pháp tướng — bóng khổng lồ trong suốt đứng sau lưng, thở nhịp nhàng
- *    Độ Kiếp: quạt 6 kiếm sau lưng nhiễm lôi chớp sáng
+ *    Độ Kiếp: quạt 6 kiếm sau lưng với Kiếm Tu, quạt 5 phù với Phù Tu, chớp sáng theo màu cảnh giới
  * Toạ độ gốc node = vị trí nhân vật (chân ở khoảng y -24).
  */
 const TRAIL_N = 5;
@@ -32,6 +33,10 @@ export class Avatar {
     private glowAnim: string[][] | null;
     private backSwords: Node;
     private swords: Node[] = [];
+    /** vật sau lưng ở Độ Kiếp: kiếm với Kiếm Tu, phù với Phù Tu */
+    private backItem = 'proj_sword';
+    private backCount = 6;
+    private backSize = 48;
     private cols: Color[] = [];
     private glowCol = new Color();
     private dir = 0;
@@ -52,13 +57,16 @@ export class Avatar {
     lift = 0;
 
     /** null nếu atlas không có sprite của nhân vật */
-    static create(parent: Node, charId: string): Avatar | null {
+    static create(parent: Node, charId: string, weapon: WeaponKind = 'sword'): Avatar | null {
         const name = 'char_' + charId;
-        return Sprites.has(name) ? new Avatar(parent, name) : null;
+        return Sprites.has(name) ? new Avatar(parent, name, weapon) : null;
     }
 
-    private constructor(parent: Node, name: string) {
+    private constructor(parent: Node, name: string, weapon: WeaponKind) {
         for (const r of REALMS) this.cols.push(hex(r.c1));
+        this.backItem = weapon === 'sword' ? 'proj_sword' : 'proj_phu';
+        this.backCount = weapon === 'sword' ? 6 : 5; // Phù Tu: 5 lá phù cho 5 hệ
+        this.backSize = weapon === 'sword' ? 48 : 36;
         this.base = name;
         this.skin = name;
         this.node = mkNode('Avatar', parent);
@@ -105,8 +113,8 @@ export class Avatar {
         if (this.giantGlow) this.giantGlow.node.active = k === 6;
         if (k !== 5) for (const tr of this.trail) tr.node.active = false;
         this.trailPos.length = 0;
-        const want = k === 8 && Sprites.has('proj_sword') ? 6 : 0; // quạt kiếm nhiễm lôi chỉ ở Độ Kiếp
-        while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, 'proj_sword', 48, 48).node);
+        const want = k === 8 && Sprites.has(this.backItem) ? this.backCount : 0; // Độ Kiếp: quạt kiếm hoặc quạt phù sau lưng
+        while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, this.backItem, this.backSize, this.backSize).node);
         const c2 = hex(REALMS[k].c2);
         for (let i = 0; i < this.swords.length; i++) {
             const n = this.swords[i];

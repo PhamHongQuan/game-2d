@@ -10,7 +10,7 @@ import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { PreviewScreen } from './PreviewScreen';
 import { SceneryBg } from './SceneryBg';
-import { getCharacter } from '../data/Characters';
+import { getCharacter, isCharacterUnlocked } from '../data/Characters';
 import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
 
@@ -424,7 +424,7 @@ export class SelectScreen {
 
 
     private buildCard(c: Character, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
-        const unlocked = c.available && Save.isUnlocked(c.id);
+        const unlocked = isCharacterUnlocked(c);
         const card = mkNode('Card_' + c.id, this.root, x, y, cw, ch);
         const g = card.addComponent(Graphics);
         const border = unlocked ? hex(c.robe2) : rgba(90, 90, 100);
@@ -539,8 +539,8 @@ export class SelectScreen {
     /** thử thách tuần: dùng nhân vật đang xem nếu đã mở, không thì nhân vật mở đầu tiên */
     private startWeekly(onStart: (id: string) => void) {
         const cur = CHARACTERS[this.charIdx];
-        const ok = cur.available && Save.isUnlocked(cur.id);
-        const id = ok ? cur.id : (CHARACTERS.find(c => c.available && Save.isUnlocked(c.id)) || CHARACTERS[0]).id;
+        const ok = isCharacterUnlocked(cur);
+        const id = ok ? cur.id : (CHARACTERS.find(c => isCharacterUnlocked(c)) || CHARACTERS[0]).id;
         onStart('weekly:' + id);
     }
 

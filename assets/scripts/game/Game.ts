@@ -151,6 +151,10 @@ export class Game implements GameApi {
     private hurtT = 0;
 
     private hp = 0;
+    /** lá phù hộ thân: hấp thụ sát thương trước khi trừ máu */
+    private shieldHp = 0;
+    private shieldT = 0;
+    private shieldNode: Node | null = null;
     private level = 1;
     private xp = 0;
     private xpNeed = 10;
@@ -331,7 +335,7 @@ export class Game implements GameApi {
         this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
-        this.avatar = Avatar.create(this.playerNode, char.id);
+        this.avatar = Avatar.create(this.playerNode, char.id, char.weapon);
         if (this.avatar) {
             this.playerBody = this.avatar.body;
             this.playerSprite = this.avatar.sprite;
@@ -346,6 +350,13 @@ export class Game implements GameApi {
         this.hurtNode = hg.node;
         this.hurtNode.active = false;
         if (this.playerSprite) hg.clear(); // dùng tô màu sprite thay cho lớp đỏ
+        // vòng phù hộ thân: hiện khi Hộ Mệnh Phù còn hiệu lực
+        if (Sprites.has('fx_shield_0')) {
+            const sh = Sprites.make(this.playerNode, 'fx_shield_0', 78, 78);
+            sh.color = new Color(255, 231, 150, 210);
+            this.shieldNode = sh.node;
+            this.shieldNode.active = false;
+        }
 
         this.dev = devLevel > 0;
         if (this.dev) {
@@ -707,6 +718,19 @@ export class Game implements GameApi {
                 if (this.playerSprite) this.playerSprite.color = NORMAL_TINT;
             }
         }
+        if (this.shieldT > 0) {
+            this.shieldT -= dt;
+            if (this.shieldT <= 0) { this.shieldT = 0; this.shieldHp = 0; }
+        }
+        if (this.shieldNode) {
+            const on = this.shieldT > 0 && this.shieldHp > 0;
+            this.shieldNode.active = on;
+            if (on) {
+                const s = 1 + Math.sin(this.time * 6) * 0.06;
+                this.shieldNode.setScale(s, s, 1);
+                this.shieldNode.setPosition(0, 8 + (this.avatar ? this.avatar.lift : 0));
+            }
+        }
         if (this.hp < this.stats.maxHp) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.regen * dt);
     }
 
@@ -718,7 +742,21 @@ export class Game implements GameApi {
             this.iframe = BALANCE.iframe;
             return;
         }
-        const dmg = Math.max(1, Math.round(d - this.stats.armor));
+        let dmg = Math.max(1, Math.round(d - this.stats.armor));
+        // lá phù hộ thân ăn đòn trước
+        if (this.shieldHp > 0 && this.shieldT > 0) {
+            const absorbed = Math.min(this.shieldHp, dmg);
+            this.shieldHp -= absorbed;
+            dmg -= absorbed;
+            this.floatText(this.px, this.py + 34, 'CHẮN ' + absorbed, hex('#ffe08a'), 16);
+            if (this.shieldHp <= 0) { this.shieldHp = 0; this.shieldT = 0; }
+            if (dmg <= 0) {
+                this.iframe = BALANCE.iframe;
+                this.shake(2);
+                Audio.play('magnet', 0.4);
+                return;
+            }
+        }
         this.hp -= dmg;
         this.char.onHurt();
         this.iframe = BALANCE.iframe;
@@ -2291,17 +2329,17 @@ export class Game implements GameApi {
         if (e.hp <= 0) this.killEnemy(e);
     }
 
-    heal(v: number) {
+    heal(v: number, silent = false) {
         this.hp = Math.min(this.stats.maxHp, this.hp + v);
-        this.floatText(this.px, this.py + 30, '+' + Math.round(v), hex('#7fff9a'), 16);
+        if (!silent) this.floatText(this.px, this.py + 30, '+' + Math.round(v), hex('#7fff9a'), 16);
     }
 
-    sacrifice(frac: number): number {
-        const v = Math.min(this.stats.maxHp * frac, Math.max(0, this.hp - 1));
-        if (v <= 0) return 0;
-        this.hp -= v;
-        this.floatText(this.px, this.py + 30, '-' + Math.round(v), hex('#ff6a5a'), 18);
-        return v;
+    addShield(v: number, dur: number) {
+        this.shieldHp = Math.max(this.shieldHp, v);
+        this.shieldT = Math.max(this.shieldT, dur);
+        this.floatText(this.px, this.py + 46, 'HỘ MỆNH', hex('#ffe08a'), 17);
+        this.fx.spr('fx_shield_0', this.px, this.py + 4, 92, 0.4, { tint: new Color(255, 236, 160, 230) });
+        Audio.play('magnet', 0.6);
     }
 
     castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) {

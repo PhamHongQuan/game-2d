@@ -1,10 +1,11 @@
-import { Color, Graphics, Label } from 'cc';
+import { Node, Sprite, Color, Graphics, Label } from 'cc';
 import { mkGfx, mkLabel, hex, WHITE, rgba, panel, setText, labelWidth, lighten } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import type { Enemy, PlayerStats } from '../Types';
 import { FX_CIRCLE, FX_ROCK, FX_RUNEBURST } from '../Fx';
-import { Character, HeroStory, ULT_GOLD } from './Character';
+import { Sprites } from '../Sprites';
+import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
 
 const TAU = Math.PI * 2;
 const KIM = hex('#ffe28a');
@@ -20,11 +21,11 @@ const BLACK = new Color(0, 0, 0, 255);
 const AN_AT = [20, 60, 120, 200, 320];
 const AN_NAMES = ['Hoả Ấn', 'Thuỷ Ấn', 'Lôi Ấn', 'Thổ Ấn', 'Mộc Ấn'];
 const AN_DESC = [
-    '+8% sát thương mọi phù thuật.',
+    '+8% sát thương, +0.5 hồi máu mỗi giây.',
     '+8% phạm vi phù thuật.',
-    '-8% hồi chiêu phù thuật.',
+    '-8% hồi chiêu, +2 phòng ngự.',
     '+12% sát thương phù thuật.',
-    '+12% phạm vi, -8% hồi chiêu, +5% bạo kích.',
+    '+12% phạm vi, -8% hồi chiêu, +5% bạo kích, +8% sinh lực.',
 ];
 const AN_COL = ULT_GOLD;
 const AN_PIPS = [HOA, THUY, hex('#ffe27a'), THO, MOC];
@@ -51,17 +52,17 @@ export class PhuTu extends Character {
     readonly id = 'phu_tu';
     readonly name = 'Tô Linh Nhi';
     readonly title = 'Phù tu Ngũ Hành Phù Tông';
-    readonly desc = 'Thiếu nữ tinh thông phù lục ngũ hành. Thân thể yếu, phòng ngự thấp nhưng pháp thuật kích nổ cực mạnh.';
-    readonly build = 'Hướng build: gắn Phù Ấn rồi kích nổ, hàn băng bạo phá, độc phù lan rộng';
-    readonly price = 3000;
+    readonly desc = 'Thiếu nữ tinh thông phù lục ngũ hành, kích nổ Phù Ấn diện rộng và tự hồi phục.';
+    readonly build = 'Hướng build: gắn Phù Ấn rồi kích nổ, giữ khoảng cách, hồi máu bằng Mộc Phù và Hộ Mệnh Phù';
+    readonly price = 0;
     readonly available = true;
     readonly robe = '#f2cc62';
     readonly robe2 = '#d8483a';
     readonly hair = '#2b2238';
     readonly accent = '#fff2b8';
     readonly weapon = 'talisman';
-    readonly base: PlayerStats = { maxHp: 80, speed: 205, armor: 0, dmgMult: 1.3, cdMult: 1, areaMult: 1.1, xpMult: 1, regen: 0.1, pickup: 80, crit: 0.05, projBonus: 0 };
-    readonly bars = [0.35, 0.7, 0.9, 0.25];
+    readonly base: PlayerStats = { maxHp: 105, speed: 205, armor: 1, dmgMult: 1.35, cdMult: 1, areaMult: 1.15, xpMult: 1, regen: 0.5, pickup: 80, crit: 0.05, projBonus: 0 };
+    readonly bars = [0.5, 0.72, 0.92, 0.28];
     readonly startSkills = ['hoa_phu'];
     readonly basicName = 'Hoả Phù';
     readonly skillName = 'Hàn Băng Phù';
@@ -91,11 +92,11 @@ export class PhuTu extends Character {
 
     modifyStats(s: PlayerStats) {
         const t = this.anTier;
-        if (t >= 1) s.dmgMult *= 1.08;
+        if (t >= 1) { s.dmgMult *= 1.08; s.regen += 0.5; }
         if (t >= 2) s.areaMult *= 1.08;
-        if (t >= 3) s.cdMult *= 0.92;
+        if (t >= 3) { s.cdMult *= 0.92; s.armor += 2; }
         if (t >= 4) s.dmgMult *= 1.12;
-        if (t >= 5) { s.areaMult *= 1.12; s.cdMult *= 0.92; s.crit += 0.05; }
+        if (t >= 5) { s.areaMult *= 1.12; s.cdMult *= 0.92; s.crit += 0.05; s.maxHp *= 1.08; }
     }
 
     onEnemyKilled(e: Enemy) {
@@ -198,6 +199,15 @@ export class PhuTu extends Character {
         };
     }
 
+    /** khung xem trước trong bảng thông báo lên tầng Ngũ Hành Ấn */
+    storyPreviewHeight(portrait: boolean): number {
+        return this.anTier > 0 ? (portrait ? 130 : 150) : 0;
+    }
+
+    makeStoryPreview(box: Node, w: number, h: number): StoryPreview {
+        return new PhuPreview(box, this.anTier, this.g.realm, w, h);
+    }
+
     saveState() {
         return { ...super.saveState(), phuAn: this.phuAn };
     }
@@ -232,11 +242,11 @@ export class PhuTu extends Character {
         this.drawAnBadge();
         if (!this.anStatsL) return;
         const lines: string[] = [];
-        if (this.anTier >= 1) lines.push('• +8% sát thương');
+        if (this.anTier >= 1) lines.push('• +8% sát thương, +0.5 hồi máu/giây');
         if (this.anTier >= 2) lines.push('• +8% phạm vi');
-        if (this.anTier >= 3) lines.push('• -8% hồi chiêu');
+        if (this.anTier >= 3) lines.push('• -8% hồi chiêu, +2 phòng ngự');
         if (this.anTier >= 4) lines.push('• +12% sát thương');
-        if (this.anTier >= 5) lines.push('• +12% phạm vi, -8% hồi chiêu, +5% bạo kích');
+        if (this.anTier >= 5) lines.push('• +12% phạm vi, -8% hồi chiêu, +5% bạo kích, +8% sinh lực');
         setText(this.anStatsL, lines.join('\n'));
     }
 
@@ -319,10 +329,10 @@ export class PhuTu extends Character {
                 av.act('raise', 0.1);
                 lift = 22 * ease01((T - ULT_RAISE) / (ULT_PULSE0 - ULT_RAISE));
             } else if (T < ULT_FINAL) {
-                const pulsePhase = (T - ULT_PULSE0) % ULT_PULSE_GAP;
-                if (pulsePhase < 0.12) av.act('atk', 0.1);
-                else av.act('raise', 0.1);
-                lift = 22 + Math.sin(T * 3.2) * 3 + (pulsePhase < 0.15 ? -6 * (1 - pulsePhase / 0.15) : 0);
+                // giữ nguyên tư thế niệm trận suốt 5 nhịp ngũ hành: chỉ diễn một lần,
+                // không bật lại tư thế đánh mỗi nhịp
+                av.act('raise', 0.1);
+                lift = 22 + Math.sin(T * 3.2) * 3;
             } else if (T < ULT_FINAL + 0.2) {
                 av.act('atk', 0.1);
                 lift = 22 * (1 - ease01((T - ULT_FINAL) / 0.2));
@@ -458,5 +468,136 @@ export class PhuTu extends Character {
         G.playerLayer.setSiblingIndex(this.playerLayerIdx);
         this.cast = null;
         G.iframe = Math.max(G.iframe, 0.8);
+    }
+}
+
+/**
+ * Khung xem trước tầng Ngũ Hành Ấn: Tô Linh Nhi đứng bên trái, mỗi nhịp ném một lá phù theo hệ
+ * vào 3 yêu lang bên phải và gắn ấn; hết một vòng ngũ hành thì ấn nổ. Số ấn bay quanh người
+ * bằng tầng Ấn đã đạt, tầng càng cao nhịp ném càng nhanh.
+ */
+class PhuPreview implements StoryPreview {
+    private T = 0;
+    private lastHit = -1;
+    private player: Sprite;
+    private idle: string;
+    private atk: string;
+    private ex: number[] = [];
+    private foes: Sprite[] = [];
+    private flash: number[] = [];
+    private marks: number[] = [];
+    private sigil: Sprite;
+    private ringG: Graphics;
+    private markG: Graphics;
+    private burstT = 0;
+    private burstX = 0;
+    private burstY = 0;
+    private c = new Color();
+    private readonly px: number;
+    private readonly y0 = -10;
+
+    constructor(parent: Node, private tier: number, realm: number, w: number, h: number) {
+        const bg = mkGfx('Bg', parent);
+        panel(bg, -w / 2, -h / 2, w, h, 12, rgba(10, 10, 20, 235), ULT_GOLD, 1);
+        this.px = -w / 2 + Math.min(110, w * 0.18);
+        const base = 'char_phu_tu', skin = realm > 0 && Sprites.has(base + '_cg' + realm + '_r0') ? base + '_cg' + realm : base;
+        this.idle = skin + '_r0';
+        this.atk = Sprites.has(skin + '_atk_r') ? skin + '_atk_r' : base + '_atk_r';
+        this.ringG = mkGfx('Ring', parent);
+        this.markG = mkGfx('Marks', parent);
+        this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
+        const n = 3, x0 = this.px + Math.max(150, w * 0.28), span = Math.min(w / 2 - 50 - x0, 190);
+        for (let i = 0; i < n; i++) {
+            const x = x0 + span * i / (n - 1);
+            this.ex.push(x);
+            this.foes.push(Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, x, this.y0 - 4));
+            this.flash.push(0);
+            this.marks.push(0);
+        }
+        this.sigil = Sprites.make(parent, Sprites.has('proj_phu') ? 'proj_phu' : 'proj_sword', 26, 26);
+        this.sigil.node.angle = -90;
+        this.sigil.node.active = false;
+    }
+
+    update(dt: number) {
+        if (!this.player.isValid) return;
+        this.T += dt;
+        const period = this.tier >= 4 ? 1.05 : 1.35;
+        const cyc = Math.floor(this.T / period);
+        const tc = this.T - cyc * period;
+        const elem = cyc % 5;
+        const target = cyc % this.foes.length;
+        // nhân vật: vung tay ném phù rồi đứng chờ
+        Sprites.set(this.player, tc < 0.18 ? this.atk : this.idle);
+        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
+        // lá phù bay theo đường cong tới mục tiêu
+        const launch = 0.1, fly = 0.3;
+        const tx = this.ex[target], ty = this.y0 - 4;
+        const k = Math.min(1, Math.max(0, (tc - launch) / fly));
+        const flying = tc >= launch && tc <= launch + fly + 0.04;
+        this.sigil.node.active = flying;
+        if (flying) {
+            this.sigil.node.setPosition(
+                this.px + (tx - this.px) * k,
+                this.y0 + 8 + (ty - this.y0) * k + Math.sin(k * Math.PI) * 26);
+            this.sigil.color = ELEM[elem];
+        }
+        // chạm mục tiêu: loé lên, gắn thêm một ấn; hệ cuối vòng thì ấn nổ
+        if (k >= 1 && this.lastHit !== cyc) {
+            this.lastHit = cyc;
+            this.flash[target] = 0.2;
+            this.marks[target] = Math.min(5, this.marks[target] + 1);
+            if (elem === 4) {
+                this.marks[target] = 0;
+                this.burstT = 0.35;
+                this.burstX = tx;
+                this.burstY = ty;
+            }
+        }
+        for (let i = 0; i < this.foes.length; i++) {
+            if (this.flash[i] > 0) this.flash[i] -= dt;
+            const f = this.flash[i] > 0;
+            this.c.set(255, f ? 150 : 255, f ? 150 : 255, 255);
+            this.foes[i].color = this.c;
+        }
+        // vòng ngũ hành quanh nhân vật: số điểm bằng tầng Ấn
+        const g = this.ringG;
+        g.clear();
+        const n = Math.max(1, this.tier);
+        const spin = this.T * 1.4;
+        for (let i = 0; i < n; i++) {
+            const a = spin + i * TAU / n;
+            const col = ELEM[i % 5];
+            g.fillColor = rgba(col.r, col.g, col.b, 210);
+            g.circle(this.px + Math.cos(a) * 40, this.y0 + 2 + Math.sin(a) * 15, 4);
+            g.fill();
+        }
+        if (this.burstT > 0) {
+            this.burstT -= dt;
+            const kk = 1 - Math.max(0, this.burstT) / 0.35;
+            g.lineWidth = 3;
+            g.strokeColor = rgba(255, 215, 106, 220 * (1 - kk));
+            g.circle(this.burstX, this.burstY, 18 + kk * 70);
+            g.stroke();
+            for (let i = 0; i < 8; i++) {
+                const a = i * TAU / 8 + spin;
+                const col = ELEM[i % 5];
+                g.fillColor = rgba(col.r, col.g, col.b, 220 * (1 - kk));
+                g.circle(this.burstX + Math.cos(a) * (18 + kk * 60), this.burstY + Math.sin(a) * (18 + kk * 60), 3);
+                g.fill();
+            }
+        }
+        // ấn đang gắn trên từng mục tiêu
+        const mg = this.markG;
+        mg.clear();
+        mg.fillColor = rgba(255, 215, 106, 230);
+        for (let i = 0; i < this.foes.length; i++) {
+            const m = this.marks[i];
+            for (let j = 0; j < m; j++) {
+                const a = this.T * 3 + j * TAU / Math.max(1, m);
+                mg.circle(this.ex[i] + Math.cos(a) * 14, this.y0 + 34 + Math.sin(a) * 5, 2.4);
+            }
+        }
+        mg.fill();
     }
 }
