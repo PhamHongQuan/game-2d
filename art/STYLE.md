@@ -20,10 +20,12 @@
 | Thiên lôi | `fff2b8`, `f2cc62` |
 
 ## Đặt file (xem đầu `tools/build_art.py`)
-- `actors/<tên>.png`: 4 cột hướng **xuống, lên, trái, phải** × 4 hàng bước đi. Các ô cùng cỡ, nhân vật đứng giữa ô, chân cùng một đường.
-- `strips/<tên>.png`: dải hoạt ảnh ngang, số khung giống bản cũ (xem bằng `python3 -I tools/build_art.py --check`).
-- `single/<tên khung>.png`: hình đơn. Nền đặc hay trong suốt đều được.
+- `src/<tên>.png`: ảnh AI gốc và ảnh tham chiếu. **Không** được pack vào atlas.
+- `actors/<tên>.png`: sheet 4 hướng **xuống, lên, trái, phải** × 4 hàng bước đi đã xử lý. Các ô cùng cỡ, nhân vật đứng giữa ô, chân cùng một đường.
+- `strips/<tên>.png`: dải hoạt ảnh ngang đã xử lý, số khung giống bản cũ (xem bằng `python3 -I tools/build_art.py --check`).
+- `single/<tên khung>.png`: hình đơn đã xử lý. Nền đặc hay trong suốt đều được.
 - `realm.json`: 6 màu gốc của Kiếm Tu (áo sáng, áo tối, nẹp, tóc, khăn, dải) và 6 màu thay thế cho từng cảnh giới 1–8.
+- `realm_phu_tu.json`: 16 màu gốc của Phù Tu và 16 màu thay thế cho từng cảnh giới 1–8.
 
 ## Mẫu prompt
 Thêm vào cuối mọi prompt:
@@ -41,7 +43,7 @@ Mỗi đợt: bỏ ảnh vào `art/`, chạy `python3 -I tools/build_art.py`, m�
 ## Lệnh đã dùng để cắt sheet (chạy lại theo thứ tự nếu sửa ảnh gốc)
 ```
 # Kiếm Tu (hàng 1 của actor2: khung 0 quay trái, khung 1-4 quay phải): đi xuống, ngang, chém, giơ kiếm từ actor2; đi lên từ actor3 (vẽ to hơn, tự quy về cùng cỡ ô)
-python3 -I tools/slice_sheet.py art/actor2.png char_kiem_tu rows=4 d=0 l=1@1m r=1@1 u=0 atk_d=3.2 atk_r=2.5 atk_l=2.5m jmp_d=0.1 jmp_l=1.0 jmp_r=1.0m raise=3.5
-python3 -I tools/slice_sheet.py art/actor3.png char_kiem_tu u=0 atk_u=0.0 jmp_u=0.1
+python3 -I tools/slice_sheet.py art/src/actor2.png char_kiem_tu rows=4 d=0 l=1@1m r=1@1 u=0 atk_d=3.2 atk_r=2.5 atk_l=2.5m jmp_d=0.1 jmp_l=1.0 jmp_r=1.0m raise=3.5
+python3 -I tools/slice_sheet.py art/src/actor3.png char_kiem_tu u=0 atk_u=0.0 jmp_u=0.1
 python3 -I tools/build_art.py
 ```

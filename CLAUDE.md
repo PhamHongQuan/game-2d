@@ -16,7 +16,13 @@ assets/scripts/
   game/                 logic ván chơi (Player, Enemy, Weapon, Map…)
   ui/                   các màn hình UI (CharSelect, PauseMenu, LuyenCongTruong…)
 art/                    spritesheet nguồn & atlas
-tools/                  build_atlas.py, generate scripts
+  actors/               sheet nhân vật/quái 4 hướng × 4 bước
+  aura/                 aura cảnh giới + hình đột phá
+  boss/                 Yêu Vương sheet (nạp runtime)
+  single/               hình đơn: icon, fx, proj, tư thế nhân vật
+  strips/               dải hoạt ảnh ngang
+  src/                  ảnh gốc AI / reference, không dùng trong build
+tools/                  build_art.py, generate scripts
 ```
 
 ## Quy tắc bắt buộc

@@ -54,6 +54,8 @@ export interface Enemy {
     dashY: number;
     hitT: { [key: string]: number };
     noLoot?: boolean; // quái do Tâm Ma gọi ra / bị tiên quang quét: chết không rớt gì
+    phuAn?: number; // số Phù Ấn đang mang
+    phuT?: number; // thời điểm hết hạn Phù Ấn
 }
 
 /** đạn đang bay trong ván */
@@ -103,4 +105,8 @@ export interface GameApi {
     shake(amount: number): void;
     /** hồi sinh lực cho người chơi (không vượt quá tối đa) */
     heal(v: number): void;
+    /** hiến tế một phần sinh lực, trả về lượng máu đã mất; dùng cho Huyết Tế Phù */
+    sacrifice(frac: number): number;
+    /** diễn tư thế nhân vật nếu atlas có khung tương ứng; dùng cho Phù Tu */
+    castPose?(pose: 'atk' | 'jmp' | 'raise', dur: number): void;
 }

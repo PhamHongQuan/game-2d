@@ -23,6 +23,12 @@ const LOI_TIA = ['skill_loi_tia_0', 'skill_loi_tia_1', 'skill_loi_tia_2'];
 const KIEM_HA = ['skill_kiem_ha_0', 'skill_kiem_ha_1', 'skill_kiem_ha_2', 'skill_kiem_ha_3'];
 const HUYET_AN = ['skill_huyet_an_0', 'skill_huyet_an_1', 'skill_huyet_an_2', 'skill_huyet_an_3'];
 const HUYET_GIOT = 'skill_huyet_giot';
+const HOA_PHU_FX = ['skill_hoa_phu_0', 'skill_hoa_phu_1', 'skill_hoa_phu_2', 'skill_hoa_phu_3'];
+const BANG_PHU_FX = ['skill_bang_phu_0', 'skill_bang_phu_1', 'skill_bang_phu_2', 'skill_bang_phu_3'];
+const THO_PHU_FX = ['skill_tho_phu_0', 'skill_tho_phu_1', 'skill_tho_phu_2', 'skill_tho_phu_3'];
+const DOC_PHU_FX = ['skill_doc_phu_0', 'skill_doc_phu_1', 'skill_doc_phu_2', 'skill_doc_phu_3'];
+const THAI_HU_FX = ['skill_thai_hu_0', 'skill_thai_hu_1', 'skill_thai_hu_2', 'skill_thai_hu_3'];
+const BAO_PHU_FX = ['skill_bao_phu_0', 'skill_bao_phu_1', 'skill_bao_phu_2', 'skill_bao_phu_3'];
 
 /** tia sét bằng hình: mỗi đoạn giữa 2 điểm lát các ô sét ngang (dải LOI_TIA) xoay theo hướng đoạn */
 function boltSprites(g: GameApi, pts: number[], life: number, w: number) {
@@ -43,6 +49,90 @@ function angDiff(a: number, b: number): number {
     while (d > Math.PI) d -= TAU;
     while (d < -Math.PI) d += TAU;
     return d;
+}
+
+const RUNE_RED = new Color(216, 72, 58, 255);
+
+/** làm chậm: giữ hiệu ứng mạnh hơn, không để slow yếu ghi đè băng */
+function slowEnemy(e: Enemy, mul: number, dur: number) {
+    if (e.slowT > 0 && e.slowMul <= mul) return;
+    e.slowMul = mul;
+    e.slowT = Math.max(e.slowT, dur);
+}
+
+const PHU_MARK_COL = new Color(255, 215, 106, 255);
+const PHU_MARK_MAX = 5;
+
+/** gắn Phù Ấn: các chiêu kích nổ sẽ ăn thêm sát thương theo số ấn */
+function addPhuMark(e: Enemy, g: GameApi, n: number, dur: number) {
+    if (!e.phuT || e.phuT <= g.time) e.phuAn = 0;
+    e.phuAn = Math.min(PHU_MARK_MAX, (e.phuAn || 0) + n);
+    e.phuT = g.time + dur;
+    const seal = Sprites.has('skill_phu_seal') ? 'skill_phu_seal' : 'fx_runes_0';
+    g.fx.spr(seal, e.x, e.y + 6, 26 + 6 * e.phuAn, 0.3, { tint: PHU_MARK_COL, spin: 90 });
+}
+
+function phuMarks(e: Enemy, g: GameApi): number {
+    return e.phuT && e.phuT > g.time ? (e.phuAn || 0) : 0;
+}
+
+function clearPhuMarks(e: Enemy) {
+    e.phuAn = 0;
+    e.phuT = 0;
+}
+
+/** lá phù bay từ người chơi tới mục tiêu rồi kích nổ; done chạy đúng lúc chạm */
+function phuThrow(g: GameApi, x0: number, y0: number, x1: number, y1: number, col: Color, delay: number, done: () => void) {
+    const life = delay + 0.12;
+    if (Sprites.has('proj_phu')) {
+        const dx = x1 - x0, dy = y1 - y0;
+        const rot = Math.atan2(dy, dx) * 180 / Math.PI - 90;
+        g.fx.spr('proj_phu', x0, y0, 28, life, { rot, tint: col, vx: dx / delay, vy: dy / delay });
+    }
+    g.fx.add(life, (gr, k) => {
+        if (Sprites.has('proj_phu')) return;
+        const p = Math.min(1, k * life / Math.max(0.01, delay));
+        const x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p;
+        gr.fillColor = g.fx.col(col, 220);
+        gr.rect(x - 5, y - 8, 10, 16);
+        gr.fill();
+        gr.fillColor = g.fx.col(RUNE_RED, 235);
+        gr.rect(x - 1, y - 6, 2, 11);
+        gr.fill();
+        gr.fillColor = g.fx.col(col, 60);
+        gr.circle(x, y, 12);
+        gr.fill();
+    }, done);
+}
+
+/** mục tiêu có nhiều quái xung quanh nhất trong tầm, ưu tiên gần người chơi khi hoà */
+function densestEnemy(g: GameApi, maxR: number, clusterR: number): Enemy | null {
+    let best: Enemy | null = null, bestScore = -1, bestD = 1e9;
+    const list = g.enemiesInRadius(g.px, g.py, maxR);
+    for (const e of list) {
+        if (!g.inReach(e)) continue;
+        let n = 0;
+        for (const o of list) {
+            const dx = o.x - e.x, dy = o.y - e.y;
+            if (dx * dx + dy * dy <= clusterR * clusterR) n++;
+        }
+        const d = (e.x - g.px) * (e.x - g.px) + (e.y - g.py) * (e.y - g.py);
+        if (n > bestScore || (n === bestScore && d < bestD)) { best = e; bestScore = n; bestD = d; }
+    }
+    return best;
+}
+
+/** mục tiêu khác ngoài vùng avoidR quanh (x, y), dùng cho phù trấn thứ hai */
+function nextTarget(g: GameApi, x: number, y: number, avoidR: number): Enemy | null {
+    let best: Enemy | null = null, bd = 1e9;
+    for (const e of g.enemiesInRadius(g.px, g.py, 400)) {
+        if (!g.inReach(e)) continue;
+        const dx = e.x - x, dy = e.y - y;
+        if (dx * dx + dy * dy < avoidR * avoidR) continue;
+        const d = (e.x - g.px) * (e.x - g.px) + (e.y - g.py) * (e.y - g.py);
+        if (d < bd) { bd = d; best = e; }
+    }
+    return best;
 }
 
 export interface SkillDef {
@@ -83,6 +173,88 @@ export function skillGlyph(parent: Node, id: string, col: Color, r: number, y = 
         g.circle(0, 0, 15 * k); g.stroke();
         g.moveTo(0, 0); g.lineTo(0, 9 * k); g.stroke();
         g.moveTo(0, 0); g.lineTo(7 * k, -4 * k); g.stroke();
+    } else if (id === 'hoa_phu') { // Hoả Phù: lá phù và ngọn lửa
+        g.rect(-8 * k, -12 * k, 16 * k, 24 * k); g.fill();
+        g.strokeColor = new Color(216, 72, 58, 255);
+        g.lineWidth = Math.max(1, 2 * k);
+        g.moveTo(0, -9 * k); g.lineTo(0, 7 * k); g.stroke();
+        g.moveTo(-4 * k, -1 * k); g.lineTo(0, 3 * k); g.lineTo(4 * k, -1 * k); g.stroke();
+        g.moveTo(-8 * k, 12 * k); g.lineTo(0, 23 * k); g.lineTo(8 * k, 12 * k); g.close(); g.fill();
+    } else if (id === 'bang_phong_phu') { // Băng Phong: bông tuyết
+        g.lineWidth = Math.max(2, 2.5 * k);
+        for (let i = 0; i < 3; i++) {
+            const a = i * Math.PI / 3;
+            g.moveTo(Math.cos(a) * -15 * k, Math.sin(a) * -15 * k);
+            g.lineTo(Math.cos(a) * 15 * k, Math.sin(a) * 15 * k);
+        }
+        g.stroke();
+        g.circle(0, 0, 4 * k); g.fill();
+    } else if (id === 'loi_phu_dan') { // Lôi Phù: lá phù và tia sét
+        g.lineWidth = Math.max(2, 3 * k);
+        g.rect(-10 * k, -16 * k, 20 * k, 32 * k); g.stroke();
+        g.moveTo(-3 * k, 15 * k); g.lineTo(6 * k, 4 * k); g.lineTo(-2 * k, 1 * k); g.lineTo(7 * k, -15 * k);
+        g.stroke();
+    } else if (id === 'tho_phu_tran') { // Thổ Phù: ngọn núi
+        g.moveTo(0, 16 * k); g.lineTo(-17 * k, -7 * k); g.lineTo(17 * k, -7 * k); g.close(); g.fill();
+        g.lineWidth = Math.max(2, 2.5 * k);
+        g.moveTo(-18 * k, -12 * k); g.lineTo(18 * k, -12 * k); g.stroke();
+    } else if (id === 'moc_phu_hoi_xuan') { // Mộc Phù: chiếc lá
+        g.moveTo(0, 16 * k);
+        g.quadraticCurveTo(17 * k, 5 * k, 0, -14 * k);
+        g.quadraticCurveTo(-17 * k, 5 * k, 0, 16 * k);
+        g.fill();
+        g.lineWidth = Math.max(1.5, 2 * k);
+        g.moveTo(0, 10 * k); g.lineTo(0, -12 * k); g.stroke();
+    } else if (id === 'kim_quang_phu') { // Kim Quang Bạo: tia nổ vàng
+        g.lineWidth = Math.max(2, 3 * k);
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            g.moveTo(Math.cos(a) * 7 * k, Math.sin(a) * 7 * k);
+            g.lineTo(Math.cos(a) * 20 * k, Math.sin(a) * 20 * k);
+        }
+        g.stroke();
+        g.circle(0, 0, 6 * k); g.fill();
+    } else if (id === 'van_phu_te_phat') { // Vạn Phù: quạt 5 lá phù
+        for (let i = -2; i <= 2; i++) {
+            const a = i * 0.28 - Math.PI / 2;
+            g.moveTo(Math.cos(a) * 6 * k, Math.sin(a) * 6 * k);
+            g.lineTo(Math.cos(a) * 24 * k - 4 * k, Math.sin(a) * 24 * k);
+            g.lineTo(Math.cos(a) * 24 * k + 4 * k, Math.sin(a) * 24 * k);
+            g.close(); g.fill();
+        }
+    } else if (id === 'thai_hu_phu') { // Thái Hư: xoáy lốc
+        g.lineWidth = Math.max(2, 3 * k);
+        for (let i = 0; i < 3; i++) {
+            const a0 = i * 2.1;
+            g.arc(0, 0, (8 + i * 5) * k, a0, a0 + 3.6, false);
+            g.stroke();
+        }
+        g.circle(0, 0, 3 * k); g.fill();
+    } else if (id === 'bao_phu') { // Bạo Phù: lá phù và tia nổ
+        g.rect(-8 * k, -16 * k, 16 * k, 24 * k); g.fill();
+        g.strokeColor = new Color(216, 72, 58, 255);
+        g.lineWidth = Math.max(1.5, 2 * k);
+        g.moveTo(0, -12 * k); g.lineTo(0, 4 * k); g.stroke();
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            g.moveTo(Math.cos(a) * 10 * k, Math.sin(a) * 10 * k + 8 * k);
+            g.lineTo(Math.cos(a) * 20 * k, Math.sin(a) * 20 * k + 8 * k);
+        }
+        g.stroke();
+    } else if (id === 'ho_menh_phu') { // Huyết Tế: giọt máu và vòng ấn
+        g.lineWidth = Math.max(2, 2.5 * k);
+        g.circle(0, 0, 16 * k); g.stroke();
+        g.moveTo(0, 17 * k); g.lineTo(-10 * k, 2 * k); g.lineTo(10 * k, 2 * k); g.close(); g.fill();
+        g.circle(0, 4 * k, 9 * k); g.fill();
+        g.moveTo(0, -8 * k); g.lineTo(0, -16 * k); g.stroke();
+    } else if (id === 'ngu_hanh_tuong_sinh') { // Ngũ Hành: vòng tròn và 5 điểm
+        g.lineWidth = Math.max(1.5, 2 * k);
+        g.circle(0, 0, 14 * k); g.stroke();
+        for (let i = 0; i < 5; i++) {
+            const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+            g.circle(Math.cos(a) * 12 * k, Math.sin(a) * 12 * k, 3 * k); g.fill();
+        }
+        g.circle(0, 0, 4 * k); g.fill();
     } else {
         g.circle(0, 0, 8 * k); g.fill();
     }
@@ -865,7 +1037,534 @@ class ThoiKhong extends Skill {
     }
 }
 
+// ======================= PHÙ TU =======================
+
+/** Hoả Phù — đánh thường: ném phù lửa, nổ nhỏ và gây cháy. */
+class HoaPhu extends Skill {
+    private col = hex('#ff8a4a');
+    private core = hex('#ffd06a');
+    private burns: { e: Enemy; left: number; tick: number; dmg: number }[] = [];
+
+    update(dt: number, g: GameApi) {
+        this.tickBurns(dt, g);
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const n = lv >= 5 ? 3 : lv >= 3 ? 2 : 1;
+        const targets = this.pick(g, 460, n);
+        if (targets.length === 0) { this.timer = 0.12; return; }
+        this.timer = this.cd = (1.05 - 0.07 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const dmg = 8 + 4 * (lv - 1);
+        const R = (42 + 5 * (lv - 1)) * g.stats.areaMult;
+        const burnDmg = 2 + (lv - 1);
+        const burnDur = lv >= 6 ? 4 : 3;
+        for (let i = 0; i < targets.length; i++) {
+            const e = targets[i], tx = e.x, ty = e.y;
+            phuThrow(g, g.px, g.py + 8, tx, ty, this.col, 0.14 + i * 0.04, () => {
+                for (const en of g.enemiesInRadius(tx, ty, R)) {
+                    g.damageEnemy(en, dmg, (en.x - tx) * 2, (en.y - ty) * 2);
+                    this.addBurn(en, burnDmg, burnDur);
+                    addPhuMark(en, g, 1, 6);
+                }
+                if (Sprites.has(HOA_PHU_FX[0])) g.fx.spr(HOA_PHU_FX, tx, ty, Math.round(R * 2.2), 0.4, { tint: this.col });
+                else g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.28, { tint: this.col });
+                g.fx.ring(tx, ty, 6, R, this.core, 0.3, 3);
+                g.fx.burst(tx, ty, this.col, 6, 120, 2.5, 0.4);
+                g.fx.flash(tx, ty, R * 0.7, this.core, 0.16);
+            });
+        }
+        g.shake(0.6);
+        Audio.play('shoot', 0.5);
+    }
+
+    private pick(g: GameApi, maxR: number, n: number): Enemy[] {
+        const list = g.enemiesInRadius(g.px, g.py, maxR).filter(e => g.inReach(e));
+        list.sort((a, b) => {
+            const da = (a.x - g.px) * (a.x - g.px) + (a.y - g.py) * (a.y - g.py);
+            const db = (b.x - g.px) * (b.x - g.px) + (b.y - g.py) * (b.y - g.py);
+            return da - db;
+        });
+        return list.slice(0, n);
+    }
+
+    private tickBurns(dt: number, g: GameApi) {
+        const arr = this.burns;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const b = arr[i];
+            if (!b.e.alive || b.left <= 0) { arr.splice(i, 1); continue; }
+            b.left -= dt;
+            b.tick -= dt;
+            if (b.tick > 0) continue;
+            b.tick = 0.5;
+            g.damageEnemy(b.e, b.dmg);
+            g.fx.particle(b.e.x + (Math.random() - 0.5) * 14, b.e.y + 4, 0, 26, 0.24, 2, this.col, 2);
+        }
+    }
+
+    private addBurn(e: Enemy, dmg: number, dur: number) {
+        for (const b of this.burns) {
+            if (b.e !== e) continue;
+            b.left = Math.max(b.left, dur);
+            b.dmg = Math.max(b.dmg, dmg);
+            b.tick = Math.min(b.tick, 0.2);
+            return;
+        }
+        this.burns.push({ e, left: dur, tick: 0.2, dmg });
+    }
+
+    destroy() { this.burns.length = 0; }
+}
+
+/** Hàn Băng Phù — băng vỡ tại cụm quái, sát thương tăng theo Phù Ấn và xoá ấn. */
+class HanBangPhu extends Skill {
+    private col = hex('#8fd3ff');
+    private core = hex('#e8f8ff');
+
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = densestEnemy(g, 420, 90);
+        if (!t) { this.timer = 0.2; return; }
+        this.timer = this.cd = (5.0 - 0.35 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const tx = t.x, ty = t.y;
+        const R = (80 + 8 * (lv - 1)) * g.stats.areaMult;
+        const base = 18 + 7 * (lv - 1);
+        g.fx.add(0.25, (gr, k) => {
+            gr.lineWidth = 2;
+            gr.strokeColor = g.fx.col(this.col, 120 + 100 * k);
+            gr.circle(tx, ty, R * (1.1 - 0.25 * k));
+            gr.stroke();
+            gr.fillColor = g.fx.col(this.col, 35 * k);
+            gr.circle(tx, ty, R * 0.6);
+            gr.fill();
+        }, () => {
+            for (const e of g.enemiesInRadius(tx, ty, R)) {
+                const marks = phuMarks(e, g);
+                g.damageEnemy(e, base * (1 + (0.2 + 0.02 * lv) * marks), 0, 0);
+                clearPhuMarks(e);
+                slowEnemy(e, 0.8, 0.8);
+                g.fx.spr(SPARK, e.x, e.y + 4, 32, 0.2, { tint: this.core });
+            }
+            g.fx.spr(SHIELD, tx, ty, R * 2, 0.4, { tint: this.col });
+            if (Sprites.has(BANG_PHU_FX[0])) g.fx.spr(BANG_PHU_FX, tx, ty, Math.round(R * 2.2), 0.5, { tint: this.col });
+            else g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.35, { tint: this.col, s1: 1.1 });
+            g.fx.spr(SMOKE, tx, ty, R * 1.2, 0.6, { tint: new Color(160, 220, 255, 170) });
+            g.fx.ring(tx, ty, 6, R, this.core, 0.35, 3);
+            g.fx.burst(tx, ty, this.core, 12, 180, 2.5, 0.5);
+            g.shake(1.4);
+            Audio.play('magnet', 0.6);
+        });
+    }
+}
+
+/** Lôi Phạt Phù — giáng lôi xuống mọi kẻ địch đang mang Phù Ấn; ấn càng nhiều sét càng mạnh. */
+class LoiPhatPhu extends Skill {
+    private col = hex('#ffe27a');
+    private core = hex('#fff8d0');
+
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const marked = g.enemiesInRadius(g.px, g.py, 560).filter(e => e.alive && g.inReach(e) && phuMarks(e, g) > 0);
+        if (marked.length === 0) {
+            const t = g.nearestEnemy(g.px, g.py, 480);
+            if (!t) { this.timer = 0.12; return; }
+            this.timer = this.cd = (4.4 - 0.3 * (lv - 1)) * g.stats.cdMult;
+            g.castPose?.('atk', 0.14);
+            addPhuMark(t, g, 2, 6);
+            this.strike(g, t, 0, 18 + 6 * (lv - 1));
+            g.shake(1);
+            Audio.play('thunder');
+            return;
+        }
+        this.timer = this.cd = (4.4 - 0.3 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const base = 18 + 7 * (lv - 1);
+        let n = 0;
+        const cap = 6 + lv;
+        for (const e of marked) {
+            if (n++ >= cap) break;
+            const m = phuMarks(e, g);
+            clearPhuMarks(e);
+            this.strike(g, e, m, base);
+        }
+        g.shake(1 + 0.3 * Math.min(8, marked.length));
+        Audio.play('thunder');
+    }
+
+    private strike(g: GameApi, e: Enemy, marks: number, base: number) {
+        const x = e.x, y = e.y;
+        g.fx.bolt([x + (Math.random() - 0.5) * 70, y + 480, x + (Math.random() - 0.5) * 40, y + 240, x, y], this.col, 0.3, 3);
+        g.fx.bolt([x + (Math.random() - 0.5) * 50, y + 480, x, y], this.core, 0.18, 1.2);
+        g.damageEnemy(e, base * (1 + (0.25 + 0.01 * this.level) * marks), 0, 0);
+        g.fx.spr(THUNDER, x, y + 60, 140, 0.34);
+        g.fx.ring(x, y, 8, 60, this.col, 0.3, 4);
+        g.fx.burst(x, y, this.col, 8, 180, 2.5, 0.4);
+        Audio.play('lightning', 0.4);
+    }
+}
+
+/** Thổ Phù Trấn — đặt bẫy phù dưới đất; quái bước vào hoặc hết giờ thì đất đá trồi lên. */
+class ThoPhuTran extends Skill {
+    private col = hex('#d8a05a');
+    private core = hex('#ffe0a0');
+    private dust = hex('#b08a5a');
+    private traps: { x: number; y: number; r: number; left: number; arm: number; dmg: number }[] = [];
+
+    update(dt: number, g: GameApi) {
+        this.updateTraps(dt, g);
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = densestEnemy(g, 400, 90);
+        if (!t) { this.timer = 0.2; return; }
+        this.timer = this.cd = (7.0 - 0.5 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const R = (72 + 8 * (lv - 1)) * g.stats.areaMult;
+        const dmg = 40 + 15 * (lv - 1);
+        const n = lv >= 6 ? 2 : 1;
+        let start: Enemy | null = t;
+        for (let i = 0; i < n && start; i++) {
+            this.traps.push({ x: start.x, y: start.y, r: R, left: 4.0, arm: 0.35, dmg });
+            g.fx.spr('fx_runes_0', start.x, start.y, Math.round(R * 1.4), 4.0, { tint: this.col, spin: 40, loop: true, fps: 8 });
+            g.fx.ring(start.x, start.y, 8, R, this.core, 0.4, 3);
+            start = i + 1 < n ? nextTarget(g, start.x, start.y, R) : null;
+        }
+        Audio.play('magnet', 0.5);
+    }
+
+    private updateTraps(dt: number, g: GameApi) {
+        const arr = this.traps;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const t = arr[i];
+            t.left -= dt;
+            t.arm -= dt;
+            if (t.left <= 0) { this.spring(g, t); arr.splice(i, 1); continue; }
+            if (t.arm > 0) continue;
+            if (g.enemiesInRadius(t.x, t.y, t.r).length > 0) {
+                this.spring(g, t);
+                arr.splice(i, 1);
+            }
+        }
+    }
+
+    private spring(g: GameApi, t: { x: number; y: number; r: number; dmg: number }) {
+        for (const e of g.enemiesInRadius(t.x, t.y, t.r)) {
+            const a = Math.atan2(e.y - t.y, e.x - t.x);
+            g.damageEnemy(e, t.dmg, Math.cos(a) * 320, Math.sin(a) * 320);
+            if (this.level >= 5) addPhuMark(e, g, 1, 6);
+        }
+        if (Sprites.has(THO_PHU_FX[0])) g.fx.spr(THO_PHU_FX, t.x, t.y, Math.round(t.r * 2.2), 0.55, { tint: this.col });
+        else g.fx.spr(ROCK, t.x, t.y + 10, 128, 0.5);
+        g.fx.spr(CIRCLE, t.x, t.y, Math.round(t.r * 2), 0.4, { tint: this.col, s1: 1.1 });
+        g.fx.spr(SMOKE, t.x - 24, t.y + 6, 70, 0.6, { tint: this.dust });
+        g.fx.spr(SMOKE, t.x + 24, t.y + 6, 70, 0.6, { tint: this.dust });
+        g.fx.ring(t.x, t.y, 8, t.r, this.core, 0.4, 4);
+        g.fx.burst(t.x, t.y, this.core, 12, 200, 3, 0.5);
+        g.shake(2.5);
+        Audio.play('impact');
+    }
+
+    destroy() { this.traps.length = 0; }
+}
+
+/** Độc Phù — gieo độc vào mục tiêu; độc lan sang quái gần khi nạn nhân chết. */
+class DocPhu extends Skill {
+    private col = hex('#8ccf6a');
+    private core = hex('#d8f0b0');
+    private poisons: { e: Enemy; left: number; tick: number; dmg: number; spread: boolean }[] = [];
+
+    update(dt: number, g: GameApi) {
+        this.updatePoisons(dt, g);
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = g.nearestEnemy(g.px, g.py, 500);
+        if (!t) { this.timer = 0.15; return; }
+        this.timer = this.cd = (5.5 - 0.4 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        this.poison(g, t, 6 + 0.5 * lv, 4 + 2 * (lv - 1), true);
+        addPhuMark(t, g, 1, 6);
+        if (Sprites.has(DOC_PHU_FX[0])) g.fx.spr(DOC_PHU_FX, t.x, t.y, 80, 0.5, { tint: this.col });
+        else g.fx.spr(RUNEBURST, t.x, t.y, 72, 0.5, { tint: this.col });
+        Audio.play('magnet', 0.5);
+    }
+
+    private poison(g: GameApi, e: Enemy, dur: number, dmg: number, spread: boolean) {
+        for (const p of this.poisons) {
+            if (p.e !== e) continue;
+            p.left = Math.max(p.left, dur);
+            p.dmg = Math.max(p.dmg, dmg);
+            return;
+        }
+        this.poisons.push({ e, left: dur, tick: 0, dmg, spread });
+        g.fx.spr(SPARK, e.x, e.y, 28, 0.2, { tint: this.core });
+    }
+
+    private updatePoisons(dt: number, g: GameApi) {
+        const arr = this.poisons;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const p = arr[i];
+            if (!p.e.alive) {
+                if (p.spread) {
+                    const near = g.enemiesInRadius(p.e.x, p.e.y, 150).filter(o => o.alive && o !== p.e).slice(0, 2 + Math.floor(this.level / 2));
+                    for (const o of near) {
+                        this.poison(g, o, Math.max(1.5, p.left * 0.6), Math.max(1, Math.round(p.dmg * 0.6)), false);
+                        addPhuMark(o, g, 1, 6);
+                    }
+                    g.fx.ring(p.e.x, p.e.y, 10, 150, this.col, 0.4, 3);
+                }
+                arr.splice(i, 1);
+                continue;
+            }
+            p.left -= dt;
+            p.tick -= dt;
+            if (p.tick > 0) continue;
+            p.tick = 0.5;
+            g.damageEnemy(p.e, p.dmg);
+            g.fx.spr(SPARK, p.e.x + (Math.random() - 0.5) * 14, p.e.y + 4, 24, 0.18, { tint: this.col });
+        }
+    }
+
+    destroy() { this.poisons.length = 0; }
+}
+
+/** Kim Quang Bạo Phù — kim quang nổ tại cụm quái, kích nổ Phù Ấn để tăng sát thương. */
+class KimQuangBaoPhu extends Skill {
+    private col = hex('#ffe28a');
+    private core = hex('#fff2b8');
+
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = densestEnemy(g, 460, 90);
+        if (!t) { this.timer = 0.2; return; }
+        this.timer = this.cd = (6.0 - 0.4 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const tx = t.x, ty = t.y;
+        const R = (85 + 8 * (lv - 1)) * g.stats.areaMult;
+        const base = 22 + 8 * (lv - 1);
+        g.fx.add(0.2, (gr, k) => {
+            gr.lineWidth = 2;
+            gr.strokeColor = g.fx.col(this.col, 120 + 100 * k);
+            gr.circle(tx, ty, R * (1.1 - 0.2 * k));
+            gr.stroke();
+            gr.fillColor = g.fx.col(this.col, 30 + 40 * k);
+            gr.circle(tx, ty, R * 0.55);
+            gr.fill();
+        }, () => {
+            for (const e of g.enemiesInRadius(tx, ty, R)) {
+                const m = phuMarks(e, g);
+                g.damageEnemy(e, base * (1 + (0.18 + 0.02 * lv) * m), 0, 0);
+                clearPhuMarks(e);
+            }
+            g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.4, { tint: this.col, s1: 1.1 });
+            g.fx.ring(tx, ty, 6, R, this.core, 0.4, 4);
+            g.fx.flash(tx, ty, R * 0.7, this.core, 0.22);
+            g.fx.burst(tx, ty, this.col, 14, 240, 3, 0.5);
+            g.shake(2);
+            Audio.play('impact', 0.8);
+        });
+    }
+}
+
+/** Vạn Phù Tề Phát — phóng một làn phù hình quạt, mỗi lá nổ nhỏ tại điểm chạm. */
+class VanPhuTePhat extends Skill {
+    private col = hex('#ffd76a');
+    private core = hex('#fff2b8');
+
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = g.nearestEnemy(g.px, g.py, 460);
+        if (!t) { this.timer = 0.15; return; }
+        this.timer = this.cd = (4.6 - 0.3 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const base = Math.atan2(t.y - g.py, t.x - g.px);
+        const n = 5 + lv;
+        const dmg = 12 + 5 * (lv - 1);
+        const R = (28 + 2 * lv) * g.stats.areaMult;
+        const dist = Math.max(110, Math.min(360, Math.hypot(t.x - g.px, t.y - g.py)));
+        for (let i = 0; i < n; i++) {
+            const a = base + (i - (n - 1) / 2) * 0.075;
+            const tx = g.px + Math.cos(a) * dist, ty = g.py + Math.sin(a) * dist;
+            phuThrow(g, g.px, g.py + 8, tx, ty, this.col, 0.12 + i * 0.015, () => {
+                for (const e of g.enemiesInRadius(tx, ty, R)) {
+                    g.damageEnemy(e, dmg);
+                    addPhuMark(e, g, 1, 6);
+                }
+                g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.22, { tint: this.col });
+                g.fx.ring(tx, ty, 4, R, this.core, 0.24, 2);
+                g.fx.burst(tx, ty, this.col, 4, 110, 2, 0.32);
+            });
+        }
+        g.shake(1.5);
+        Audio.play('shoot', 0.7);
+    }
+}
+
+/** Thái Hư Phù — vòng xoáy hút kẻ địch vào tâm, gây sát thương theo nhịp và nổ tan khi kết thúc. */
+class ThaiHuPhu extends Skill {
+    private col = hex('#c8a0f0');
+    private core = hex('#efe0ff');
+    private fields: { x: number; y: number; r: number; left: number; tick: number; pull: number; dmg: number }[] = [];
+
+    update(dt: number, g: GameApi) {
+        this.updateFields(dt, g);
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = densestEnemy(g, 420, 100);
+        if (!t) { this.timer = 0.2; return; }
+        this.timer = this.cd = (9 - 0.7 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('raise', 0.25);
+        const R = (100 + 10 * (lv - 1)) * g.stats.areaMult;
+        const dur = 2.0 + 0.2 * lv;
+        this.fields.push({ x: t.x, y: t.y, r: R, left: dur, tick: 0, pull: 160 + 20 * lv, dmg: 6 + 2 * (lv - 1) });
+        if (Sprites.has(THAI_HU_FX[0])) g.fx.spr(THAI_HU_FX, t.x, t.y, Math.round(R * 2), dur, { tint: this.col, loop: true, fps: 6 });
+        else g.fx.spr(RUNEBURST, t.x, t.y, Math.round(R * 2), 0.6, { tint: this.col });
+        g.fx.spr('fx_runes_0', t.x, t.y, Math.round(R * 1.6), dur, { tint: this.col, spin: 120, loop: true, fps: 8 });
+        g.fx.ring(t.x, t.y, 8, R, this.core, 0.5, 4);
+        Audio.play('magnet', 0.8);
+    }
+
+    private updateFields(dt: number, g: GameApi) {
+        const arr = this.fields;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const f = arr[i];
+            f.left -= dt;
+            if (f.left <= 0) {
+                for (const e of g.enemiesInRadius(f.x, f.y, f.r)) {
+                    g.damageEnemy(e, f.dmg * 2);
+                    addPhuMark(e, g, 1, 5);
+                }
+                g.fx.ring(f.x, f.y, 10, f.r, this.core, 0.4, 4);
+                g.fx.burst(f.x, f.y, this.col, 14, 220, 3, 0.5);
+                arr.splice(i, 1);
+                continue;
+            }
+            const list = g.enemiesInRadius(f.x, f.y, f.r);
+            for (const e of list) {
+                if (e.boss) continue;
+                const dx = f.x - e.x, dy = f.y - e.y, d = Math.hypot(dx, dy) || 1;
+                if (d > 18) { e.kx = dx / d * f.pull; e.ky = dy / d * f.pull; }
+            }
+            f.tick -= dt;
+            if (f.tick > 0) continue;
+            f.tick = 0.4;
+            for (const e of list) {
+                g.damageEnemy(e, f.dmg);
+                slowEnemy(e, 0.7, 0.5);
+            }
+            for (let k = 0; k < 5; k++) {
+                const a = Math.random() * TAU, rr = Math.random() * f.r;
+                g.fx.particle(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr, -Math.cos(a) * 130, -Math.sin(a) * 130, 0.5, 2, this.col, 1);
+            }
+            g.fx.ring(f.x, f.y, 8, f.r, this.col, 0.35, 2);
+        }
+    }
+
+    destroy() { this.fields.length = 0; }
+}
+
+/** Bạo Phù — gắn phù nổ lên mục tiêu, sau 1,2 giây phát nổ lan; chết sớm thì nổ sớm và mạnh hơn. */
+class BaoPhu extends Skill {
+    private col = hex('#ff6a5a');
+    private core = hex('#ffe0a0');
+    private marks: { e: Enemy; x: number; y: number; left: number; total: number; dmg: number; r: number }[] = [];
+
+    update(dt: number, g: GameApi) {
+        this.updateMarks(dt, g);
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        const t = g.nearestEnemy(g.px, g.py, 500);
+        if (!t) { this.timer = 0.2; return; }
+        this.timer = this.cd = (7 - 0.5 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
+        const dmg = 30 + 12 * (lv - 1);
+        const r = (70 + 8 * (lv - 1)) * g.stats.areaMult;
+        this.marks.push({ e: t, x: t.x, y: t.y, left: 1.2, total: 1.2, dmg, r });
+        addPhuMark(t, g, 2, 6);
+        g.fx.spr(RUNEBURST, t.x, t.y, Math.round(r * 1.2), 1.2, { tint: this.col });
+        g.fx.spr('fx_runes_0', t.x, t.y, 80, 1.2, { tint: this.col, spin: 90, loop: true, fps: 8 });
+        Audio.play('magnet', 0.5);
+    }
+
+    private updateMarks(dt: number, g: GameApi) {
+        const arr = this.marks;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const m = arr[i];
+            m.left -= dt;
+            if (!m.e.alive) {
+                this.detonate(g, m, this.level >= 5 ? 1.5 : 1);
+                arr.splice(i, 1);
+                continue;
+            }
+            m.x = m.e.x;
+            m.y = m.e.y;
+            if (m.left <= 0) {
+                this.detonate(g, m, 1);
+                arr.splice(i, 1);
+            }
+        }
+    }
+
+    private detonate(g: GameApi, m: { x: number; y: number; dmg: number; r: number }, mult: number) {
+        const R = m.r * mult, dmg = m.dmg * mult;
+        for (const e of g.enemiesInRadius(m.x, m.y, R)) {
+            const marks = phuMarks(e, g);
+            g.damageEnemy(e, dmg * (1 + 0.2 * marks));
+            clearPhuMarks(e);
+        }
+        if (Sprites.has(BAO_PHU_FX[0])) g.fx.spr(BAO_PHU_FX, m.x, m.y, Math.round(R * 2.2), 0.5, { tint: this.col });
+        else g.fx.spr(CIRCLE, m.x, m.y, Math.round(R * 2), 0.35, { tint: this.col });
+        g.fx.ring(m.x, m.y, 8, R, this.core, 0.4, 4);
+        g.fx.flash(m.x, m.y, R * 0.6, this.core, 0.2);
+        g.fx.burst(m.x, m.y, this.col, 12, 220, 3, 0.5);
+        g.shake(2.5);
+        Audio.play('impact', 0.7);
+    }
+
+    destroy() { this.marks.length = 0; }
+}
+
+/** Huyết Tế Phù — hiến tế sinh lực để bùng nổ huyết quang quanh thân; máu hiến càng nhiều nổ càng đau. */
+class HuyetTePhu extends Skill {
+    private col = hex('#e0506a');
+    private core = hex('#ffd0d8');
+
+    update(dt: number, g: GameApi) {
+        this.timer -= dt;
+        if (this.timer > 0) return;
+        const lv = this.level;
+        this.timer = this.cd = (10 - 0.7 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('raise', 0.3);
+        const lost = g.sacrifice(0.12);
+        const R = (100 + 10 * (lv - 1)) * g.stats.areaMult;
+        const dmg = 30 + 10 * (lv - 1) + lost * (8 + lv);
+        for (const e of g.enemiesInRadius(g.px, g.py, R)) {
+            const a = Math.atan2(e.y - g.py, e.x - g.px);
+            g.damageEnemy(e, dmg, Math.cos(a) * 260, Math.sin(a) * 260);
+            addPhuMark(e, g, 1, 5);
+        }
+        g.fx.spr(RUNEBURST, g.px, g.py, Math.round(R * 2), 0.6, { tint: this.col });
+        g.fx.spr(CIRCLE, g.px, g.py, Math.round(R * 2), 0.45, { tint: this.col, s1: 1.1 });
+        g.fx.ring(g.px, g.py, 20, R, this.core, 0.5, 5);
+        g.fx.burst(g.px, g.py, this.col, 18, 240, 3, 0.6);
+        g.shake(3);
+        Audio.play('slash');
+    }
+}
+
 const KT = ['kiem_tu'];
+const PT = ['phu_tu'];
 
 export const SKILLS: SkillDef[] = [
     // --- Chủ động: Kiếm Tu ---
@@ -923,6 +1622,63 @@ export const SKILLS: SkillDef[] = [
         id: 'phan_kiem', name: 'Phân Kiếm Thuật', short: 'PH', kind: 'passive', maxLevel: 2, color: '#b8e2ff', chars: KT,
         desc: ['+1 phi kiếm / cự kiếm / kiếm hộ thể.', '+1 nữa.'],
         apply: (s, lv) => { s.projBonus += lv; },
+    },
+
+    // --- Chủ động: Phù Tu ---
+    {
+        id: 'hoa_phu', name: 'Hoả Phù', short: 'HP', kind: 'active', maxLevel: 6, color: '#ff8a4a', chars: PT,
+        desc: ['Đánh thường. Ném phù hoả vào kẻ địch gần nhất, nổ nhỏ, gây cháy và gắn 1 Phù Ấn.', '+Sát thương, +bán kính nổ.', 'Ném thêm 1 lá phù vào mục tiêu khác.', '+Sát thương cháy, hồi chiêu nhanh hơn.', 'Ném thêm 1 lá phù.', 'Hoả phù đại thành: nổ lớn hơn, cháy lâu hơn.'],
+        make: (d) => new HoaPhu(d),
+    },
+    {
+        id: 'bang_phong_phu', name: 'Hàn Băng Phù', short: 'BP', kind: 'active', maxLevel: 6, color: '#8fd3ff', chars: PT,
+        desc: ['Hàn băng vỡ tại nơi đông kẻ địch, sát thương tăng theo Phù Ấn và xoá ấn.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, +sát thương.', 'Hàn băng đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        make: (d) => new HanBangPhu(d),
+    },
+    {
+        id: 'loi_phu_dan', name: 'Lôi Phạt Phù', short: 'LP', kind: 'active', maxLevel: 6, color: '#ffe27a', chars: PT,
+        desc: ['Giáng lôi xuống mọi kẻ địch đang mang Phù Ấn; ấn càng nhiều sét càng mạnh.', '+Sát thương, hồi chiêu nhanh hơn.', 'Nếu không có mục tiêu mang ấn, gắn 2 ấn lên mục tiêu gần nhất.', '+Sát thương theo mỗi Phù Ấn.', 'Hồi chiêu nhanh hơn, đánh thêm mục tiêu.', 'Lôi phạt đại thành: sát thương tăng mạnh.'],
+        make: (d) => new LoiPhatPhu(d),
+    },
+    {
+        id: 'tho_phu_tran', name: 'Thổ Phù Trấn', short: 'TH', kind: 'active', maxLevel: 6, color: '#d8a05a', chars: PT,
+        desc: ['Đặt bẫy phù dưới đất; quái bước vào hoặc hết 4 giây thì đất đá trồi lên, gây sát thương lớn và đẩy lùi.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính.', 'Bẫy gắn thêm Phù Ấn.', 'Thổ phù đại thành: đặt thêm 1 bẫy.'],
+        make: (d) => new ThoPhuTran(d),
+    },
+    {
+        id: 'moc_phu_hoi_xuan', name: 'Độc Phù', short: 'DP', kind: 'active', maxLevel: 6, color: '#6fe39a', chars: PT,
+        desc: ['Gieo độc vào mục tiêu; độc gây sát thương theo nhịp và lan sang quái gần khi nạn nhân chết.', '+Sát thương, +thời gian độc.', 'Hồi chiêu nhanh hơn.', 'Độc lan sang nhiều mục tiêu hơn.', '+Sát thương, +thời gian độc.', 'Độc phù đại thành: độc lan mạnh hơn, sát thương tăng mạnh.'],
+        make: (d) => new DocPhu(d),
+    },
+    {
+        id: 'kim_quang_phu', name: 'Kim Quang Bạo Phù', short: 'KQ', kind: 'active', maxLevel: 6, color: '#ffe28a', chars: PT,
+        desc: ['Kim quang nổ tại cụm quái, kích nổ Phù Ấn để tăng sát thương.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, +sát thương.', 'Kim quang đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        make: (d) => new KimQuangBaoPhu(d),
+    },
+    {
+        id: 'van_phu_te_phat', name: 'Vạn Phù Tề Phát', short: 'VP', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: PT,
+        desc: ['Phóng một làn phù hình quạt, mỗi lá nổ nhỏ và gắn Phù Ấn.', '+Sát thương, +phạm vi nổ.', 'Thêm 1 lá phù.', 'Hồi chiêu nhanh hơn, +sát thương.', 'Thêm 1 lá phù, +tầm phóng.', 'Vạn phù đại thành: thêm 1 lá, sát thương tăng mạnh.'],
+        make: (d) => new VanPhuTePhat(d),
+    },
+    {
+        id: 'thai_hu_phu', name: 'Thái Hư Phù', short: 'HH', kind: 'active', maxLevel: 6, color: '#c8a0f0', chars: PT,
+        desc: ['Mở vòng xoáy thái hư, hút kẻ địch vào tâm và gây sát thương theo nhịp; kết thúc gắn Phù Ấn.', '+Bán kính, +sát thương.', 'Hồi chiêu nhanh hơn, hút mạnh hơn.', 'Vòng xoáy kéo dài lâu hơn.', '+Bán kính, +sát thương.', 'Thái hư đại thành: kéo dài lâu hơn, nổ tan khi kết thúc.'],
+        make: (d) => new ThaiHuPhu(d),
+    },
+    {
+        id: 'bao_phu', name: 'Bạo Phù', short: 'BA', kind: 'active', maxLevel: 6, color: '#ff6a5a', chars: PT,
+        desc: ['Gắn 2 Phù Ấn lên kẻ địch, sau 1,2 giây nổ lan; ấn càng nhiều nổ càng mạnh.', '+Sát thương, +bán kính nổ.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính nổ.', 'Nếu mục tiêu chết trước, phù nổ sớm và mạnh hơn.', 'Bạo phù đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        make: (d) => new BaoPhu(d),
+    },
+    {
+        id: 'ho_menh_phu', name: 'Huyết Tế Phù', short: 'HM', kind: 'active', maxLevel: 6, color: '#e0506a', chars: PT,
+        desc: ['Hiến tế 12% sinh lực tối đa, gây nổ huyết quang quanh thân; máu hiến càng nhiều sát thương càng cao.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo máu hiến.', '+Bán kính, +sát thương.', 'Huyết tế đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        make: (d) => new HuyetTePhu(d),
+    },
+    {
+        id: 'ngu_hanh_tuong_sinh', name: 'Ngũ Hành Tương Sinh', short: 'NH', kind: 'passive', maxLevel: 5, color: '#8affc8', chars: PT,
+        desc: ['+6% phạm vi chiêu thức, +4% sát thương.', '+6% phạm vi, +4% sát thương.', '+6% phạm vi, +4% sát thương.', '+6% phạm vi, +4% sát thương.', '+6% phạm vi, +4% sát thương.'],
+        apply: (s, lv) => { s.areaMult *= 1 + 0.06 * lv; s.dmgMult *= 1 + 0.04 * lv; },
     },
 
     // --- Bị động: dùng chung ---

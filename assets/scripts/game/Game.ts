@@ -2296,6 +2296,18 @@ export class Game implements GameApi {
         this.floatText(this.px, this.py + 30, '+' + Math.round(v), hex('#7fff9a'), 16);
     }
 
+    sacrifice(frac: number): number {
+        const v = Math.min(this.stats.maxHp * frac, Math.max(0, this.hp - 1));
+        if (v <= 0) return 0;
+        this.hp -= v;
+        this.floatText(this.px, this.py + 30, '-' + Math.round(v), hex('#ff6a5a'), 18);
+        return v;
+    }
+
+    castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) {
+        this.avatar?.act(pose, dur);
+    }
+
     shake(a: number) {
         this.shakeAmt = Math.max(this.shakeAmt, a);
     }

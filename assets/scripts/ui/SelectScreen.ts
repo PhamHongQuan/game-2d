@@ -112,7 +112,7 @@ export class SelectScreen {
     private motesG: Graphics;
     private motes: Mote[] = [];
     private tmp = new Color();
-    private previews: { sp: Sprite; frames: string[] }[] = [];
+    private previews: { sp: Sprite; frames: string[][] }[] = [];
     private preview: PreviewScreen | null = null;
     private charIdx = 0;
     private card: Node | null = null;
@@ -447,10 +447,8 @@ export class SelectScreen {
             Sprites.make(prev, 'fx_shadow', 96, 96, 0, -50).color = new Color(0, 0, 0, 110);
             const sp = Sprites.make(prev, 'char_' + c.id, 128, 128, 0, 14);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
-            else {
-                const anim = Sprites.dirAnim('char_' + c.id);
-                if (anim) this.previews.push({ sp, frames: anim[0] });
-            }
+            const anim = Sprites.dirAnim('char_' + c.id);
+            if (anim) this.previews.push({ sp, frames: anim });
         } else {
             const art = mkNode('Art', prev);
             art.setScale(1.9, 1.9, 1);
@@ -565,7 +563,11 @@ export class SelectScreen {
             this.realmIdx = (this.realmIdx + 1) % REALMS.length; // aura đổi lần lượt qua các cảnh giới
         }
         for (const a of this.auras) a.update(dt, this.realmIdx, this.t);
-        for (const p of this.previews) Sprites.set(p.sp, p.frames[Math.floor(this.t * 6) % p.frames.length]);
+        for (const p of this.previews) {
+            const dir = Math.floor(this.t * 0.7) % 4;
+            const frame = Math.floor(this.t * 6) % 4;
+            Sprites.set(p.sp, p.frames[dir][frame]);
+        }
 
         const g = this.motesG;
         g.clear();

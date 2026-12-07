@@ -40,9 +40,24 @@ const ULT_DEF: SkillDef = {
         'Tầng 5 (Nhân Kiếm Hợp Nhất): 210 thanh kiếm rơi, hồi nhanh hơn 15%, thêm 4 cự kiếm phụ nổ quanh tâm',
     ],
 };
+/** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Phù Tu; nút cấp 1..6 = 5 nhịp ngũ hành + nhịp cuối */
+const PHU_ULT_DEF: SkillDef = {
+    id: 'ult_ngu_hanh', name: 'Ngũ Hành Thiên Phù Trận', short: 'NH', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['phu_tu'],
+    desc: [
+        'Tuyệt Kỹ riêng của Phù Tu. Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống toàn màn hình rồi kết thúc bằng một vụ nổ lớn. Bất tử khi đang thi triển.',
+        'Tầng 1 Kim Ấn: sát thương và đẩy lùi kẻ địch trong tầm nhìn.',
+        'Tầng 2 Mộc Ấn: hồi sinh lực cho bản thân.',
+        'Tầng 3 Thuỷ Ấn: đóng băng kẻ địch thường, Yêu Vương chỉ bị chậm.',
+        'Tầng 4 Hoả Ấn: thiêu đốt kẻ địch trong 4 giây.',
+        'Tầng 5 Thổ Ấn: đẩy lùi mạnh, nhịp cuối Ngũ Hành Quy Nhất nổ tung.',
+    ],
+};
+const PHU_ELEM = [hex('#ffe28a'), hex('#6fe39a'), hex('#8fd3ff'), hex('#ff8a4a'), hex('#d8a05a')];
+const P_RAISE = 0.5, P_PULSE0 = 0.6, P_GAP = 0.5, P_FINAL = 3.1, P_END = 3.8, P_LOOP = 4.9;
+
 /** icon chiêu; Tuyệt Kỹ dùng vòng phù văn, khớp với nút tròn trong trận */
 function iconOf(parent: Node, d: SkillDef, size: number, x: number, y: number): Node {
-    if (d === ULT_DEF && Sprites.has('fx_runes_0')) return Sprites.make(parent, 'fx_runes_0', size, size, x, y).node;
+    if ((d === ULT_DEF || d === PHU_ULT_DEF) && Sprites.has('fx_runes_0')) return Sprites.make(parent, 'fx_runes_0', size, size, x, y).node;
     return skillIcon(parent, d, size, x, y);
 }
 
@@ -108,6 +123,9 @@ export class PreviewScreen implements GameApi {
     private ultTitle: Label = null as any;
     private ultSub: Label = null as any;
     private ultFlash = 0;
+    private ultKind: 'kiem' | 'phu' = 'kiem';
+    private ultPulses = 0;
+    private ultFinal = false;
     private ultTx = 0; private ultTy = 0;
     private dummyId = 1;
     private tmp = new Color();
@@ -134,6 +152,7 @@ export class PreviewScreen implements GameApi {
 
         this.defs = SKILLS.filter(s => s.kind === 'active' && (!s.chars || s.chars.indexOf(char.id) >= 0));
         if (char.id === 'kiem_tu') this.defs.unshift(ULT_DEF); // Tuyệt Kỹ riêng đứng đầu
+        else if (char.id === 'phu_tu') this.defs.unshift(PHU_ULT_DEF);
         this.stats = this.calcStats();
         const P = h > w;
         this.portrait = P;
@@ -166,8 +185,9 @@ export class PreviewScreen implements GameApi {
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
         this.ultFrame = mkGfx('UltFrame', clip);
         const tY = this.aH / 2 - (P ? 52 : 70);
-        this.ultTitle = mkLabel(clip, 'THIÊN KIẾM PHÁ KHÔNG', P ? 24 : 38, ULT_GOLD, 0, tY, { bold: true, outline: true });
-        this.ultSub = mkLabel(clip, 'Tuyệt kỹ của Kiếm Tu', P ? 13 : 17, ULT_BLUE, 0, tY - (P ? 26 : 38), { outline: true });
+        const phu = char.id === 'phu_tu';
+        this.ultTitle = mkLabel(clip, phu ? 'NGŨ HÀNH THIÊN PHÙ TRẬN' : 'THIÊN KIẾM PHÁ KHÔNG', P ? 24 : 38, ULT_GOLD, 0, tY, { bold: true, outline: true });
+        this.ultSub = mkLabel(clip, phu ? 'Tuyệt kỹ của Phù Tu' : 'Tuyệt kỹ của Kiếm Tu', P ? 13 : 17, ULT_BLUE, 0, tY - (P ? 26 : 38), { outline: true });
         this.ultTitle.node.active = this.ultSub.node.active = false;
 
         // ---------- bảng điều khiển (bên phải) ----------
@@ -232,7 +252,7 @@ export class PreviewScreen implements GameApi {
             const isz = 24;
             iconOf(btn, d, isz, -bw / 2 + 6 + isz / 2, 0);
             const bl = btn.getComponentInChildren(Label)!;
-            if (d === ULT_DEF) bl.color = hex('#ffd76a');
+            if (d === ULT_DEF || d === PHU_ULT_DEF) bl.color = hex('#ffd76a');
             bl.node.setPosition(bl.node.position.x + (isz + 4) / 2, bl.node.position.y);
             // chữ chỉ được dùng phần nút còn lại sau icon; tên dài thì tự thu nhỏ cho vừa thay vì tràn ra ngoài
             bl.enableWrapText = false;
@@ -389,6 +409,7 @@ export class PreviewScreen implements GameApi {
     // ---------------- lựa chọn ----------------
     private selectSkill(i: number) {
         this.sel = i;
+        this.ultKind = this.defs[i] === PHU_ULT_DEF ? 'phu' : 'kiem';
         const pg = Math.floor(i / this.perPage);
         if (pg !== this.skillPage) {
             this.skillPage = pg;
@@ -506,14 +527,14 @@ export class PreviewScreen implements GameApi {
         this.projs.length = 0;
         // tượng đá: bỏ trạng thái của chiêu cũ (bị làm chậm / đang trôi về chỗ / số sát thương còn bay)
         for (const d of this.dummies) {
-            d.slowT = 0; d.flashT = 0; d.kx = 0; d.ky = 0; d.hitT = {};
+            d.slowT = 0; d.flashT = 0; d.kx = 0; d.ky = 0; d.hitT = {}; d.phuAn = 0; d.phuT = 0;
             d.x = d.hx; d.y = d.hy;
             d.node.setPosition(d.x, d.y);
         }
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
         this.resetUlt();
-        const ult = this.defs[this.sel] === ULT_DEF;
+        const ult = this.defs[this.sel] === ULT_DEF || this.defs[this.sel] === PHU_ULT_DEF;
         if (ult) this.ultT = 0;
         // Tuyệt Kỹ: nút cấp là tầng Kiếm Đạo 0..5
         setText(this.lvlHdr, ult ? 'Tầng' : 'Cấp');
@@ -530,6 +551,9 @@ export class PreviewScreen implements GameApi {
         // Tuyệt Kỹ: bỏ hẳn tiêu đề trong khung review, tên đã có trên nút chiêu và hiệu ứng giữa sân
         this.titleL.node.active = !ult;
         setText(this.titleL, ult ? '' : d.name + ' (cấp ' + this.level + ')');
+        if (ult) {
+            setText(this.ultSub, this.defs[this.sel] === PHU_ULT_DEF ? 'Tuyệt kỹ của Phù Tu - Tầng ' + (this.level - 1) : 'Tuyệt kỹ của Kiếm Tu');
+        }
         // icon chiêu trước tiêu đề; tiêu đề một màu chung cho mọi chiêu
         if (this.titleIcon) { this.titleIcon.destroy(); this.titleIcon = null; }
         if (!ult) {
@@ -633,6 +657,8 @@ export class PreviewScreen implements GameApi {
     }
 
     heal(_v: number) { } // sân tập không có người chơi thật để hồi máu
+    sacrifice(_frac: number): number { return 0; } // sân tập không có người chơi thật để hiến tế
+    castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
 
     shake(a: number) {
         this.shakeAmt = Math.max(this.shakeAmt, a);
@@ -657,7 +683,10 @@ export class PreviewScreen implements GameApi {
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, t);
         for (const s of this.skills) s.update(dt, this);
-        if (this.ultT >= 0) this.updateUlt(dt);
+        if (this.ultT >= 0) {
+            if (this.ultKind === 'phu') this.updateUltPhu(dt);
+            else this.updateUlt(dt);
+        }
         this.updateProjectiles(dt);
         this.updateDummies(dt);
         this.fx.update(dt);
@@ -729,6 +758,8 @@ export class PreviewScreen implements GameApi {
         this.ultSpawned = 0;
         this.ultDrops.length = 0;
         this.ultFlash = 0;
+        this.ultPulses = 0;
+        this.ultFinal = false;
         if (this.ultHeld) { this.ultHeld.node.destroy(); this.ultHeld = null; }
         this.ultG.clear();
         this.ultFrame.clear();
@@ -893,6 +924,151 @@ export class PreviewScreen implements GameApi {
             const a = 255 * Math.max(0, Math.min(1, (U_DIVE - T) / 0.4));
             this.ultTitle.color = this.fx.col(ULT_GOLD, a);
             this.ultSub.color = this.fx.col(ULT_BLUE, a);
+        }
+    }
+
+    // ---- Ngũ Hành Thiên Phù Trận: bản xem trước, cùng nhịp với Game.updateUlt ----
+    private updateUltPhu(dt: number) {
+        const T0 = this.ultT;
+        this.ultT += dt;
+        const T = this.ultT;
+        if (T >= P_LOOP) { this.resetUlt(); this.ultT = 0; return; }
+        const ease = (k: number) => k * k * (3 - 2 * k);
+        const av = this.avatar, fx = this.fx;
+        if (T0 === 0) Audio.play('breakthrough');
+        let lift = 0;
+        if (T < P_RAISE) {
+            av?.act('jmp', 0.1);
+            lift = -3 * Math.sin(T / P_RAISE * Math.PI);
+        } else if (T < P_PULSE0) {
+            av?.act('raise', 0.1);
+            lift = 22 * ease((T - P_RAISE) / (P_PULSE0 - P_RAISE));
+        } else if (T < P_FINAL) {
+            const pp = (T - P_PULSE0) % P_GAP;
+            if (pp < 0.12) av?.act('atk', 0.1); else av?.act('raise', 0.1);
+            lift = 22 + Math.sin(T * 3.2) * 3 + (pp < 0.15 ? -6 * (1 - pp / 0.15) : 0);
+        } else if (T < P_FINAL + 0.2) {
+            av?.act('atk', 0.1);
+            lift = 22 * (1 - ease((T - P_FINAL) / 0.2));
+        } else {
+            av?.act('jmp', 0.1);
+        }
+        const big = T < P_END ? 1 + 0.3 * ease(Math.min(1, T / 0.3)) * (T > P_END - 0.4 ? Math.max(0, (P_END - T) / 0.4) : 1) : 1;
+        if (av) {
+            av.lift = lift;
+            av.node.setScale(big, big, 1);
+            const top = av.node.parent!.children.length - 1;
+            if (av.node.getSiblingIndex() !== top) av.node.setSiblingIndex(top);
+        }
+        const tier = Math.max(0, this.level - 1);
+        while (this.ultPulses < 5 && T >= P_PULSE0 + this.ultPulses * P_GAP) {
+            this.phuPulse(this.ultPulses, tier);
+            this.ultPulses++;
+        }
+        if (!this.ultFinal && T >= P_FINAL) { this.ultFinal = true; this.phuFinal(tier); }
+        if (T >= 0.4) this.ultTitle.node.active = this.ultSub.node.active = true;
+        if (T >= P_END) {
+            if (av && av.lift !== 0) { av.lift = 0; av.node.setScale(1, 1, 1); }
+            this.ultG.clear();
+            this.ultFrame.clear();
+            this.ultTitle.node.active = this.ultSub.node.active = false;
+            return;
+        }
+        this.drawUltPhu(T);
+        this.ultFlash = Math.max(0, this.ultFlash - dt);
+    }
+
+    private phuPulse(i: number, tier: number) {
+        const col = PHU_ELEM[i], fx = this.fx;
+        const R = 380 + tier * 25;
+        fx.ring(0, 0, 20, R, col, 0.55, 5 + tier * 0.7);
+        for (let k = 0; k < tier; k++) {
+            fx.ring(0, 0, 30 + k * 20, R * (0.7 + k * 0.06), PHU_ELEM[(i + k + 1) % 5], 0.4 + k * 0.03, 2);
+        }
+        fx.flash(0, 0, 120 + tier * 12, col, 0.22);
+        fx.burst(0, 0, col, 18 + tier * 6, 300 + tier * 20, 3.5, 0.55);
+        fx.spr('fx_runes_0', 0, 0, 240 + tier * 12, 0.5, { tint: col, spin: i % 2 ? 40 : -40 });
+        if (tier >= 3) {
+            for (let k = 0; k < tier - 2; k++) {
+                const a = Math.random() * TAU, rr = 90 + Math.random() * 170;
+                const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+                fx.bolt([x, y + 280, x, y], PHU_ELEM[(i + 2) % 5], 0.3, 3);
+            }
+        }
+        const dmg = 20 + tier * 8;
+        for (const e of this.dummies) {
+            if (Math.hypot(e.x, e.y) > 520) continue;
+            const a = Math.atan2(e.y, e.x);
+            this.damageEnemy(e, dmg, Math.cos(a) * 180, Math.sin(a) * 180);
+            if (i === 2) { e.slowT = 1.2; e.slowMul = 0; }
+        }
+        this.shake(3 + tier * 0.8);
+        Audio.play(['slash', 'heal', 'magnet', 'shoot', 'impact'][i], 0.7);
+    }
+
+    private phuFinal(tier: number) {
+        const fx = this.fx;
+        this.ultFlash = 0.35 + tier * 0.02;
+        this.shake(16 + tier * 2);
+        Audio.play('bossdie');
+        Audio.play('thunder');
+        fx.ring(0, 0, 20, 560 + tier * 35, ULT_GOLD, 0.8, 10 + tier);
+        fx.ring(0, 0, 10, 360 + tier * 20, WHITE, 0.5, 6);
+        fx.burst(0, 0, ULT_GOLD, 60 + tier * 12, 520 + tier * 20, 5, 0.9);
+        fx.spr(RUNEBURST, 0, 0, 340 + tier * 20, 0.9, { s1: 1.8, tint: ULT_GOLD });
+        fx.spr(CIRCLE, 0, 0, 280, 0.6, { s1: 2.2 });
+        fx.spr(ROCK, 0, 0, 300, 0.8);
+        const baseDmg = 120 + tier * 30;
+        for (const e of this.dummies) {
+            const a = Math.atan2(e.y, e.x);
+            this.damageEnemy(e, baseDmg, Math.cos(a) * 600, Math.sin(a) * 600);
+        }
+        // càng nhiều tầng càng thêm các vụ nổ nguyên tố quanh tâm
+        const n = Math.min(5, tier);
+        const waves = tier >= 5 ? 2 : 1;
+        for (let w = 0; w < waves; w++) {
+            for (let k = 0; k < n; k++) {
+                const a = k * TAU / Math.max(1, n) + w * 0.55;
+                const rr = 110 + k * 22 + w * 70;
+                const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+                const col = PHU_ELEM[k % 5];
+                fx.ring(x, y, 10, 120 + tier * 8, col, 0.5, 4);
+                fx.burst(x, y, col, 10 + tier * 2, 180, 3, 0.5);
+                fx.flash(x, y, 50 + tier * 4, col, 0.2);
+                for (const e of this.dummies) {
+                    if (Math.hypot(e.x - x, e.y - y) < 110 + tier * 6) this.damageEnemy(e, 40 + tier * 10, 0, 0);
+                }
+            }
+        }
+    }
+
+    private drawUltPhu(T: number) {
+        const g = this.ultG, f = this.ultFrame, w = this.aW, h = this.aH;
+        const inK = Math.min(1, T / 0.5);
+        const outK = T > P_FINAL ? Math.max(0, 1 - (T - P_FINAL) / 0.5) : 1;
+        const k = inK * outK;
+        const W = w / this.zm + 80, H = h / this.zm + 80;
+        g.clear();
+        g.fillColor = this.fx.col(ULT_DARK, 175 * k);
+        g.rect(-W / 2, -H / 2, W, H);
+        g.fill();
+        f.clear();
+        if (this.ultFlash > 0) {
+            f.fillColor = this.fx.col(new Color(255, 248, 220, 255), 200 * Math.min(1, this.ultFlash / 0.25));
+            f.rect(-w / 2, -h / 2, w, h);
+            f.fill();
+        }
+        const bar = h * 0.08 * ease01(Math.min(1, T / 0.35)) * outK;
+        f.fillColor = rgba(0, 0, 0, 255);
+        f.rect(-w / 2, h / 2 - bar, w, bar); f.fill();
+        f.rect(-w / 2, -h / 2, w, bar); f.fill();
+        if (this.ultTitle.node.active) {
+            const tk = T - 0.4;
+            const sc = 1 + 0.6 * Math.max(0, 1 - tk / 0.18);
+            this.ultTitle.node.setScale(sc, sc, 1);
+            const a = 255 * Math.max(0, Math.min(1, (P_FINAL - T) / 0.4));
+            this.ultTitle.color = this.fx.col(ULT_GOLD, a);
+            this.ultSub.color = this.fx.col(hex('#8fd3ff'), a);
         }
     }
 

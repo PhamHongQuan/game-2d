@@ -11,6 +11,9 @@ Nguồn trong art/ (ảnh AI cỡ nào cũng được, script tự thu về pixe
   art/strips/<tên>.png   dải hoạt ảnh ngang, số khung bằng atlas cũ     -> <tên>_<i>, <tên>
   art/strips/<tên>@<k>.png dải chỉ gồm khung k trở đi                   -> <tên>_<k>, <tên>_<k+1>...
   art/single/<khung>.png hình đơn, tên file = tên khung
+  art/aura/<tên>.png     aura + đột phá cảnh giới, fit vào ô            -> <tên>
+  art/boss/<tên>.png     Yêu Vương sheet (nạp runtime, không vào atlas)
+  art/src/               ảnh gốc / reference, không dùng trong build
   art/realm.json         {"src": [6 màu gốc của Kiếm Tu], "pal": [[6 màu] x 8 cảnh giới]}
 Cỡ khung mới = gấp đôi khung cũ (16 -> 32), tối đa 128.
 """
@@ -56,6 +59,11 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8': 48,
             # hình riêng công pháp (art/CONG_PHAP.md)
             'skill_kiem_vuc': 96, 'skill_loi_tia': 32, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
+            # icon công pháp Phù Tu (art/single/icon_*.png)
+            'icon_hoa_phu': 48, 'icon_bang_phong_phu': 48, 'icon_loi_phu_dan': 48,
+            'icon_tho_phu_tran': 48, 'icon_moc_phu_hoi_xuan': 48, 'icon_ngu_hanh_tuong_sinh': 48,
+            'icon_kim_quang_phu': 48, 'icon_van_phu_te_phat': 48, 'icon_thai_hu_phu': 48,
+            'icon_bao_phu': 48, 'icon_ho_menh_phu': 48,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128}
 
@@ -292,8 +300,8 @@ for name, im in load('single'):
     else:
         # tư thế nhân vật (từ slice_sheet.py) đã nằm đúng ô như khung đi bộ: giữ nguyên, không cắt sát
         img = pixelize(im, side_of(name), fit=not name.startswith('char_'), bottom=name.startswith(('decor_', 'poi_')))
-        # icon công pháp: bỏ khung bo góc tối của ảnh AI
-        if name.startswith('icon_') and not name.startswith('icon_item_'):
+        # icon công pháp AI: bỏ khung bo góc tối; icon vẽ tay trong NEW_SIDE đã sạch nền, giữ nguyên
+        if name.startswith('icon_') and not name.startswith('icon_item_') and name not in NEW_SIDE:
             img = strip_icon_frame(img)
         put(name, img)
 
@@ -346,6 +354,45 @@ if kt_new:
     if not realm:
         print('! chưa có art/realm.json: 8 cảnh giới của Kiếm Tu vẫn là hình cũ')
 
+# ---------------- Phù Tu: 8 cảnh giới + viền sáng, đủ khung đi và khung hành động ----------------
+PHU = 'char_phu_tu'
+# fallback cho khung legacy 16px khi chưa có sprite mới
+PHU_SRC = ['141b1b', '3b3643', '4e484a', 'a3754e', '965340', 'f1c471', 'd78b4a', 'e0394c', '8d977f', 'abc2bc']
+PHU_PAL = [
+    ['141b1b', '2b2238', '3d3350', 'a3754e', '965340', 'b8e8a0', '5e9a5a', '2a5e3c', '8ccf6a', 'd8f0b0'],  # Trúc Cơ
+    ['141b1b', '3b3643', '4e484a', 'f5d6b8', 'e0a888', 'f2cc62', 'c08a28', 'd8483a', '8d977f', 'fff2b8'],  # Kết Đan
+    ['141b1b', '2b2238', '3d3350', 'f5d6b8', 'e0a888', 'c8a0f0', '8a5ad8', '4e2e88', 'b08860', 'e6d8ff'],  # Nguyên Anh
+    ['141b1b', '2b1a1a', '4e2e2e', 'f5d6b8', 'e0a888', 'ff9070', 'd8483a', '8a2430', 'b08860', 'ffd8c8'],  # Hoá Thần
+    ['141b1b', '27324e', '3d4a6a', 'f5d6b8', 'e0a888', 'c9f0ff', '7ec8f0', '23508a', '3f88c8', 'ffffff'],  # Luyện Hư
+    ['141b1b', '3b2a44', '5a3e60', 'f5d6b8', 'e0a888', 'f2a0c8', 'c0608e', '6a3c6a', 'b08860', 'ffe6f4'],  # Hợp Thể
+    ['141b1b', '2b2238', '5e6480', 'f5d6b8', 'e0a888', 'e6e8f2', 'b8bcd0', 'f2cc62', '9aa0b8', 'ffffff'],  # Đại Thừa
+    ['141b1b', '2b2238', '5e6480', 'f5d6b8', 'e0a888', 'fff6d8', 'd8b45a', '6ab8ff', 'c9f0ff', 'ffffff'],  # Độ Kiếp
+]
+# palette cho sprite mới; nếu có file này thì khung mới dùng bảng màu trong đây
+PHU_REALM_PATH = os.path.join(ART, 'realm_phu_tu.json')
+PHU_NEW = json.load(open(PHU_REALM_PATH, encoding='utf-8')) if os.path.exists(PHU_REALM_PATH) else None
+PHU_KEYS = (
+    [d + str(f) for d in 'dulr' for f in range(4)]
+    + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr']
+    + ['raise']
+)
+if PHU + '_d0' in SPR:
+    for k in PHU_KEYS:
+        key = PHU + '_' + k
+        if key not in SPR:
+            continue
+        img = SPR[key]
+        use_new = key in NEW and PHU_NEW is not None
+        src = PHU_NEW['src'] if use_new else PHU_SRC
+        pals = PHU_NEW['pal'] if use_new else PHU_PAL
+        put('%s_glow_%s' % (PHU, k), glow(img))
+        for lv, pal in enumerate(pals, 1):
+            put('%s_cg%d_%s' % (PHU, lv, k), recolor(img, src, pal))
+    put(PHU + '_glow', SPR[PHU + '_glow_d0'])
+    alias_pals = PHU_NEW['pal'] if (PHU + '_d0' in NEW and PHU_NEW is not None) else PHU_PAL
+    for lv in range(1, len(alias_pals) + 1):
+        put('%s_cg%d' % (PHU, lv), SPR['%s_cg%d_d0' % (PHU, lv)])
+
 # ---------------- báo cáo ----------------
 old = sorted(n for n in LEG_FR if n not in NEW)
 groups = {}
@@ -353,7 +400,7 @@ for n in old:
     g = re.sub(r'(_[dulr]?\d+|_(atk|jmp)_[dulr]|_raise)$', '', n)
     groups[g] = groups.get(g, 0) + 1
 print('hình mới: %d khung, còn hình cũ: %d / %d khung' % (len(NEW & set(LEG_FR)), len(old), len(LEG_FR)))
-extra = sorted(NEW - set(LEG_FR) - {n for n in NEW if n.startswith(KT)})
+extra = sorted(NEW - set(LEG_FR) - {n for n in NEW if n.startswith(KT) or n.startswith(PHU)})
 if extra:
     print('hình thêm mới (không có trong atlas cũ): ' + ', '.join(extra))
 if CHECK:
