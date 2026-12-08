@@ -34,13 +34,18 @@ export class Avatar {
     private glowAnim: string[][] | null;
     private backSwords: Node;
     private swords: Node[] = [];
-    /** vật sau lưng ở Độ Kiếp: kiếm với Kiếm Tu, phù với Phù Tu */
+    /** vật sau lưng ở cảnh giới cuối: kiếm với Kiếm Tu, phù với Phù Tu, huyết đao với Ma Tu */
     private backItem = 'proj_sword';
+    private backKind: 'sword' | 'phu' | 'blade' = 'sword';
     private backCount = 6;
     private backSize = 48;
+    /** vòng huyết đao lớn sau lưng Ma Đế / Ma Thần (một sprite thay cho fan từng thanh) */
+    private backOrn: Sprite | null = null;
+    /** hệ aura: dùng aura_<hệ>_3 / aura_<hệ>_6 thay cho art Kiếm Tu */
+    private auraStyle = 'kiem';
     private cols: Color[] = [];
     private cols2: Color[] = [];
-    /** cảnh giới cuối của hệ nhân vật: Độ Kiếp với Kiếm Tu, Phù Đế / Ma Đế với hệ 8 bậc */
+    /** cảnh giới cuối của hệ nhân vật: Độ Kiếp với cả 3 hệ */
     private finalRealm = REALMS.length - 1;
     private glowCol = new Color();
     private dir = 0;
@@ -78,9 +83,11 @@ export class Avatar {
             this.cols2.push(hex(r.c2));
         }
         this.finalRealm = Math.max(0, realms.length - 1);
-        this.backItem = weapon === 'sword' ? 'proj_sword' : 'proj_phu';
-        this.backCount = weapon === 'sword' ? 6 : 5; // Phù Tu: 5 lá phù cho 5 hệ
-        this.backSize = weapon === 'sword' ? 48 : 36;
+        this.auraStyle = name === 'char_phu_tu' ? 'phu' : name === 'char_ma_tu' ? 'ma' : 'kiem';
+        this.backKind = this.auraStyle === 'ma' ? 'blade' : weapon === 'sword' ? 'sword' : 'phu';
+        this.backItem = this.backKind === 'blade' ? 'proj_ma_blade_fan' : this.backKind === 'sword' ? 'proj_sword' : 'proj_phu';
+        this.backCount = this.backKind === 'phu' ? 5 : 6; // Phù Tu: 5 lá phù cho 5 hệ
+        this.backSize = this.backKind === 'sword' ? 48 : this.backKind === 'blade' ? 140 : 36;
         this.base = name;
         this.skin = name;
         this.glowBase = name;
@@ -101,6 +108,10 @@ export class Avatar {
             this.trail.push(tr);
         }
         this.backSwords = mkNode('BackSwords', this.node);
+        if (this.backKind === 'blade' && Sprites.has(this.backItem)) {
+            this.backOrn = Sprites.make(this.node, this.backItem, this.backSize, this.backSize);
+            this.backOrn.node.active = false;
+        }
         this.body = mkNode('Body', this.node);
         this.glowAnim = Sprites.dirAnim(name + '_glow');
         if (this.glowAnim) {
@@ -113,6 +124,12 @@ export class Avatar {
         this.avatarSpirit = Sprites.make(this.node, name, 30, 30, -26, 34);
         this.avatarSpirit.node.setSiblingIndex(this.body.getSiblingIndex());
         this.avatarSpirit.node.active = false;
+    }
+
+    /** hình aura riêng của hệ (aura_<hệ>_3 / aura_<hệ>_6); chưa có thì dùng art Kiếm Tu */
+    private realmArt(slot: string, fallback: string): string {
+        const f = 'aura_' + this.auraStyle + '_' + slot;
+        return this.auraStyle !== 'kiem' && Sprites.has(f) ? f : fallback;
     }
 
     /** đổi bộ y phục + số kiếm sau lưng theo cảnh giới k (0..8) */
@@ -133,7 +150,10 @@ export class Avatar {
         if (this.giantGlow) this.giantGlow.node.active = k === 6;
         if (k !== 5) for (const tr of this.trail) tr.node.active = false;
         this.trailPos.length = 0;
-        const want = k >= this.finalRealm && Sprites.has(this.backItem) ? this.backCount : 0; // cảnh giới cuối: quạt kiếm hoặc quạt phù sau lưng
+        // Kiếm Tu chỉ hiện ở Độ Kiếp; Phù/Ma hiện từ Đại Thừa để danh hiệu Đế có vật sau lưng
+        const backFrom = this.auraStyle === 'kiem' ? this.finalRealm : this.finalRealm - 1;
+        const want = k >= backFrom && this.backKind !== 'blade' && Sprites.has(this.backItem) ? this.backCount : 0;
+        if (this.backOrn) this.backOrn.node.active = this.backKind === 'blade' && k >= backFrom;
         while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, this.backItem, this.backSize, this.backSize).node);
         const c2 = this.cols2[k] || this.cols2[this.cols2.length - 1];
         for (let i = 0; i < this.swords.length; i++) {
@@ -142,7 +162,10 @@ export class Avatar {
             if (!n.active) continue;
             const t = want === 1 ? 0 : (i / (want - 1) - 0.5) * 2; // -1..1
             n.angle = -t * 55; // xoè hình quạt, mũi chĩa lên
-            n.getComponent(Sprite)!.color = c2;
+            // huyết đao giữ màu gốc; kiếm/phù nhuộm theo màu phụ của cảnh giới
+            if (this.backKind === 'blade') this.tmpC.set(255, 255, 255, 255);
+            else this.tmpC.set(c2.r, c2.g, c2.b, 255);
+            n.getComponent(Sprite)!.color = this.tmpC;
         }
         this.applyFrame();
     }
@@ -180,6 +203,18 @@ export class Avatar {
         this.body.setPosition(0, idle + hover + this.lift);
         const s = Math.max(0.4, 1 - (hover + this.lift) * 0.025);
         this.shadow.setScale(s, s, 1);
+        // Ma Đế: vòng huyết đao lớn sau lưng, đổi lớp khi quay lưng
+        if (this.backOrn && this.backOrn.node.active) {
+            const sib = dir === 1 ? this.node.children.length - 1 : Math.max(0, this.body.getSiblingIndex() - 1);
+            if (this.backOrn.node.getSiblingIndex() !== sib) this.backOrn.node.setSiblingIndex(sib);
+            this.backOrn.node.setPosition(0, up + 14);
+            this.backOrn.node.angle = Math.sin(t * 0.9) * 5;
+            const sc = 1 + 0.03 * Math.sin(t * 2);
+            this.backOrn.node.setScale(sc, sc, 1);
+            const pulse = 0.85 + 0.15 * Math.sin(t * 3);
+            this.tmpC.set(255, Math.round(255 * pulse), Math.round(255 * pulse), 255);
+            this.backOrn.color = this.tmpC;
+        }
         if (this.lookFlash > 0) this.lookFlash = Math.max(0, this.lookFlash - dt);
         // viền linh quang theo màu cảnh giới
         const gl = this.glow;
@@ -195,8 +230,8 @@ export class Avatar {
         // ---- nguyên anh: tiểu nhân trong suốt ngồi lơ lửng sau vai ----
         if (this.avatarSpirit.node.active) {
             const sp = this.avatarSpirit;
-            const own = Sprites.has('aura_3'); // hình nguyên anh riêng (art/AURA.md); chưa có thì dùng bóng nhân vật
-            if (own) Sprites.set(sp, 'aura_3');
+            const own = Sprites.has(this.realmArt('3', 'aura_3')); // hình nguyên anh riêng; chưa có thì dùng bóng nhân vật
+            if (own) Sprites.set(sp, this.realmArt('3', 'aura_3'));
             else if (this.anim) Sprites.set(sp, this.anim[0][0]);
             sp.node.setPosition(-26, 34 + up + Math.sin(t * 2) * 3);
             if (own) this.tmpC.set(255, 255, 255, 190 + 40 * Math.sin(t * 3));
@@ -206,8 +241,8 @@ export class Avatar {
         // ---- pháp tướng: bóng khổng lồ sau lưng, thở nhịp nhàng ----
         if (this.giant.node.active) {
             const gs = this.giant;
-            const own = Sprites.has('aura_6'); // hình pháp tướng riêng; chưa có thì phóng to bóng nhân vật
-            if (own) Sprites.set(gs, 'aura_6');
+            const own = Sprites.has(this.realmArt('6', 'aura_6')); // hình pháp tướng riêng; chưa có thì phóng to bóng nhân vật
+            if (own) Sprites.set(gs, this.realmArt('6', 'aura_6'));
             else if (this.anim) Sprites.set(gs, this.anim[dir][0]);
             const breath = Math.sin(t * 1.6);
             const big = (own ? 1.8 : 1.5) * (1 + 0.03 * breath);
@@ -242,7 +277,7 @@ export class Avatar {
                 const a = tt * 55 * Math.PI / 180;
                 const r = 30 + Math.sin(t * 2 + i * 1.3) * 2;
                 this.swords[i].setPosition(Math.sin(a) * r, 18 + Math.cos(a) * r * 0.75);
-                // cảnh giới cuối: kiếm nhiễm lôi, chớp sáng ngẫu nhiên
+                // cảnh giới cuối: kiếm nhiễm lôi / phù loé sáng
                 if (k >= this.finalRealm) {
                     const zap = Math.sin(t * 23 + i * 5.1) > 0.85;
                     const sc = this.swords[i].getComponent(Sprite)!;

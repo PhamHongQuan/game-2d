@@ -384,6 +384,8 @@ export class Skill {
     constructor(def: SkillDef) { this.def = def; }
     update(dt: number, g: GameApi): void { }
     destroy(): void { }
+    /** Luyện Công Trường: chiêu phụ thuộc "quái chết" tự diễn hiệu ứng để xem trước */
+    previewKill(_g: GameApi): void { }
 }
 
 // ======================= KIẾM TU =======================
@@ -1759,10 +1761,12 @@ class HuyetTrao extends Skill {
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
-        const R = (75 + 5 * lv) * (1 + (g.stats.areaMult - 1) * 0.4);
-        const t = g.nearestEnemy(g.px, g.py, R + 80);
+        // Huyết Trảo là đòn đánh thường cận chiến: nới tầm vung và ăn nhiều hơn vào tầm đánh chung
+        const R = (105 + 7 * lv) * (1 + (g.stats.areaMult - 1) * 0.6);
+        const t = g.nearestEnemy(g.px, g.py, R + 100);
         if (!t) { this.timer = 0.1; return; }
         this.timer = this.cd = (0.85 - 0.06 * (lv - 1)) * g.stats.cdMult;
+        g.castPose?.('atk', 0.14);
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         const half = 0.7;
         const dmg = 12 + 5 * (lv - 1);
@@ -1953,19 +1957,7 @@ class HuyetNoAn extends Skill {
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
             if (m.t < g.time || !m.e.alive) {
-                if (!m.e.alive) {
-                    // nổ
-                    for (const e of g.enemiesInRadius(m.e.x, m.e.y, blastR)) {
-                        g.damageEnemy(e, dmg);
-                    }
-                    const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, m.e.x, m.e.y, Math.round(blastR * 2), 0.3);
-                    if (!hasBurst) {
-                        g.fx.spr(CIRCLE, m.e.x, m.e.y, Math.round(blastR * 2), 0.3, { tint: this.col });
-                        g.fx.burst(m.e.x, m.e.y, this.col, 8, 180, 2.5, 0.4);
-                    }
-                    g.shake(1.5);
-                    Audio.play('impact', 0.5);
-                }
+                if (!m.e.alive) this.explode(g, m.e.x, m.e.y, dmg, blastR);
                 this.marks.splice(i, 1);
             } else {
                 // hiệu ứng dấu trên quái
@@ -1977,6 +1969,29 @@ class HuyetNoAn extends Skill {
                 }
             }
         }
+    }
+
+    /** Luyện Công Trường: tượng đá không chết thật nên cho dấu nổ ngay khi hết nhịp chờ */
+    previewKill(g: GameApi) {
+        const lv = this.level;
+        const dmg = 22 + 8 * (lv - 1);
+        const blastR = (55 + 5 * lv) * g.stats.areaMult;
+        for (let i = this.marks.length - 1; i >= 0; i--) {
+            const m = this.marks[i];
+            this.explode(g, m.e.x, m.e.y, dmg, blastR);
+            this.marks.splice(i, 1);
+        }
+    }
+
+    private explode(g: GameApi, x: number, y: number, dmg: number, blastR: number) {
+        for (const e of g.enemiesInRadius(x, y, blastR)) g.damageEnemy(e, dmg);
+        const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, x, y, Math.round(blastR * 2), 0.3);
+        if (!hasBurst) {
+            g.fx.spr(CIRCLE, x, y, Math.round(blastR * 2), 0.3, { tint: this.col });
+            g.fx.burst(x, y, this.col, 8, 180, 2.5, 0.4);
+        }
+        g.shake(1.5);
+        Audio.play('impact', 0.5);
     }
     destroy() { this.marks.length = 0; }
 }
@@ -2279,7 +2294,7 @@ export const SKILLS: SkillDef[] = [
     // --- Chủ động: Phù Tu ---
     {
         id: 'hoa_phu', name: 'Hoả Phù', short: 'HP', kind: 'active', maxLevel: 6, color: '#ff8a4a', chars: PT,
-        desc: ['Đánh thường. Ném phù hoả vào kẻ địch gần nhất, nổ nhỏ, gây cháy và gắn 1 Phù Ấn.', '+Sát thương, +bán kính nổ, hồi chiêu nhanh hơn.', 'Ném thêm 1 lá phù vào mục tiêu khác.', '+Sát thương cháy, hồi chiêu nhanh hơn.', 'Ném thêm 1 lá phù.', 'Hoả phù đại thành: nổ lớn hơn, cháy lâu hơn, hồi chiêu nhanh hơn.'],
+        desc: ['Đánh thường tầm xa. Ném phù hoả vào kẻ địch gần nhất, nổ nhỏ, gây cháy và gắn 1 Phù Ấn.', '+Sát thương, +bán kính nổ, hồi chiêu nhanh hơn.', 'Ném thêm 1 lá phù vào mục tiêu khác.', '+Sát thương cháy, hồi chiêu nhanh hơn.', 'Ném thêm 1 lá phù.', 'Hoả phù đại thành: nổ lớn hơn, cháy lâu hơn, hồi chiêu nhanh hơn.'],
         make: (d) => new HoaPhu(d),
     },
     {
@@ -2336,7 +2351,7 @@ export const SKILLS: SkillDef[] = [
     // --- Chủ động: Ma Tu ---
     {
         id: 'huyet_trao', name: 'Huyết Trảo', short: 'HT', kind: 'active', maxLevel: 6, color: '#cc3355', chars: MT,
-        desc: ['Quạt móng vuốt cận chiến, mỗi lần trúng hồi máu.', '+Sát thương, hồi máu.', '+Sát thương, +phạm vi.', '+Sát thương, hồi chiêu nhanh hơn.', 'Chém đồng thời 2 hướng.', '+Sát thương, hồi máu tăng mạnh.'],
+        desc: ['Quạt móng vuốt cận chiến tầm rộng, mỗi lần trúng hồi máu.', '+Sát thương, hồi máu.', '+Sát thương, +tầm đánh.', '+Sát thương, hồi chiêu nhanh hơn.', 'Chém đồng thời 2 hướng.', '+Sát thương, hồi máu tăng mạnh.'],
         make: (d) => new HuyetTrao(d),
     },
     {

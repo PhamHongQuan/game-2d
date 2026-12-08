@@ -2,7 +2,8 @@ import { Node, Graphics, Color, Label, Sprite, UITransform, tween, Vec3, input, 
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, labelWidth, arcPath, mkVolumeRow, WHITE } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, TIER_HP, ASCEND_BONUS, MAX_TIER } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
-import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel, realmPower } from '../data/Realms';
+import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel, realmPower, auraStyleOf } from '../data/Realms';
+import type { AuraStyle } from '../data/Realms';
 import type { Realm } from '../data/Realms';
 import type { Character, StoryPreview } from './characters/Character';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
@@ -238,8 +239,9 @@ export class Game implements GameApi {
     private mainChoices: Choice[] | null = null; // danh sách lên cấp gốc, để quay lại từ bảng đổi chiêu
 
     private realmCols: Color[] = [];
-    /** hệ cảnh giới của nhân vật đang chơi: Kiếm Tu 9 bậc, Phù Tu và Ma Tu 8 bậc */
+    /** hệ cảnh giới của nhân vật đang chơi: cả 3 hệ đều 9 bậc chuẩn */
     private realms: Realm[] = REALMS;
+    private auraStyle: AuraStyle = 'kiem';
     private tmpC = new Color();
 
     // ---- lưu ván ----
@@ -307,6 +309,7 @@ export class Game implements GameApi {
         this.tier = tierOf(char.id);
         this.weekly = weekly || !!(resume && resume.weekly);
         this.realms = char.realms;
+        this.auraStyle = auraStyleOf(char.id);
         for (const r of this.realms) this.realmCols.push(hex(r.c1));
         // thử thách tuần: cả tuần cùng một bản đồ
         this.seed = resume ? resume.seed : this.weekly ? weekSeed(weekIndex()) : Math.floor(Math.random() * 2147483647);
@@ -335,7 +338,7 @@ export class Game implements GameApi {
         this.hud = mkNode('Hud', this.root);
         this.overlay = mkNode('Overlay', this.root);
 
-        this.aura = new Aura(this.auraLayer, char.realms);
+        this.aura = new Aura(this.auraLayer, char.realms, this.auraStyle);
         this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
@@ -534,7 +537,7 @@ export class Game implements GameApi {
         this.fx.update(dt);
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (bóng dưới đất vẫn ở lại)
         const casting = this.char.casting;
-        const big = casting ? this.playerNode.scale.x : 1;
+        const big = this.playerNode.scale.x;
         this.aura.setPosition(this.px, this.py + (casting && this.avatar ? this.avatar.lift * big : 0));
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, this.time);
@@ -857,6 +860,15 @@ export class Game implements GameApi {
         }, 1.12);
     }
 
+    /** hình đột phá riêng của hệ (breakthrough_<hệ>_<cảnh giới>); chưa có thì dùng bộ Kiếm Tu */
+    private breakthroughFrame(k: number): string {
+        if (this.auraStyle !== 'kiem') {
+            const own = 'breakthrough_' + this.auraStyle + '_' + k;
+            if (Sprites.has(own)) return own;
+        }
+        return 'breakthrough_' + k;
+    }
+
     private breakthrough() {
         if (this.avatar) {
             this.avatar.setRealm(this.realm);
@@ -876,12 +888,12 @@ export class Game implements GameApi {
         const px = this.px, py = this.py;
         // hào quang đột phá: hình riêng mỗi cảnh giới (art/aura/breakthrough_<cảnh giới>.png) loé ra, xoay rồi tan, không kèm vòng tròn chung;
         // chưa có hình thì dùng bộ vòng tròn đồng tâm + phù văn như cũ
-        const bt = 'breakthrough_' + this.realm;
+        const bt = this.breakthroughFrame(this.realm);
         if (Sprites.has(bt)) {
             const r = this.realm;
             // hiện ngay từ khung đầu, cỡ lớn hơn để không bị nhân vật/aura che mất
             this.fx.ring(px, py, 16, 280, c, 0.6, 8);
-            if (r === 4 || r === 5) { // vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
+            if (this.auraStyle === 'kiem' && (r === 4 || r === 5)) { // vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
                 this.fx.spr(bt, px, py - 20, 200, 1.4, { s1: 1.7, spin: 40, ground: true });
             } else if (r === 8) { // Độ Kiếp: bão lôi nhiều lớp
                 this.levelUpDelay = 1.7;

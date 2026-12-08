@@ -1,7 +1,7 @@
 import { Node, Graphics, Color, Label, Sprite, Mask, UITransform, EventTouch, EventMouse } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE } from '../core/UI';
 import type { Character } from '../data/Characters';
-import { realmPower } from '../data/Realms';
+import { realmPower, auraStyleOf } from '../data/Realms';
 import { BALANCE } from '../data/Balance';
 import { Aura } from '../game/Aura';
 import { Avatar } from '../game/Avatar';
@@ -9,7 +9,7 @@ import { Art, makePalette } from '../game/Art';
 import { Fx, drawQiGather } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
-import { SKILLS, Skill, SkillDef, skillIcon } from '../game/Skills';
+import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 
 const PROJ_SIZE: { [k: string]: number } = { sword: 72, orbit: 72, ma_viem: 64, ma_shadow: 64 };
@@ -59,12 +59,12 @@ const P_RAISE = 0.5, P_PULSE0 = 0.6, P_GAP = 0.5, P_FINAL = 3.1, P_END = 3.8, P_
 const MA_ULT_DEF: SkillDef = {
     id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
     desc: [
-        'Tuyệt Kỹ riêng của Ma Tu. Nhập ma rồi hóa ma, giữ chân thân ma 12 giây, sát thương +25%, tốc độ +15%, phạm vi +15%. Bất tử khi biến hình. Không gây nổ quanh thân.',
-        'Tầng 1 Huyết Ma: hóa ma 14 giây, sát thương +34%, tốc độ +17%, phạm vi +18%, thân ma lớn hơn.',
-        'Tầng 2 Hồn Ma: hóa ma 16 giây, sát thương +43%, tốc độ +19%, phạm vi +21%, thân ma lớn hơn.',
-        'Tầng 3 Ma Thần: hóa ma 18 giây, sát thương +52%, tốc độ +21%, phạm vi +24%, thân ma lớn hơn.',
-        'Tầng 4 Ma Vương: hóa ma 20 giây, sát thương +61%, tốc độ +23%, phạm vi +27%, thân ma lớn hơn.',
-        'Tầng 5 Thiên Ma: hóa ma 22 giây, sát thương +70%, tốc độ +25%, phạm vi +30%, thân ma lớn nhất.',
+        'Tuyệt Kỹ riêng của Ma Tu. Nhập ma hồi đầy sinh lực rồi hóa ma: sóng ma khí đẩy lùi và gây sát thương quanh thân, giữ chân thân ma 14 giây, sát thương +40%, tốc độ +18%, tầm đánh +30%, giáp +2, hồi 0.8 sinh lực mỗi giây. Bất tử khi biến hình.',
+        'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +50%, tốc độ +21%, tầm đánh +35%, giáp +3, hồi 1.2 sinh lực mỗi giây, thân ma lớn hơn.',
+        'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +60%, tốc độ +23%, tầm đánh +40%, giáp +4, hồi 1.6 sinh lực mỗi giây, thân ma lớn hơn.',
+        'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +70%, tốc độ +26%, tầm đánh +45%, giáp +5, hồi 2.0 sinh lực mỗi giây, thân ma lớn hơn.',
+        'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +80%, tốc độ +28%, tầm đánh +50%, giáp +6, hồi 2.4 sinh lực mỗi giây, thân ma lớn hơn.',
+        'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +90%, tốc độ +31%, tầm đánh +55%, giáp +7, hồi 2.8 sinh lực mỗi giây, thân ma lớn nhất.',
     ],
 };
 const MA_COL = hex('#cc3355'), MA_LIGHT = hex('#e0a0c0');
@@ -143,6 +143,9 @@ export class PreviewScreen implements GameApi {
     private ultFinal = false;
     private ultTx = 0; private ultTy = 0;
     private dummyId = 1;
+    // tượng đá bất tử nên giả lập hạ gục cho chiêu cần quái chết: Oán Hồn, Huyết Nổ Ấn
+    private deathDemo = false;
+    private deathDemoT = 0;
     private tmp = new Color();
     private onClose: () => void;
     private portrait = false; // màn dọc
@@ -195,7 +198,7 @@ export class PreviewScreen implements GameApi {
         this.fx = new Fx(this.world);
         this.fx.ground.parent = auraLayer; // hiệu ứng mặt đất nằm dưới nhân vật, giống trong trận
         this.textLayer = mkNode('Texts', this.world);
-        this.aura = new Aura(auraLayer, char.realms);
+        this.aura = new Aura(auraLayer, char.realms, auraStyleOf(char.id));
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
         this.avatar = Avatar.create(actors, char.id, char.weapon, char.realms);
         // nhân vật chưa có sprite trong atlas: vẽ bằng code như trong trận
@@ -460,17 +463,27 @@ export class PreviewScreen implements GameApi {
         this.drawSelection();
     }
 
+    /** hình đột phá riêng của hệ; chưa có thì dùng bộ Kiếm Tu */
+    private btFrame(k: number): string {
+        const st = auraStyleOf(this.char.id);
+        if (st !== 'kiem') {
+            const own = 'breakthrough_' + st + '_' + k;
+            if (Sprites.has(own)) return own;
+        }
+        return 'breakthrough_' + k;
+    }
+
     /** hiệu ứng đột phá giống gameplay; Độ Kiếp có màn bão lôi riêng */
     private playBreakthrough(k: number, c: Color) {
         this.btQueue.length = 0;
-        const bt = 'breakthrough_' + k;
+        const bt = this.btFrame(k);
         if (k === 8 && Sprites.has(bt)) {
             this.kiepPreview(c);
             return;
         }
         if (Sprites.has(bt)) {
             this.fx.ring(0, 0, 16, 280, c, 0.6, 8);
-            if (k === 4 || k === 5) {
+            if (auraStyleOf(this.char.id) === 'kiem' && (k === 4 || k === 5)) {
                 this.fx.spr(bt, 0, -20, 200, 1.4, { s1: 1.7, spin: 40, ground: true });
             } else {
                 this.fx.spr(bt, 0, 8, 200, 1.4, { s1: 1.6, spin: k === 2 ? 30 : k === 1 ? 20 : 0 });
@@ -549,9 +562,12 @@ export class PreviewScreen implements GameApi {
         // tượng đá: bỏ trạng thái của chiêu cũ (bị làm chậm / đang trôi về chỗ / số sát thương còn bay)
         for (const d of this.dummies) {
             d.slowT = 0; d.flashT = 0; d.kx = 0; d.ky = 0; d.hitT = {}; d.phuAn = 0; d.phuT = 0;
+            d.alive = true;
             d.x = d.hx; d.y = d.hy;
             d.node.setPosition(d.x, d.y);
         }
+        this.deathDemo = false; this.deathDemoT = 0;
+        maDeathQueue.length = 0;
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
         this.resetUlt();
@@ -628,6 +644,7 @@ export class PreviewScreen implements GameApi {
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null {
         let best: Enemy | null = null, bd = maxR * maxR;
         for (const e of this.dummies) {
+            if (!e.alive) continue;
             const d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
             if (d < bd) { bd = d; best = e; }
         }
@@ -637,6 +654,7 @@ export class PreviewScreen implements GameApi {
     enemiesInRadius(x: number, y: number, r: number): Enemy[] {
         const out: Enemy[] = [];
         for (const e of this.dummies) {
+            if (!e.alive) continue;
             const rr = r + e.radius;
             if ((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) < rr * rr) out.push(e);
         }
@@ -707,7 +725,12 @@ export class PreviewScreen implements GameApi {
         this.aura.setPosition(0, av ? av.lift * big : 0);
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, t);
+        this.runDeathDemo(dt);
         for (const s of this.skills) s.update(dt, this);
+        if (this.deathDemo) {
+            for (const d of this.dummies) d.alive = true;
+            this.deathDemo = false;
+        }
         if (this.ultT >= 0) {
             if (this.ultKind === 'phu') this.updateUltPhu(dt);
             else if (this.ultKind === 'ma') this.updateUltMa(dt);
@@ -776,6 +799,32 @@ export class PreviewScreen implements GameApi {
                 d.sprite.color = this.tmp;
             }
         }
+    }
+
+    /**
+     * Tượng đá bất tử nên các chiêu "quái chết mới kích hoạt" sẽ không thấy gì.
+     * Oán Hồn: giả lập hạ một tượng đá để sinh hồn, hồi sinh ngay sau khung hình.
+     * Huyết Nổ Ấn: cho dấu đang gắn tự nổ, quái xung quanh vẫn sống để ăn sát thương.
+     */
+    private runDeathDemo(dt: number) {
+        const id = this.defs[this.sel].id;
+        if (id !== 'oan_hon' && id !== 'huyet_no_an') return;
+        this.deathDemoT -= dt;
+        if (this.deathDemoT > 0) return;
+        // Huyết Nổ Ấn: cho dấu đang gắn tự nổ, quái xung quanh vẫn sống để ăn sát thương
+        if (id === 'huyet_no_an') {
+            this.deathDemoT = 1.4;
+            this.skills[0]?.previewKill(this);
+            return;
+        }
+        // Oán Hồn: hạ một tượng đá để sinh hồn, hồn bay sang tượng khác
+        this.deathDemoT = 0.75;
+        const d = this.dummies[Math.floor(Math.random() * this.dummies.length)];
+        if (!d) return;
+        d.alive = false;
+        this.deathDemo = true;
+        maDeathQueue.push({ x: d.x, y: d.y });
+        this.fx.burst(d.x, d.y + 10, MA_COL, 8, 160, 2.5, 0.35);
     }
 
     // ---------------- Tuyệt Kỹ xem trước ----------------
@@ -1126,7 +1175,7 @@ export class PreviewScreen implements GameApi {
             av?.act('atk', 0.16); // giữ hình ma: thỉnh thoảng vung vuốt
         }
         const tier = Math.max(0, Math.min(5, this.level - 1));
-        const big = form ? 1.05 + 0.045 * tier : 1 + 0.3 * ease(Math.min(1, T / 0.3)) * (T > M_BURST ? Math.max(0, (M_END - T) / (M_END - M_BURST)) : 1);
+        const big = form ? 1.5 + 0.1 * tier : 1 + 0.3 * ease(Math.min(1, T / 0.3)) * (T > M_BURST ? Math.max(0, (M_END - T) / (M_END - M_BURST)) : 1);
         if (av) {
             av.lift = form ? 0 : lift;
             av.node.setScale(big, big, 1);
@@ -1186,6 +1235,10 @@ export class PreviewScreen implements GameApi {
         this.fx.spr(RUNEBURST, 0, 0, 340 + 16 * t, 0.9, { s1: 1.8, tint: MA_COL });
         this.fx.streak(0, -40, 0, 260, MA_COL, 0.36, 9);
         this.fx.streak(0, -20, 0, 190, MA_LIGHT, 0.28, 4);
+        // sóng ma khí hóa ma: gây sát thương quanh thân như trong trận
+        const R = 230 + 16 * t;
+        for (const e of this.enemiesInRadius(0, 0, R)) this.damageEnemy(e, 45 + 15 * t);
+        this.fx.ring(0, 0, 24, R, MA_COL, 0.5, 7);
     }
 
     private drawUltMa(T: number) {

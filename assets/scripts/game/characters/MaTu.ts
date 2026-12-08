@@ -46,7 +46,7 @@ export class MaTu extends Character {
     readonly name = 'Trần Huyết Vô';
     readonly title = 'Ma tu Huyết Hồn Tông';
     readonly desc = 'Thanh niên ma tu lạnh lùng, hy sinh sinh lực để triệu hồi sức mạnh hắc ám. Càng nguy hiểm, sức mạnh càng bùng nổ.';
-    readonly build = 'Hướng build: hy sinh máu bùng sát thương, hồi máu bằng Huyết Trảo, triệu hồi oán hồn tiêu diệt kẻ địch';
+    readonly build = 'Hướng build: cận chiến bằng Huyết Trảo, hy sinh máu bùng sát thương, triệu hồi oán hồn tiêu diệt kẻ địch';
     readonly price = 0; // mở sẵn từ đầu, không cần mua
     readonly available = true;
     readonly robe = '#2a1a2e';
@@ -54,8 +54,8 @@ export class MaTu extends Character {
     readonly hair = '#1a0a1e';
     readonly accent = '#cc3355';
     readonly weapon = 'talisman' as const;
-    readonly base: PlayerStats = { maxHp: 95, speed: 200, armor: 0, dmgMult: 1.2, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0, pickup: 70, crit: 0.08, projBonus: 0 };
-    readonly bars = [0.4, 0.65, 0.85, 0.2];
+    readonly base: PlayerStats = { maxHp: 150, speed: 185, armor: 3, dmgMult: 1.0, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.5, pickup: 70, crit: 0.08, projBonus: 0 };
+    readonly bars = [0.82, 0.55, 0.7, 0.62];
     readonly startSkills = ['huyet_trao'];
     readonly basicName = 'Huyết Trảo';
     readonly skillName = 'Ma Viêm';
@@ -66,6 +66,7 @@ export class MaTu extends Character {
     private cast: UltCast | null = null;
     private formOn = false;
     private formT = 0;
+    private formAtkT = 0;
     private formAuraG: Graphics | null = null;
     private playerLayerIdx = 0;
     private tmpC = new Color();
@@ -91,15 +92,19 @@ export class MaTu extends Character {
             s.dmgMult *= 1 + this.formPower();
             s.speed *= 1 + this.formSpeed();
             s.areaMult *= 1 + this.formArea();
+            s.armor += this.formArmor();
+            s.regen += this.formRegen();
         }
     }
 
     /** Hóa Ma mạnh dần theo tầng Ma Đạo: giữ hình lâu hơn, đánh mạnh hơn, thân ma lớn hơn */
-    formTime(): number { return 12 + 2 * this.tier; }
-    formPower(): number { return 0.25 + 0.09 * this.tier; }
-    formSpeed(): number { return 0.15 + 0.02 * this.tier; }
-    formArea(): number { return 0.15 + 0.03 * this.tier; }
-    formScale(): number { return 1.05 + 0.045 * this.tier; }
+    formTime(): number { return 14 + 2 * this.tier; }
+    formPower(): number { return 0.40 + 0.10 * this.tier; }
+    formSpeed(): number { return 0.18 + 0.025 * this.tier; }
+    formArea(): number { return 0.30 + 0.05 * this.tier; }
+    formArmor(): number { return 2 + this.tier; }
+    formRegen(): number { return 0.8 + 0.4 * this.tier; }
+    formScale(): number { return 1.5 + 0.1 * this.tier; }
 
     damageMult(): number {
         let m = 1;
@@ -114,9 +119,9 @@ export class MaTu extends Character {
         maDeathQueue.push({ x: e.x, y: e.y });
         if (this.tier >= 3) this.g.heal(this.g.stats.maxHp * 0.01, true);
         if (this.tier >= 5) maDeathQueue.push({ x: e.x, y: e.y });
-        if (this.g.hp / this.g.stats.maxHp < 0.5) {
-            this.addMaDao(e.boss ? 15 : e.elite ? 3 : 1);
-        }
+        // Ma Đạo: hạ quái là tích điểm; sinh lực dưới 50% nhận gấp đôi để giữ lối chơi liều
+        const gain = e.boss ? 15 : e.elite ? 3 : 1;
+        this.addMaDao(this.g.hp / this.g.stats.maxHp < 0.5 ? gain * 2 : gain);
     }
 
     onDamageDealt(e: Enemy) {
@@ -239,6 +244,12 @@ export class MaTu extends Character {
                 this.formAuraG.node.setSiblingIndex(0);
             }
             this.drawFormAura();
+            // giữ hình ma vẫn vung vuốt để thấy động tác đánh
+            this.formAtkT -= dt;
+            if (this.formAtkT <= 0) {
+                this.formAtkT = 0.85;
+                G.avatar?.act('atk', 0.16);
+            }
         } else if (t >= 3) {
             if (!this.auraG) {
                 this.auraG = mkGfx('MaAura', G.playerNode);
@@ -278,8 +289,9 @@ export class MaTu extends Character {
         const lowHp = G.hp / G.stats.maxHp < 0.5;
         if (lowHp && t > 0) lines.push('• MA HUYẾT: +' + Math.round(0.06 * t * 100) + '% sát thương');
         if (this.formOn) {
-            lines.push('• Hóa ma: +' + Math.round(this.formPower() * 100) + '% sát thương');
-            lines.push('• +' + Math.round(this.formSpeed() * 100) + '% tốc độ, +' + Math.round(this.formArea() * 100) + '% phạm vi');
+            lines.push('• Hóa ma: +' + Math.round(this.formPower() * 100) + '% sát thương, +' + this.formArmor() + ' giáp');
+            lines.push('• +' + Math.round(this.formSpeed() * 100) + '% tốc độ, +' + Math.round(this.formArea() * 100) + '% tầm đánh');
+            lines.push('• Hồi ' + this.formRegen().toFixed(1) + ' sinh lực mỗi giây');
         }
         setText(this.maStatsL, lines.join('\n'));
     }
@@ -315,7 +327,7 @@ export class MaTu extends Character {
             title: 'MA ĐẠO TẦNG ' + t + ': ' + MA_DAO_NAMES[t].toUpperCase(), color: MA_COL, btn: 'Tiếp tục tu luyện',
             lines: [
                 'Tầng ' + t + ': ' + MA_DAO_DESC[t] + '.',
-                nxt === undefined ? 'Ma đạo đã đạt tầng tối đa.' : 'Đã hạ ' + this.maDao + ' quái khi sinh lực dưới 50%. Hạ đủ ' + nxt + ' để lên tầng ' + (t + 1) + ': ' + MA_DAO_NAMES[t + 1] + '.',
+                nxt === undefined ? 'Ma đạo đã đạt tầng tối đa.' : 'Ma Đạo ' + this.maDao + ' điểm. Hạ quái tích điểm, dưới 50% sinh lực nhận gấp đôi. Cần ' + nxt + ' để lên tầng ' + (t + 1) + ': ' + MA_DAO_NAMES[t + 1] + '.',
             ],
         };
     }
@@ -339,6 +351,7 @@ export class MaTu extends Character {
         // trạng thái hóa ma không lưu vào bản lưu: nạp lại thì trở về hình thường
         this.formOn = false;
         this.formT = 0;
+        this.formAtkT = 0;
         if (this.formAuraG) { this.formAuraG.node.destroy(); this.formAuraG = null; }
         if (this.g && this.g.avatar) {
             this.g.avatar.setSkinOverride(null);
@@ -395,6 +408,10 @@ export class MaTu extends Character {
             { loop: true, fps: 9, ground: true, fadeIn: 0.15 });
         G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5);
         Audio.play('breakthrough');
+        // Tuyệt Kỹ hồi đầy sinh lực ngay khi nhập ma
+        G.heal(G.stats.maxHp, true);
+        G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5);
+        G.floatText(G.px, G.py + 64, 'HỒI MÁU TOÀN BỘ', ULT_GOLD, 22);
     }
 
     updateUlt(dt: number) {
@@ -459,7 +476,7 @@ export class MaTu extends Character {
         G.fx.streak(G.px, G.py - 30, G.px, G.py + 150, MA_LIGHT, 0.28, 3);
     }
 
-    /** "bùm" khi nạp xong, ngay trước khi hóa thân — chỉ hiệu ứng, không gây sát thương */
+    /** "bùm" khi nạp xong, ngay trước khi hóa thân — sóng ma khí đẩy lùi và gây sát thương */
     private qiBoom() {
         const G = this.g, t = this.tier;
         G.screenFlash(0.45 + 0.02 * t, 200, 50, 80);
@@ -473,6 +490,13 @@ export class MaTu extends Character {
         G.fx.spr(FX_RUNEBURST, G.px, G.py, 380 + 16 * t, 0.9, { s1: 1.9, tint: MA_COL });
         G.fx.streak(G.px, G.py - 40, G.px, G.py + 300, MA_COL, 0.4, 12);
         G.fx.streak(G.px, G.py - 20, G.px, G.py + 220, MA_LIGHT, 0.3, 5);
+        // sóng ma khí khi hóa ma: đẩy lùi và gây sát thương quanh thân
+        const R = 230 + 16 * t;
+        for (const e of G.enemiesInRadius(G.px, G.py, R)) {
+            const a = Math.atan2(e.y - G.py, e.x - G.px);
+            G.damageEnemy(e, 45 + 15 * t, Math.cos(a) * 380, Math.sin(a) * 380);
+        }
+        G.fx.ring(G.px, G.py, 24, R, MA_COL, 0.5, 7);
     }
 
     private drawCinematic(U: UltCast) {
@@ -525,6 +549,7 @@ export class MaTu extends Character {
         if (!G || G.dying || this.formOn) return;
         this.formOn = true;
         this.formT = this.formTime();
+        this.formAtkT = 0.2;
         const sc = this.formScale();
         G.playerNode.setScale(sc, sc, 1);
         this.formAuraG = mkGfx('MaFormAura', G.playerNode);
@@ -554,6 +579,7 @@ export class MaTu extends Character {
         const G = this.g;
         this.formOn = false;
         this.formT = 0;
+        this.formAtkT = 0;
         if (this.formAuraG) {
             this.formAuraG.node.destroy();
             this.formAuraG = null;
@@ -578,8 +604,11 @@ class MaPreview implements StoryPreview {
     private player: Sprite;
     private idle: string;
     private atk: string;
+    private ex: number[] = [];
     private foes: Sprite[] = [];
     private flash: number[] = [];
+    private slash: Sprite;
+    private slashG: Graphics;
     private ring: Graphics;
     private c = new Color();
     private readonly px: number;
@@ -594,12 +623,17 @@ class MaPreview implements StoryPreview {
         this.atk = Sprites.has(skin + '_atk_r') ? skin + '_atk_r' : base + '_atk_r';
         this.ring = mkGfx('Ring', parent);
         this.player = Sprites.has(this.idle) ? Sprites.make(parent, this.idle, 64, 64, this.px, this.y0) : Sprites.make(parent, 'char_kiem_tu_r0', 64, 64, this.px, this.y0);
-        const n = 3, x0 = this.px + Math.max(150, W * 0.28), span = Math.min(W / 2 - 50 - x0, 190);
+        const n = 3, x0 = this.px + Math.max(60, W * 0.14), span = Math.min(W / 2 - 40 - x0, 60);
         for (let i = 0; i < n; i++) {
             const x = x0 + span * i / (n - 1);
+            this.ex.push(x);
             this.foes.push(Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, x, this.y0 - 4));
             this.flash.push(0);
         }
+        // nhát vuốt cận chiến tại mục tiêu
+        this.slash = Sprites.make(parent, Sprites.has('skill_huyet_trao_1') ? 'skill_huyet_trao_1' : 'skill_huyet_trao_0', 130, 130);
+        this.slash.node.active = false;
+        this.slashG = mkGfx('SlashG', parent);
     }
 
     update(dt: number) {
@@ -608,10 +642,32 @@ class MaPreview implements StoryPreview {
         const period = this.tier >= 4 ? 0.85 : 1.1;
         const cyc = Math.floor(this.T / period), tc = this.T - cyc * period;
         if (cyc !== this.cyc) this.cyc = cyc;
-        if (Sprites.has(this.atk)) Sprites.set(this.player, tc < 0.14 ? this.atk : this.idle);
-        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
         const target = cyc % this.foes.length;
-        if (tc >= 0.12 && tc < 0.14 + dt * 2) this.flash[target] = 0.16;
+        const tx = this.ex[target], ty = this.y0 - 4;
+        // Ma Tu vung vuốt tại chỗ, không lao tới quái
+        if (Sprites.has(this.atk)) Sprites.set(this.player, tc < 0.30 ? this.atk : this.idle);
+        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
+        // nhát vuốt loé lên ngay tại mục tiêu
+        const show = tc >= 0.12 && tc < 0.30;
+        this.slashG.clear();
+        this.slash.node.active = show;
+        if (show) {
+            const k = (tc - 0.12) / 0.18;
+            const f = 'skill_huyet_trao_' + (k < 0.55 ? 0 : 1);
+            if (Sprites.has(f)) Sprites.set(this.slash, f);
+            this.slash.node.setPosition(tx - 2, ty + 10);
+            this.slash.node.angle = -20;
+            const sc = 1.0 + k * 0.4;
+            this.slash.node.setScale(sc, sc, 1);
+            this.c.set(255, 255, 255, Math.round(255 * (1 - k)));
+            this.slash.color = this.c;
+            // vòng va chạm đỏ cho dễ thấy
+            this.slashG.lineWidth = 3;
+            this.slashG.strokeColor = rgba(255, 90, 110, Math.round(210 * (1 - k)));
+            this.slashG.circle(tx, ty + 8, 22 + k * 42);
+            this.slashG.stroke();
+        }
+        if (tc >= 0.14 && tc < 0.14 + dt * 2) this.flash[target] = 0.16;
         for (let i = 0; i < this.foes.length; i++) {
             if (this.flash[i] > 0) this.flash[i] -= dt;
             const f = this.flash[i] > 0;

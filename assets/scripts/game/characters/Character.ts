@@ -52,7 +52,7 @@ export abstract class Character {
     abstract readonly startSkills: string[];
     abstract readonly basicName: string;
     abstract readonly skillName: string;
-    /** hệ cảnh giới riêng của nhân vật: Kiếm Tu 9 bậc, Phù Tu và Ma Tu 8 bậc */
+    /** hệ cảnh giới riêng của nhân vật: cả 3 hệ đều 9 bậc chuẩn */
     abstract readonly realms: Realm[];
 
     /** cấp cao nhất của hệ cảnh giới này */

@@ -28,6 +28,20 @@ Sau khi bỏ ảnh vào: `python3 -I tools/build_art.py` rồi mở Cocos previe
 | 8 Độ Kiếp | `single/aura_8.png` | 48 | 4 đám trôi trên đầu, loé sáng khi sét | `dark purple tribulation storm cloud, heavy swirling thundercloud with violet lightning glow inside, side view` |
 
 Sét Độ Kiếp, cánh sen rơi, gợn sóng Luyện Hư và hạt linh khí vẫn vẽ bằng code, vì hiệu ứng ngẫu nhiên vẽ bằng code đẹp hơn sprite.
+Kiếm Tu cảnh 7 Đại Thừa giờ ngự kiếm bằng `proj_bigsword` nằm ngang dưới chân; `aura_7_sen` / `aura_7_halo` chỉ còn là fallback cho Phù/Ma khi thiếu art riêng.
+
+## Bộ riêng cho Phù Tu và Ma Tu
+
+Mỗi hệ có bộ khung riêng theo cảnh giới, không dùng chung hình Kiếm Tu:
+
+| Hệ | Aura | Đột phá |
+|---|---|---|
+| Phù Tu | `aura_phu_0..6`, `aura_phu_7_sen`, `aura_phu_7_halo` | `breakthrough_phu_0..7` |
+| Ma Tu | `aura_ma_0..6`, `aura_ma_7_sen`, `aura_ma_7_halo` | `breakthrough_ma_0..7` |
+
+Thiếu khung nào thì `Aura` tự rơi về bộ Kiếm Tu (`aura_0..8`, `breakthrough_0..8`) nên thêm ảnh từng đợt vẫn chạy.
+Cảnh 9 Độ Kiếp dùng chung `aura_8` / `breakthrough_8` cho cả 3 hệ vì thiên kiếp là chung.
+Aura hình vành có lõi trắng ở giữa sẽ được `tools/build_art.py` xoá loang từ tâm khi đóng gói.
 
 ## Cỡ hiển thị
 Cỡ khung bằng nửa cỡ hiển thị, nên pixel aura to đúng bằng pixel nhân vật. Muốn hình chi tiết hơn: sửa `NEW_SIDE` trong `tools/build_art.py`, ví dụ 64 thành 96. Pixel sẽ nhỏ hơn nhân vật.

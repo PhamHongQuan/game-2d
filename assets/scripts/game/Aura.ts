@@ -1,7 +1,7 @@
 import { Graphics, Color, Node, Sprite } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
-import type { Realm } from '../data/Realms';
+import type { Realm, AuraStyle } from '../data/Realms';
 import { Sprites } from './Sprites';
 
 interface Mote { x: number; y: number; vy: number; vx: number; life: number; max: number; size: number; alt: boolean; flame: boolean; }
@@ -25,10 +25,11 @@ const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
  *  4 Hoá Thần  : vòng linh hoả cháy quanh chân + hạt lửa
  *  5 Luyện Hư  : bát quái + gợn sóng không gian (tàn ảnh: Avatar)
  *  6 Hợp Thể   : pháp tướng khổng lồ sau lưng (Avatar; thẻ chọn nhân vật vẽ bù trong Aura)
- *  7 Đại Thừa  : toà sen, hào quang mặt trời sau đầu, cánh hoa rơi
+ *  7 Đại Thừa  : Kiếm Tu ngự kiếm phi hành; Phù/Ma ngai/bệ + hào quang
  *  8 Độ Kiếp   : mây kiếp giáng sét, lôi quấn thân (quạt kiếm nhiễm lôi: Avatar)
  * Lớp dưới nhân vật là `node`; lớp đè lên nhân vật (mây kiếp, sét, hoa rơi...) là `front`.
  * Hình riêng aura_<cảnh giới> (art/, xem art/AURA.md) có trong atlas thì dùng hình, chưa có thì vẽ bằng code như cũ.
+ * Phù Tu / Ma Tu dùng bộ riêng aura_phu_* / aura_ma_*; thiếu khung thì rơi về bộ Kiếm Tu.
  */
 export class Aura {
     node: Node;
@@ -60,10 +61,13 @@ export class Aura {
     /** sprite aura theo khoá (một hình dùng nhiều lần thì nhiều khoá); khoá không dùng trong khung này thì ẩn */
     private sprs: { [key: string]: Sprite } = {};
     private used: { [key: string]: boolean } = {};
+    /** hệ hình ảnh: mỗi hệ dùng bộ aura_<hệ>_*, chưa có thì rơi về bộ Kiếm Tu */
+    private style: AuraStyle;
     /** mặt đất phối cảnh: nén dọc 0.42, hình con xoay trong mặt phẳng này thành elip đúng phối cảnh */
     private groundNode: Node;
 
-    constructor(parent: Node, realms: Realm[] = REALMS) {
+    constructor(parent: Node, realms: Realm[] = REALMS, style: AuraStyle = 'kiem') {
+        this.style = style;
         this.node = mkNode('Aura', parent);
         this.g = this.node.addComponent(Graphics);
         this.front = mkNode('AuraFront', parent);
@@ -74,6 +78,19 @@ export class Aura {
             this.cols1.push(hex(r.c1));
             this.cols2.push(hex(r.c2));
         }
+    }
+
+    /** khung aura riêng của hệ; chưa có hình thì dùng bộ Kiếm Tu để không mất hiệu ứng */
+    private own(slot: string): string {
+        if (this.style === 'kiem') return 'aura_' + slot;
+        const f = 'aura_' + this.style + '_' + slot;
+        return Sprites.has(f) || Sprites.has(f + '_0') ? f : 'aura_' + slot;
+    }
+
+    /** cảnh 4: dải lửa riêng (aura_<hệ>_4_0..3) hoặc một hình đơn (aura_<hệ>_4) lặp quanh chân */
+    private hasWreathArt(): boolean {
+        if (this.style === 'kiem') return Sprites.has('aura_4_0');
+        return Sprites.has('aura_' + this.style + '_4') || Sprites.has('aura_' + this.style + '_4_0');
     }
 
     /** đặt vị trí cả 2 lớp */
@@ -117,19 +134,20 @@ export class Aura {
             g.fill();
         }
 
-        // ---- 4 cảnh giới đầu: vòng aura dưới chân vẽ bằng code cho rõ (hình atlas chỉ phủ quanh chân) ----
-        if (realm <= 3) this.earlyRing(g, t, realm, c1, c2, pulse);
+        // ---- 4 cảnh giới đầu của Kiếm Tu: vòng aura dưới chân vẽ bằng code cho rõ;
+        // Phù Tu / Ma Tu đã có hình nền riêng nên không vẽ thêm để lõi khỏi rối ----
+        if (realm <= 3 && this.style === 'kiem') this.earlyRing(g, t, realm, c1, c2, pulse);
 
         // ---- mỗi cảnh giới một biểu hiện riêng (không cộng dồn) ----
         switch (realm) {
             case 0: // Luyện Khí: vòng linh khí xoáy (hình riêng), hạt linh khí bên dưới
-                this.groundSpr('khi', 'aura_0', 128, t * 25, 205 + 30 * pulse);
+                this.groundSpr('khi', this.own('0'), 128, t * 25, 205 + 30 * pulse);
                 break;
             case 1: // Trúc Cơ: trận văn xoay dưới chân, hai vòng ngược chiều
-                if (!this.groundSpr('tran', 'aura_1', 128, t * 40, 235)) {
+                if (!this.groundSpr('tran', this.own('1'), 128, t * 40, 235)) {
                     this.dashedRing(g, 42, t * 1.2, c1, 190, 10);
                     this.dashedRing(g, 30, -t * 0.8, c2, 120, 6);
-                } else this.groundSpr('tran2', 'aura_1', 100, -t * 60, 160);
+                } else this.groundSpr('tran2', this.own('1'), 100, -t * 60, 160);
                 break;
             case 2: // Kết Đan: kim đan bay quanh kéo vệt sáng
                 this.goldenCores(g, fg, t, c1, c2);
@@ -138,25 +156,49 @@ export class Aura {
                 if (this.showRealmBack) this.realmBackSpirit(t);
                 break;
             case 4: // Hoá Thần: vòng linh hoả
-                if (!this.flameSprites(t, realm)) this.flameWreath(g, t, realm, c1, c2, true);
+                if (!this.flameSprites(t, realm) && !this.wreathSprites(t)) this.flameWreath(g, t, realm, c1, c2, true);
                 break;
             case 5: // Luyện Hư: bát quái + gợn sóng không gian (tàn ảnh: Avatar)
-                if (!this.groundSpr('batquai', 'aura_5', 124, t * 28, 220)) this.bagua(g, t, realm, c1, c2);
+                if (!this.groundSpr('batquai', this.own('5'), 124, t * 28, 220)) this.bagua(g, t, realm, c1, c2);
                 this.updateRipples(g, dt, realm, c1, c2);
                 break;
             case 6: // Hợp Thể: pháp tướng khổng lồ sau lưng (thẻ chọn nhân vật chưa có Avatar)
                 if (this.showRealmBack) this.realmBackGiant(t);
                 break;
-            case 7: { // Đại Thừa: toà sen + hào quang mặt trời
-                // hình sen vẽ nhìn ngang: đứng dưới chân như toà sen nâng người, không nằm phẳng trên đất
-                const sen = this.spr('sen', 'aura_7_sen', this.node, 88);
+            case 7: { // Đại Thừa
+                if (this.style === 'kiem') {
+                    // Kiếm Tu: ngự kiếm phi hành — cự kiếm nằm ngang dưới chân
+                    const bob = Math.sin(t * 5) * 1.4;
+                    const sword = this.spr('kiem_sword', 'proj_bigsword', this.node, 150);
+                    if (sword) {
+                        sword.node.setPosition(0, FOOT + 6 + bob);
+                        sword.node.angle = 90;
+                        sword.color = this.tmp.set(230, 248, 255, 245);
+                    }
+                    // quầng kiếm quang + vệt gió dưới lưỡi
+                    g.fillColor = this.c(c2, 45 + 20 * pulse);
+                    g.ellipse(0, FOOT + 4 + bob, 78, 12);
+                    g.fill();
+                    g.lineWidth = 2;
+                    g.strokeColor = this.c(c1, 150);
+                    g.moveTo(-62, FOOT + 6 + bob); g.lineTo(62, FOOT + 6 + bob); g.stroke();
+                    for (let i = 0; i < 3; i++) {
+                        const k = (t * 2 + i / 3) % 1;
+                        g.strokeColor = this.c(c2, 120 * (1 - k));
+                        g.lineWidth = 2;
+                        g.moveTo(-70 - k * 40, FOOT + 2 + i * 3); g.lineTo(-50 - k * 40, FOOT + 2 + i * 3); g.stroke();
+                    }
+                    break;
+                }
+                // Phù/Ma: ngai / bệ + hào quang
+                const sen = this.spr('sen', this.own('7_sen'), this.node, 88);
                 if (sen) {
                     const br = 1 + 0.04 * Math.sin(t * 2);
                     sen.node.setPosition(0, FOOT + 10);
                     sen.node.setScale(br, br, 1);
                     sen.color = this.tmp.set(255, 255, 255, 235);
                 } else this.lotus(g, t, c1, c2);
-                const halo = this.spr('halo', 'aura_7_halo', this.node, 80);
+                const halo = this.spr('halo', this.own('7_halo'), this.node, 80);
                 if (halo) {
                     halo.node.setPosition(0, 30);
                     halo.node.angle = t * 20;
@@ -172,9 +214,9 @@ export class Aura {
         this.updateMotes(g, dt, realm, c1, c2);
 
         // ---- lớp trước nhân vật ----
-        if (realm === 4 && !Sprites.has('aura_4_0')) this.flameWreath(fg, t, realm, c1, c2, false); // có hình riêng thì flameSprites đã vẽ cả nửa trước
-        if (realm === 7) this.updatePetals(fg, dt, c2);
-        else this.petals.length = 0;
+        if (realm === 4 && !this.hasWreathArt()) this.flameWreath(fg, t, realm, c1, c2, false); // có hình riêng thì flameSprites/wreathSprites đã vẽ cả nửa trước
+        // cảnh 7 của Kiếm Tu giờ là ngự kiếm, không còn toà sen để rơi cánh
+        this.petals.length = 0;
         if (realm === 8) this.storm(fg, dt, t, c1, c2);
         else { this.bolts.length = 0; this.flashT = 0; if (this.cloudNode) this.cloudNode.active = false; }
         // ẩn sprite aura không dùng trong khung này (vd. vừa lên cảnh giới mới)
@@ -209,15 +251,40 @@ export class Aura {
 
     /** Hoá Thần bằng hình riêng: 14 lưỡi lửa (dải aura_4_0..3) quanh chân, nửa trước đè lên người */
     private flameSprites(t: number, realm: number): boolean {
-        if (!Sprites.has('aura_4_0')) return false;
+        let base = 'aura_4';
+        if (this.style !== 'kiem') {
+            const own = 'aura_' + this.style + '_4';
+            if (!Sprites.has(own + '_0')) return false; // hệ khác dùng hình đơn -> wreathSprites
+            base = own;
+        }
+        if (!Sprites.has(base + '_0')) return false;
         const n = 14, R = 34 + realm * 2;
         for (let i = 0; i < n; i++) {
             const a = i * TAU / n + t * 0.6, sy = Math.sin(a);
             const front = sy <= 0; // nửa dưới quỹ đạo = gần người xem
             const fl = 0.75 + 0.25 * Math.sin(t * 11 + i * 2.1);
-            const s = this.spr('lua' + i, 'aura_4_' + (Math.floor(t * 10 + i * 1.7) % 4), front ? this.front : this.node, 26);
+            const s = this.spr('lua' + i, base + '_' + (Math.floor(t * 10 + i * 1.7) % 4), front ? this.front : this.node, 26);
             if (!s) return false;
             s.node.setPosition(Math.cos(a) * R, FOOT + sy * R * 0.42 + 11 * fl);
+            s.node.setScale(1, fl, 1);
+            s.color = this.tmp.set(255, 255, 255, 235);
+        }
+        return true;
+    }
+
+    /** cảnh 4 của hệ khác: một hình đơn lặp quanh chân, nửa trước đè lên người */
+    private wreathSprites(t: number): boolean {
+        if (this.style === 'kiem') return false;
+        const f = 'aura_' + this.style + '_4';
+        if (!Sprites.has(f) || Sprites.has(f + '_0')) return false;
+        const n = 10, R = 34;
+        for (let i = 0; i < n; i++) {
+            const a = i * TAU / n + t * 0.5, sy = Math.sin(a);
+            const front = sy <= 0;
+            const fl = 0.8 + 0.2 * Math.sin(t * 9 + i * 2);
+            const s = this.spr('wr' + i, f, front ? this.front : this.node, 28);
+            if (!s) return false;
+            s.node.setPosition(Math.cos(a) * R, FOOT + sy * R * 0.42 + 8 * fl);
             s.node.setScale(1, fl, 1);
             s.color = this.tmp.set(255, 255, 255, 235);
         }
@@ -383,7 +450,7 @@ export class Aura {
     private updateMotes(g: Graphics, dt: number, realm: number, c1: Color, c2: Color) {
         // Luyện Khí: linh khí là biểu hiện chính nên dày; Hoá Thần: hạt lửa; còn lại thưa nhẹ
         const rate = realm === 0 ? 34 : realm === 4 ? 40 : 8;
-        const flame = realm === 4;
+        const flame = realm === 4 && this.style !== 'phu'; // Phù Tu không dùng hạt lửa ở cảnh Phù Tông
         this.acc += dt * rate;
         while (this.acc >= 1) {
             this.acc -= 1;
@@ -436,7 +503,7 @@ export class Aura {
                     g.fill();
                 }
             }
-            const dan = this.spr('dan' + i, 'aura_2', gr === fg ? this.front : this.node, 20);
+            const dan = this.spr('dan' + i, this.own('2'), gr === fg ? this.front : this.node, 20);
             if (dan) {
                 dan.node.setPosition(x, y);
                 gr.fillColor = this.c(c1, 60);
@@ -454,7 +521,7 @@ export class Aura {
 
     /** thẻ chọn nhân vật: nguyên anh tiểu nhân sau vai, bán trong suốt, lơ lửng */
     private realmBackSpirit(t: number) {
-        const s = this.spr('nguyenanh', 'aura_3', this.node, 30);
+        const s = this.spr('nguyenanh', this.own('3'), this.node, 30);
         if (!s) return;
         s.node.setPosition(-28, 20 + Math.sin(t * 2) * 1.6);
         s.color = this.tmp.set(255, 255, 255, 190 + 40 * Math.sin(t * 3));
@@ -462,7 +529,7 @@ export class Aura {
 
     /** thẻ chọn nhân vật: pháp tướng khổng lồ sau lưng, thở nhịp nhàng */
     private realmBackGiant(t: number) {
-        const s = this.spr('phaptuong', 'aura_6', this.node, 84);
+        const s = this.spr('phaptuong', this.own('6'), this.node, 84);
         if (!s) return;
         const breath = 1 + 0.03 * Math.sin(t * 1.6);
         s.node.setPosition(0, 7.5);
@@ -502,9 +569,9 @@ export class Aura {
         this.cloudNode = mkNode('Storm', this.front);
         this.cloudBase = Sprites.make(this.cloudNode, 'fx_shadow', 120, 46);
         // có hình mây kiếp riêng: 4 đám mây lớn trôi quanh; chưa có: 9 cụm khói nhỏ
-        const own = Sprites.has('aura_8');
+        const own = Sprites.has(this.own('8'));
         for (let i = 0; i < (own ? 4 : 9); i++) {
-            this.clouds.push(Sprites.make(this.cloudNode, own ? 'aura_8' : i % 3 === 0 ? 'fx_smoke_2' : 'fx_smoke_3', own ? 84 : 56, own ? 84 : 56));
+            this.clouds.push(Sprites.make(this.cloudNode, own ? this.own('8') : i % 3 === 0 ? 'fx_smoke_2' : 'fx_smoke_3', own ? 84 : 56, own ? 84 : 56));
         }
     }
 

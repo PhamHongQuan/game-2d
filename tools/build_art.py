@@ -69,13 +69,21 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'skill_oan_hon': 32, 'skill_huyet_no_an': 40, 'skill_huyet_tran': 96,
             'skill_ta_anh': 40, 'skill_ma_huyet_phun': 64, 'skill_ma_hoa': 56,
             'skill_hon_doat': 56, 'skill_ma_ult': 96,
-            'proj_ma_viem': 32, 'proj_ma_shadow': 32,
+            'proj_ma_viem': 32, 'proj_ma_shadow': 32, 'proj_ma_blade': 48, 'proj_ma_blade_fan': 128,
             'icon_huyet_trao': 48, 'icon_ma_viem': 48, 'icon_huyet_bao': 48,
             'icon_oan_hon': 48, 'icon_huyet_no_an': 48, 'icon_huyet_tran': 48,
             'icon_ta_anh': 48, 'icon_ma_huyet_phun': 48, 'icon_ma_hoa': 48,
             'icon_hon_doat': 48, 'icon_ma_y': 48, 'icon_no_ma': 48,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
-            'breakthrough': 128}
+            'breakthrough': 128,
+            # aura riêng theo hệ: Phù Tu / Ma Tu không dùng chung hình Kiếm Tu
+            'aura_phu_0': 64, 'aura_phu_1': 64, 'aura_phu_2': 24, 'aura_phu_3': 24,
+            'aura_phu_4': 32, 'aura_phu_5': 64, 'aura_phu_6': 64,
+            'aura_phu_7_sen': 64, 'aura_phu_7_halo': 48,
+            'aura_ma_0': 64, 'aura_ma_1': 64, 'aura_ma_2': 24, 'aura_ma_3': 24,
+            'aura_ma_4': 32, 'aura_ma_5': 64, 'aura_ma_6': 64,
+            'aura_ma_7_sen': 64, 'aura_ma_7_halo': 48,
+            'breakthrough_phu': 128, 'breakthrough_ma': 128}
 
 # Nền đất và nước: ảnh phủ kín khung, KHÔNG cắt sát, KHÔNG xoá nền — phải giữ đúng mép để ghép liền mạch
 TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')
@@ -181,6 +189,42 @@ def tight_bbox(img):
     """khung bao hình, bỏ qua chấm nhiễu 1px còn sót (co alpha 1px rồi mới đo)"""
     a = img.split()[3].point(lambda v: 255 if v > 0 else 0)
     return a.filter(ImageFilter.MinFilter(3)).getbbox() or a.getbbox()
+
+
+def clear_ring_center(img, thresh=40):
+    """Aura hình vành: ảnh AI thường để lõi trắng giữa vòng; xoá loang từ tâm cho lộ trong suốt."""
+    img = img.convert('RGBA').copy()
+    x, y = img.width // 2, img.height // 2
+    c = img.getpixel((x, y))
+    if c[3] and min(c[:3]) > 200:
+        ImageDraw.floodfill(img, (x, y), (0, 0, 0, 0), thresh=thresh)
+    return img
+
+
+def clear_white(img, thr=235):
+    """Xoá mọi điểm gần trắng còn sót trong hình vành (nền AI lọt vào các khoang kín)."""
+    img = img.convert('RGBA').copy()
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a and min(r, g, b) > thr:
+                px[x, y] = (0, 0, 0, 0)
+    return img
+
+
+# khung hình vành cần khoét lõi tròn chắc chắn (AI hay vẽ đĩa trắng đặc dù đã dặn): bán kính theo cạnh ngắn
+RING_HOLE = {'aura_phu_7_halo': 0.30, 'aura_ma_7_halo': 0.30}
+
+
+def hole_center(img, frac):
+    """Khoét một lỗ tròn trong suốt ở giữa để hình vành không lộ đĩa trắng sau lưng nhân vật."""
+    img = img.convert('RGBA').copy()
+    d = ImageDraw.Draw(img)
+    r = int(min(img.width, img.height) * frac)
+    cx, cy = img.width // 2, img.height // 2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 0))
+    return img
 
 
 def pixelize(img, side, fit=False, bottom=False, no_bg=False):
@@ -317,6 +361,14 @@ for name, im in load('single'):
 
 # hình đột phá cảnh giới: ảnh to (art/aura/breakthrough_N.png) ép pixel + palette vào atlas như mọi hình đơn
 for name, im in load('aura'):
+    im = strip_bg(im)  # xoá nền trước, rồi mới khoét lõi (nếu khoét trước, strip_bg tưởng ảnh đã trong suốt và bỏ nền trắng)
+    if name.startswith(('aura_phu_', 'aura_ma_')):
+        if name.endswith('_halo') or name.rsplit('_', 1)[-1] in ('0', '1', '5'):
+            im = clear_ring_center(im)  # aura hình vành: lõi trắng ở giữa phải trong suốt
+        if name == 'aura_phu_5':
+            im = clear_white(im)  # ngũ giác bị AI tô trắng các khoang kín
+    if name in RING_HOLE:
+        im = hole_center(im, RING_HOLE[name])  # vành tròn: khoét lõi chắc chắn
     put(name, pixelize(im, side_of(name), fit=True))
 
 

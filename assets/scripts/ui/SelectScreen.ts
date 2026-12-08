@@ -3,7 +3,7 @@ import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, l
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
-import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM } from '../data/Realms';
+import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM, auraStyleOf } from '../data/Realms';
 import { Art, makePalette } from '../game/Art';
 import { Aura } from '../game/Aura';
 import { Sprites } from '../game/Sprites';
@@ -438,7 +438,7 @@ export class SelectScreen {
         // xem trước nhân vật + aura
         const prev = mkNode('Preview', card, 0, ch / 2 - 104);
         if (unlocked) {
-            const aura = new Aura(prev, c.realms);
+            const aura = new Aura(prev, c.realms, auraStyleOf(c.id));
             aura.compact = true;
             aura.showRealmBack = true; // thẻ chọn nhân vật: nguyên anh / pháp tướng phía sau như trong trận
             aura.node.setScale(1.9, 1.9, 1);
