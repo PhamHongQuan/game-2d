@@ -2,9 +2,10 @@ import { Node, Graphics, Color, Label, Sprite, UITransform, tween, Vec3, input, 
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, applyFontSize, labelHeight, labelWidth, arcPath, mkVolumeRow, WHITE } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, TIER_HP, ASCEND_BONUS, MAX_TIER } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
-import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel } from '../data/Realms';
+import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel, realmPower } from '../data/Realms';
+import type { Realm } from '../data/Realms';
 import type { Character, StoryPreview } from './characters/Character';
-import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
+import { ENEMIES, REALM_BOSSES, FINAL_BOSS, findEnemyDef, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
 import type { EnemyDef } from '../data/Enemies';
 import { Art, makePalette } from './Art';
@@ -51,7 +52,7 @@ const NORMAL_TINT = new Color(255, 255, 255, 255);
 // kích thước hiển thị vật phẩm / đạn khi dùng sprite pixel
 // (pixel gốc Ninja Adventure 16px, phóng số nguyên lần để giữ nét)
 const PICKUP_SIZE: { [k: string]: number } = { xp1: 30, xp2: 40, xp3: 50, gold: 40, heal: 48, magnet: 48 };
-const PROJ_SIZE: { [k: string]: number } = { sword: 72, orbit: 72, orb: 48, bossorb: 48 };
+const PROJ_SIZE: { [k: string]: number } = { sword: 72, orbit: 72, orb: 48, bossorb: 48, ma_viem: 64, ma_shadow: 64 };
 // sprite kiếm gốc chĩa mũi XUỐNG; cầu năng lượng / hoả cầu bay HƯỚNG LÊN
 // góc bù để mũi sprite trùng hướng bay: trường kiếm tự vẽ & Katana đều chĩa LÊN (-90)
 const PROJ_ANGLE: { [k: string]: number } = { sword: -90, orbit: -90, orb: -90, bossorb: -90 };
@@ -150,7 +151,7 @@ export class Game implements GameApi {
     private pullE: Enemy | null = null; private pullT = 0; // Tử Khí Hấp Hồn: bị hút về phía Yêu Vương
     private hurtT = 0;
 
-    private hp = 0;
+    hp = 0;
     /** lá phù hộ thân: hấp thụ sát thương trước khi trừ máu */
     private shieldHp = 0;
     private shieldT = 0;
@@ -237,6 +238,8 @@ export class Game implements GameApi {
     private mainChoices: Choice[] | null = null; // danh sách lên cấp gốc, để quay lại từ bảng đổi chiêu
 
     private realmCols: Color[] = [];
+    /** hệ cảnh giới của nhân vật đang chơi: Kiếm Tu 9 bậc, Phù Tu và Ma Tu 8 bậc */
+    private realms: Realm[] = REALMS;
     private tmpC = new Color();
 
     // ---- lưu ván ----
@@ -303,7 +306,8 @@ export class Game implements GameApi {
         this.onExit = onExit;
         this.tier = tierOf(char.id);
         this.weekly = weekly || !!(resume && resume.weekly);
-        for (const r of REALMS) this.realmCols.push(hex(r.c1));
+        this.realms = char.realms;
+        for (const r of this.realms) this.realmCols.push(hex(r.c1));
         // thử thách tuần: cả tuần cùng một bản đồ
         this.seed = resume ? resume.seed : this.weekly ? weekSeed(weekIndex()) : Math.floor(Math.random() * 2147483647);
         setWorldSeed(this.seed); // mỗi ván một bản đồ khác (tải ván cũ thì dựng lại đúng bản đồ cũ)
@@ -331,11 +335,11 @@ export class Game implements GameApi {
         this.hud = mkNode('Hud', this.root);
         this.overlay = mkNode('Overlay', this.root);
 
-        this.aura = new Aura(this.auraLayer);
+        this.aura = new Aura(this.auraLayer, char.realms);
         this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
-        this.avatar = Avatar.create(this.playerNode, char.id, char.weapon);
+        this.avatar = Avatar.create(this.playerNode, char.id, char.weapon, char.realms);
         if (this.avatar) {
             this.playerBody = this.avatar.body;
             this.playerSprite = this.avatar.sprite;
@@ -350,7 +354,7 @@ export class Game implements GameApi {
         this.hurtNode = hg.node;
         this.hurtNode.active = false;
         if (this.playerSprite) hg.clear(); // dùng tô màu sprite thay cho lớp đỏ
-        // vòng phù hộ thân: hiện khi Hộ Mệnh Phù còn hiệu lực
+        // vòng phù hộ thân: hiện khi còn hiệu lực che chắn
         if (Sprites.has('fx_shield_0')) {
             const sh = Sprites.make(this.playerNode, 'fx_shield_0', 78, 78);
             sh.color = new Color(255, 231, 150, 210);
@@ -361,7 +365,7 @@ export class Game implements GameApi {
         this.dev = devLevel > 0;
         if (this.dev) {
             this.level = devLevel;
-            this.realm = realmOfLevel(devLevel);
+            this.realm = realmOfLevel(devLevel, this.realms);
             // avatar được dựng trước khi biết cảnh giới: chỉnh lại ngoại hình cho khớp aura (chế độ dev vào thẳng cảnh giới cao)
             if (this.avatar) this.avatar.setRealm(this.realm);
             // dev: 'loi' -> vào thẳng màn Cửu Trọng Thiên Kiếp (sét đánh); 'skip' -> bỏ qua thiên kiếp, vào màn Tâm Ma
@@ -387,7 +391,7 @@ export class Game implements GameApi {
             } else {
                 this.nextBoss = 0; // Yêu Vương đầu tiên chờ mốc Đại Viên Mãn Luyện Khí
             }
-            this.showBanner(REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
+            this.showBanner(this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
             this.saveRun(); // Phi Kiếm đánh thường đã có sẵn; chiêu mới chỉ mở khi lên cấp
             if (!this.dev) this.openLifeOffer();
         }
@@ -576,7 +580,7 @@ export class Game implements GameApi {
     // =====================================================================
     recalcStats() {
         const b = this.char.base;
-        const r = this.realm;
+        const r = realmPower(this.realm, this.realms);
         // luân hồi: chỉ nhân vật đã phi thăng được cộng máu và sát thương
         const asc = 1 + ASCEND_BONUS * this.tier;
         const s: PlayerStats = {
@@ -784,8 +788,8 @@ export class Game implements GameApi {
             this.xpNeed = xpForLevel(this.level);
             this.pendingLevels++;
             // Yêu Vương của cảnh giới ra đúng cấp Đại Viên Mãn, trước khi đột phá sang cảnh giới kế
-            if (this.level % LEVELS_PER_REALM === 0) this.queueRealmBoss(realmOfLevel(this.level));
-            const nr = realmOfLevel(this.level);
+            if (this.level % LEVELS_PER_REALM === 0) this.queueRealmBoss(realmOfLevel(this.level, this.realms));
+            const nr = realmOfLevel(this.level, this.realms);
             if (nr > this.realm) {
                 this.realm = nr;
                 this.breakthrough();
@@ -860,7 +864,7 @@ export class Game implements GameApi {
         }
         this.recalcStats();
         this.hp = this.stats.maxHp;
-        const R = REALMS[this.realm];
+        const R = this.realms[this.realm];
         const c = this.realmCols[this.realm];
         this.showBanner('ĐỘT PHÁ ' + R.name.toUpperCase(), R.desc, c);
         Audio.play('breakthrough');
@@ -1065,16 +1069,16 @@ export class Game implements GameApi {
 
     /** đưa Yêu Vương của cảnh giới vào hàng đợi; gọi đúng cấp Đại Viên Mãn */
     private queueRealmBoss(realm: number) {
-        if (realm < 0 || realm >= REALM_BOSSES.length || this.bossRealmDone >= realm) return;
+        if (realm < 0 || realm >= this.realms.length || this.bossRealmDone >= realm) return;
         this.bossRealmDone = realm;
-        if (realm >= REALMS.length - 1) this.kiepPending = true; // Lôi Hống canh cửa Độ Kiếp
+        if (realm >= this.realms.length - 1) this.kiepPending = true; // Lôi Hống canh cửa thiên kiếp
         this.bossQueue.push(realm);
         this.nextBoss = Math.max(this.nextBoss, this.time + 4);
     }
 
     private spawnBoss(realm: number) {
-        // Yêu Vương của đúng cảnh giới vừa đột phá
-        const def = REALM_BOSSES[Math.max(0, Math.min(REALM_BOSSES.length - 1, realm))];
+        // Yêu Vương của đúng cảnh giới vừa đột phá; cảnh cuối luôn là Lôi Hống
+        const def = REALM_BOSSES[realmBossIndex(this.realms.length, realm)];
         this.bossSpawns++;
         const e = this.spawnEnemy(def, false, true);
         if (!e) return;
@@ -1754,6 +1758,7 @@ export class Game implements GameApi {
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
             dx /= d; dy /= d;
             if (e.slowT > 0) e.slowT -= dt;
+            if (e.curseT && e.curseT > 0) e.curseT -= dt;
             let spd = e.speed * (e.slowT > 0 ? e.slowMul : 1);
             let mx = dx, my = dy;
 
@@ -2332,6 +2337,10 @@ export class Game implements GameApi {
     heal(v: number, silent = false) {
         this.hp = Math.min(this.stats.maxHp, this.hp + v);
         if (!silent) this.floatText(this.px, this.py + 30, '+' + Math.round(v), hex('#7fff9a'), 16);
+    }
+
+    selfDamage(v: number) {
+        this.hp = Math.max(1, this.hp - v);
     }
 
     addShield(v: number, dur: number) {
@@ -3196,7 +3205,7 @@ export class Game implements GameApi {
         setText(this.lvLabel, 'Tu vi cấp ' + this.level);
         setText(this.hpLabel, Math.ceil(this.hp) + ' / ' + Math.round(this.stats.maxHp));
         setText(this.lifeL, this.extraLife > 0 ? '+1 mạng' : '');
-        setText(this.realmLabel, REALMS[this.realm].name);
+        setText(this.realmLabel, this.realms[this.realm].name);
         setText(this.stageLabel, STAGES[stageOfLevel(this.level)]);
         this.realmLabel.color = rc;
         this.char.updateHud();
@@ -3528,14 +3537,14 @@ export class Game implements GameApi {
                 tl.overflow = Label.Overflow.SHRINK;
                 tl.enableWrapText = false;
                 tl.node.getComponent(UITransform)!.setContentSize(cw - 24, 40);
-                // icon công pháp (24px gốc x4)
-                if (Sprites.has(c.icon)) {
-                    const ig = mkGfx('IconGlow', card, 0, ch / 2 - 130);
-                    ig.fillColor = new Color(col.r, col.g, col.b, 45);
-                    ig.circle(0, 0, 62);
-                    ig.fill();
-                    Sprites.make(card, c.icon, 96, 96, 0, ch / 2 - 130);
-                }
+                // icon công pháp (24px gốc x4); chiêu chưa có icon trong atlas thì vẽ biểu tượng bằng code
+                const iy = ch / 2 - 130;
+                const ig = mkGfx('IconGlow', card, 0, iy);
+                ig.fillColor = new Color(col.r, col.g, col.b, 45);
+                ig.circle(0, 0, 62);
+                ig.fill();
+                if (Sprites.has(c.icon)) Sprites.make(card, c.icon, 96, 96, 0, iy);
+                else skillGlyph(card, c.icon.replace('icon_', ''), col, 46, iy);
                 if (!CARD_BADGE[c.tag]) mkLabel(card, c.tag, 18, hex('#ffd76a'), 0, ch / 2 - 200, { bold: true });
                 // nội dung dài thu nhỏ vừa khung mô tả, không tràn khỏi đáy thẻ
                 const dl = mkLabel(card, c.desc, 18, rgba(225, 230, 245), 0, -70, { width: cw - 40 });
@@ -3710,7 +3719,7 @@ export class Game implements GameApi {
             // màn hình dọc: chữ và nút co theo chiều rộng màn hình, không tràn ra ngoài
             const P = this.portrait, pw = P ? Math.min(300, w - 60) : 300, tw = P ? w - 40 : 0;
             mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true, width: tw });
-            const info = REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ', đã sống ' + fmtTime(this.time) + ', diệt ' + this.kills + ' yêu thú';
+            const info = this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ', đã sống ' + fmtTime(this.time) + ', diệt ' + this.kills + ' yêu thú';
             mkLabel(ov, info, P ? 15 : 20, WHITE, 0, 95, { width: tw });
             mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, '#2f6b4a', () => this.togglePause(), P ? 18 : 22);
             mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, '#7a2f2f', () => this.showQuitConfirm(ov), P ? 16 : 20);
@@ -3768,7 +3777,7 @@ export class Game implements GameApi {
         this.level = num(d.level, 1);
         this.xp = num(d.xp, 0);
         this.xpNeed = num(d.xpNeed, xpForLevel(this.level));
-        this.realm = num(d.realm, realmOfLevel(this.level));
+        this.realm = Math.max(0, Math.min(this.realms.length - 1, num(d.realm, realmOfLevel(this.level, this.realms))));
         this.char.restoreState(d);
         this.extraLife = num(d.life, 0) > 0 ? 1 : 0;
         this.kills = num(d.kills, 0);
@@ -3785,12 +3794,12 @@ export class Game implements GameApi {
         this.nextElite = num(d.nextElite, BALANCE.eliteEvery);
         this.nextTide = num(d.nextTide, BALANCE.tideEvery);
         this.nextBoss = num(d.nextBoss, 0);
-        this.bossRealmDone = Math.max(-1, Math.min(REALM_BOSSES.length - 1, num(d.bossRealmDone, Math.floor(this.level / LEVELS_PER_REALM) - 1)));
+        this.bossRealmDone = Math.max(-1, Math.min(this.realms.length - 1, num(d.bossRealmDone, Math.floor(this.level / LEVELS_PER_REALM) - 1)));
         if (Array.isArray(d.bossQueue)) {
-            this.bossQueue = d.bossQueue.filter((v: any) => typeof v === 'number' && v >= 0 && v < REALM_BOSSES.length).map((v: number) => Math.floor(v));
+            this.bossQueue = d.bossQueue.filter((v: any) => typeof v === 'number' && v >= 0 && v < this.realms.length).map((v: number) => Math.floor(v));
         } else {
             // save cũ chưa có hàng đợi: dựng lại các mốc Đại Viên Mãn đã qua mà chưa ra Yêu Vương
-            const done = Math.min(REALM_BOSSES.length - 1, Math.floor(this.level / LEVELS_PER_REALM) - 1);
+            const done = Math.min(this.realms.length - 1, Math.floor(this.level / LEVELS_PER_REALM) - 1);
             this.bossRealmDone = done;
             this.bossQueue = [];
             for (let r = Math.min(this.bossSpawns, done + 1); r <= done; r++) this.bossQueue.push(r);
@@ -3802,7 +3811,7 @@ export class Game implements GameApi {
         this.kiepT = num(d.kiepT, 3);
         this.kiepPending = !!d.kiepPending;
         // save cũ: đã tới Độ Kiếp Đại Viên Mãn mà chưa có cờ chờ hạ Lôi Hống thì bật lại
-        if (!Array.isArray(d.bossQueue) && this.level >= REALMS.length * LEVELS_PER_REALM && this.arc === 0) this.kiepPending = true;
+        if (!Array.isArray(d.bossQueue) && this.level >= this.realms.length * LEVELS_PER_REALM && this.arc === 0) this.kiepPending = true;
 
         // công pháp: bỏ bộ khởi đầu, dựng lại đúng thứ tự + cấp + thời gian hồi chiêu
         if (Array.isArray(d.skills) && d.skills.length > 0) {
@@ -3810,8 +3819,10 @@ export class Game implements GameApi {
             this.actives.length = 0;
             this.passives.length = 0;
             for (const it of d.skills) {
-                this.addSkill(it.id);
-                const sk = this.findSkill(it.id);
+                // save cũ: Hộ Mệnh Phù đã được thay bằng Diệt Vương Phù
+                const id = it.id === 'ho_menh_phu' ? 'diet_vuong_phu' : it.id;
+                this.addSkill(id);
+                const sk = this.findSkill(id);
                 if (!sk) continue;
                 sk.level = Math.max(1, Math.min(sk.def.maxLevel, num(it.lv, 1)));
                 sk.timer = num(it.t, 0);
@@ -3873,9 +3884,9 @@ export class Game implements GameApi {
 
     private openCodex() {
         if (this.codex || this.state !== 'pause') return;
-        const prev = this.realm > 0 ? REALM_BOSSES[Math.min(this.realm - 1, REALM_BOSSES.length - 1)] : null;
+        const prev = this.realm > 0 ? REALM_BOSSES[realmBossIndex(this.realms.length, this.realm - 1)] : null;
         const prevAlive = !!prev && !(this.dexKills[prev.id] > 0);
-        this.codex = new CodexScreen(this.overlay, this.w, this.h, this.realm, prevAlive, () => this.closeCodex());
+        this.codex = new CodexScreen(this.overlay, this.w, this.h, this.realm, this.realms, prevAlive, () => this.closeCodex());
     }
 
     private closeCodex() {
@@ -3908,7 +3919,7 @@ export class Game implements GameApi {
 
         const timeGold = Math.floor(this.time / 10);
         const killGold = Math.floor(Math.sqrt(this.kills) * 3);
-        const realmGold = this.realm * 25;
+        const realmGold = Math.round(realmPower(this.realm, this.realms)) * 25;
         const bossGold = this.bossKills * 40;
         const ascendGold = ascend ? ASCEND_GOLD : 0;
         const baseGold = this.goldRun + timeGold + killGold + realmGold + bossGold + ascendGold;
@@ -3925,7 +3936,7 @@ export class Game implements GameApi {
         sd.totalKills += this.kills;
         let record = false;
         if (this.time > sd.bestTime) { sd.bestTime = this.time; record = true; }
-        if (this.level > sd.bestLevel) { sd.bestLevel = this.level; sd.bestRealm = this.realm; }
+        if (this.level > sd.bestLevel) { sd.bestLevel = this.level; sd.bestRealm = this.realm; sd.bestRealmName = this.realms[this.realm].name; }
         let weeklyRecord = false;
         if (this.weekly) {
             const wk = weekIndex();
@@ -3958,7 +3969,7 @@ export class Game implements GameApi {
 
         const rows: [string, string][] = [
             ['Thời gian sống sót', fmtTime(this.time)],
-            ['Cảnh giới đạt được', REALMS[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ' (cấp ' + this.level + ')'],
+            ['Cảnh giới đạt được', this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ' (cấp ' + this.level + ')'],
             ['Yêu thú đã diệt', '' + this.kills],
             ['Vàng nhặt được', '+' + this.goldRun],
             ['Thưởng thời gian', '+' + timeGold],

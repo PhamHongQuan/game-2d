@@ -1,8 +1,9 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
-import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME } from '../data/Enemies';
+import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
+import type { Realm } from '../data/Realms';
 import { Sprites } from '../game/Sprites';
 import { Art } from '../game/Art';
 
@@ -116,7 +117,7 @@ export class CodexScreen {
     private cellH = 132;
     private cellW = 0;
 
-    constructor(parent: Node, w: number, h: number, realm: number, prevBossAlive: boolean, onClose: () => void) {
+    constructor(parent: Node, w: number, h: number, realm: number, realms: Realm[], prevBossAlive: boolean, onClose: () => void) {
         this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
         this.root.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const bg = mkGfx('Bg', this.root);
@@ -129,9 +130,11 @@ export class CodexScreen {
         const mons = ENEMIES.slice().sort((a, b) => a.minTime - b.minTime).map(d => monsterEntry(d, false));
         // Yêu Vương của cảnh giới hiện tại; nếu Yêu Vương cảnh trước chưa bị diệt thì hiện thêm con đó
         const bosses: Entry[] = [];
-        if (realm > 0 && prevBossAlive) bosses.push(monsterEntry(REALM_BOSSES[Math.min(realm - 1, REALM_BOSSES.length - 1)], true));
-        bosses.push(monsterEntry(realm >= REALMS.length - 1 ? FINAL_BOSS : REALM_BOSSES[realm], true));
-        this.bossSel = bosses.length - 1;
+        if (realm > 0 && prevBossAlive) bosses.push(monsterEntry(REALM_BOSSES[realmBossIndex(realms.length, realm - 1)], true));
+        // cảnh cuối vẫn có Yêu Vương canh cửa thiên kiếp; Tâm Ma chỉ xuất hiện sau Cửu Trọng Thiên Kiếp nên đứng sau
+        this.bossSel = bosses.length;
+        bosses.push(monsterEntry(REALM_BOSSES[realmBossIndex(realms.length, realm)], true));
+        if (realm >= realms.length - 1) bosses.push(monsterEntry(FINAL_BOSS, true));
         this.tabs = [DROPS, mons, bosses];
 
         if (P) {

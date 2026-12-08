@@ -107,6 +107,7 @@ export class SelectScreen {
     private t = 0;
     private auras: Aura[] = [];
     private realmIdx = 0;
+    private realmCount = REALMS.length;
     private realmTimer = 0;
     private bg: SceneryBg;
     private motesG: Graphics;
@@ -271,10 +272,10 @@ export class SelectScreen {
         mkLabel(ov, 'THÀNH TÍCH', P ? 24 : 32, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
 
         const sd = Save.data, has = sd.runs > 0;
-        const realm = REALMS[Math.min(REALMS.length - 1, Math.max(0, sd.bestRealm))];
+        const realmName = sd.bestRealmName || REALMS[Math.min(REALMS.length - 1, Math.max(0, sd.bestRealm))].name;
         const rows: [string, string][] = [
             ['Sống lâu nhất', has ? fmtTime(sd.bestTime) : '—'],
-            ['Cảnh giới cao nhất', has ? realm.name : '—'],
+            ['Cảnh giới cao nhất', has ? realmName : '—'],
             ['Số ván đã tu', '' + sd.runs],
         ];
         const rowH = P ? 38 : 42;
@@ -349,8 +350,9 @@ export class SelectScreen {
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
         const P = this.portrait;
+        const realms = CHARACTERS[this.charIdx].realms;
         // mỗi cảnh giới một nút, luôn vào ở giai đoạn Sơ Kỳ; xếp lưới 3 cột (màn dọc 2 cột)
-        const cols = P ? 2 : 3, rows = Math.ceil(REALMS.length / cols);
+        const cols = P ? 2 : 3, rows = Math.ceil(realms.length / cols);
         const pw = P ? Math.min(520, w - 24) : 640, rowH = 58, gap = 12;
         const ph = 170 + rows * rowH + 56; // thêm chỗ cho nút thiên kiếp / vượt Độ Kiếp
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
@@ -358,7 +360,7 @@ export class SelectScreen {
         mkLabel(ov, 'CHẾ ĐỘ DEV: CHỌN CẢNH GIỚI', P ? 20 : 26, hex('#ffd76a'), 0, ph / 2 - 40, P ? { bold: true, outline: true, width: pw - 24, align: 'center' } : { bold: true, outline: true });
         mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '. Vào ở Sơ Kỳ, bất tử, chiêu ngẫu nhiên, không ghi kỷ lục.', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 74, { width: pw - 32, align: 'center' });
         const bw = (pw - 40 - (cols - 1) * gap) / cols;
-        REALMS.forEach((r, ri) => {
+        realms.forEach((r, ri) => {
             const c = ri % cols, rr = Math.floor(ri / cols);
             const lv = ri * LEVELS_PER_REALM + 1; // Sơ Kỳ của cảnh giới này
             const bx = -pw / 2 + 20 + bw / 2 + c * (bw + gap), by = ph / 2 - 124 - rr * rowH;
@@ -367,8 +369,8 @@ export class SelectScreen {
                 onStart('dev:' + lv + ':' + charId);
             }, P ? 16 : 18);
         });
-        // vượt Độ Kiếp: vào thẳng Độ Kiếp Đại Viên Mãn rồi phi thăng luôn
-        const lvFinal = (REALMS.length - 1) * LEVELS_PER_REALM + LEVELS_PER_REALM;
+        // vượt Độ Kiếp: vào thẳng cảnh giới cuối Đại Viên Mãn rồi phi thăng luôn
+        const lvFinal = CHARACTERS[this.charIdx].maxLevel;
         // hai nút cạnh nhau: vào thẳng thiên kiếp (sét đánh) hoặc bỏ qua thiên kiếp để vào màn Tâm Ma
         const kw = Math.min(300, pw - 40) / 2 - 5;
         mkButton(ov, 'THIÊN KIẾP (DEV)', -(kw / 2 + 5), -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
@@ -410,10 +412,10 @@ export class SelectScreen {
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'VÁN TU LUYỆN ĐANG DỞ', P ? 22 : 32, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
         const c = getCharacter(run.char);
-        const lv = run.level || 1, rk = Math.min(REALMS.length - 1, run.realm || 0);
+        const lv = run.level || 1, rk = Math.min(c.realms.length - 1, run.realm || 0);
         mkLabel(ov, c.name, 22, WHITE, 0, ph / 2 - 84, { bold: true });
-        const info = REALMS[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + '), đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
-        mkLabel(ov, info, P ? 13 : 18, hex(REALMS[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
+        const info = c.realms[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + '), đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
+        mkLabel(ov, info, P ? 13 : 18, hex(c.realms[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
         mkButton(ov, 'Tiếp tục tu luyện', 0, -24, Math.min(320, pw - 40), 56, '#2f6b4a', () => onStart('__continue__'), P ? 16 : 21);
         mkButton(ov, 'Bỏ ván này (không nhận vàng)', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
             Save.clearRun();
@@ -436,7 +438,7 @@ export class SelectScreen {
         // xem trước nhân vật + aura
         const prev = mkNode('Preview', card, 0, ch / 2 - 104);
         if (unlocked) {
-            const aura = new Aura(prev);
+            const aura = new Aura(prev, c.realms);
             aura.compact = true;
             aura.showRealmBack = true; // thẻ chọn nhân vật: nguyên anh / pháp tướng phía sau như trong trận
             aura.node.setScale(1.9, 1.9, 1);
@@ -527,6 +529,8 @@ export class SelectScreen {
         if (this.card) this.card.destroy();
         this.auras.length = 0;
         this.previews.length = 0;
+        this.realmIdx = 0;
+        this.realmCount = CHARACTERS[this.charIdx].realms.length;
         if (this.portrait) {
             this.card = this.buildCard(CHARACTERS[this.charIdx], 0, this.cardY, 400, 560, onStart);
             this.card.setScale(this.cardS, this.cardS, 1);
@@ -560,7 +564,7 @@ export class SelectScreen {
         this.realmTimer -= dt;
         if (this.realmTimer <= 0) {
             this.realmTimer = 2.2;
-            this.realmIdx = (this.realmIdx + 1) % REALMS.length; // aura đổi lần lượt qua các cảnh giới
+            this.realmIdx = (this.realmIdx + 1) % this.realmCount; // aura đổi lần lượt qua các cảnh giới của nhân vật
         }
         for (const a of this.auras) a.update(dt, this.realmIdx, this.t);
         for (const p of this.previews) {

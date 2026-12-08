@@ -2,6 +2,7 @@ import { Node, Sprite, Color, Graphics, Label } from 'cc';
 import { mkGfx, mkLabel, hex, WHITE, rgba, panel, setText, labelWidth, lighten } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
+import { PHU_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
 import { FX_CIRCLE, FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
@@ -53,7 +54,7 @@ export class PhuTu extends Character {
     readonly name = 'Tô Linh Nhi';
     readonly title = 'Phù tu Ngũ Hành Phù Tông';
     readonly desc = 'Thiếu nữ tinh thông phù lục ngũ hành, kích nổ Phù Ấn diện rộng và tự hồi phục.';
-    readonly build = 'Hướng build: gắn Phù Ấn rồi kích nổ, giữ khoảng cách, hồi máu bằng Mộc Phù và Hộ Mệnh Phù';
+    readonly build = 'Hướng build: gắn Phù Ấn rồi kích nổ, giữ khoảng cách, hồi máu bằng Mộc Phù và dồn sát thương đơn mục tiêu bằng Diệt Vương Phù';
     readonly price = 0;
     readonly available = true;
     readonly robe = '#f2cc62';
@@ -66,6 +67,7 @@ export class PhuTu extends Character {
     readonly startSkills = ['hoa_phu'];
     readonly basicName = 'Hoả Phù';
     readonly skillName = 'Hàn Băng Phù';
+    readonly realms = PHU_REALMS;
 
     private cast: UltCast | null = null;
     private playerLayerIdx = 0;

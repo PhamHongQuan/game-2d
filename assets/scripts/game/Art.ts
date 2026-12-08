@@ -320,6 +320,26 @@ export const Art = {
             g.circle(0, 0, 8); g.fill();
             g.fillColor = hex('#ffe0a0');
             g.circle(-2, 2, 3); g.fill();
+        } else if (kind === 'ma_viem') {
+            // Ma Viêm: cầu lửa tà khí, đuôi lửa hướng theo góc bắn
+            g.fillColor = rgba(138, 90, 216, 80);
+            g.circle(0, 0, 13); g.fill();
+            g.fillColor = hex('#8a5ad8');
+            g.circle(0, 0, 8); g.fill();
+            g.fillColor = hex('#e0a0ff');
+            g.circle(-2, 2, 3); g.fill();
+            g.fillColor = rgba(204, 51, 85, 190);
+            g.moveTo(-8, 5); g.lineTo(-17, 0); g.lineTo(-8, -5); g.close(); g.fill();
+        } else if (kind === 'ma_shadow') {
+            // Tà Ảnh: móng bóng tối, ba vệt nhọn chỉ sang phải
+            g.fillColor = rgba(58, 16, 80, 150);
+            g.circle(0, 0, 11); g.fill();
+            g.fillColor = hex('#1a0a12');
+            g.circle(0, 0, 6); g.fill();
+            g.fillColor = rgba(204, 51, 85, 220);
+            for (const yy of [-5, 0, 5]) {
+                g.moveTo(2, yy); g.lineTo(16, yy + (yy === 0 ? 0 : yy > 0 ? 3 : -3)); g.lineTo(2, yy + 2); g.close(); g.fill();
+            }
         }
     },
 

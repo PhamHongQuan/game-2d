@@ -1,17 +1,18 @@
 import { Node, Graphics, Color, Label, Sprite, Mask, UITransform, EventTouch, EventMouse } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE } from '../core/UI';
 import type { Character } from '../data/Characters';
-import { REALMS } from '../data/Realms';
+import { realmPower } from '../data/Realms';
 import { BALANCE } from '../data/Balance';
 import { Aura } from '../game/Aura';
 import { Avatar } from '../game/Avatar';
-import { Fx } from '../game/Fx';
+import { Art, makePalette } from '../game/Art';
+import { Fx, drawQiGather } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, skillIcon } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 
-const PROJ_SIZE: { [k: string]: number } = { sword: 72, orbit: 72 };
+const PROJ_SIZE: { [k: string]: number } = { sword: 72, orbit: 72, ma_viem: 64, ma_shadow: 64 };
 const PROJ_ANGLE: { [k: string]: number } = { sword: -90, orbit: -90 };
 const SPARK = ['fx_spark_0', 'fx_spark_1', 'fx_spark_2', 'fx_spark_3', 'fx_spark_4'];
 const CIRCLE = ['fx_circle_0', 'fx_circle_1', 'fx_circle_2', 'fx_circle_3'];
@@ -54,10 +55,24 @@ const PHU_ULT_DEF: SkillDef = {
 };
 const PHU_ELEM = [hex('#ffe28a'), hex('#6fe39a'), hex('#8fd3ff'), hex('#ff8a4a'), hex('#d8a05a')];
 const P_RAISE = 0.5, P_PULSE0 = 0.6, P_GAP = 0.5, P_FINAL = 3.1, P_END = 3.8, P_LOOP = 4.9;
+/** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Ma Tu; nút cấp 1..6 = tầng Ma Đạo 0..5 */
+const MA_ULT_DEF: SkillDef = {
+    id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
+    desc: [
+        'Tuyệt Kỹ riêng của Ma Tu. Nhập ma rồi hóa ma, giữ chân thân ma 12 giây, sát thương +25%, tốc độ +15%, phạm vi +15%. Bất tử khi biến hình. Không gây nổ quanh thân.',
+        'Tầng 1 Huyết Ma: hóa ma 14 giây, sát thương +34%, tốc độ +17%, phạm vi +18%, thân ma lớn hơn.',
+        'Tầng 2 Hồn Ma: hóa ma 16 giây, sát thương +43%, tốc độ +19%, phạm vi +21%, thân ma lớn hơn.',
+        'Tầng 3 Ma Thần: hóa ma 18 giây, sát thương +52%, tốc độ +21%, phạm vi +24%, thân ma lớn hơn.',
+        'Tầng 4 Ma Vương: hóa ma 20 giây, sát thương +61%, tốc độ +23%, phạm vi +27%, thân ma lớn hơn.',
+        'Tầng 5 Thiên Ma: hóa ma 22 giây, sát thương +70%, tốc độ +25%, phạm vi +30%, thân ma lớn nhất.',
+    ],
+};
+const MA_COL = hex('#cc3355'), MA_LIGHT = hex('#e0a0c0');
+const M_RAISE = 0.3, M_SWITCH = 0.9, M_BURST = 1.5, M_END = 1.8, M_LOOP = 7.0;
 
 /** icon chiêu; Tuyệt Kỹ dùng vòng phù văn, khớp với nút tròn trong trận */
 function iconOf(parent: Node, d: SkillDef, size: number, x: number, y: number): Node {
-    if ((d === ULT_DEF || d === PHU_ULT_DEF) && Sprites.has('fx_runes_0')) return Sprites.make(parent, 'fx_runes_0', size, size, x, y).node;
+    if ((d === ULT_DEF || d === PHU_ULT_DEF || d === MA_ULT_DEF) && Sprites.has('fx_runes_0')) return Sprites.make(parent, 'fx_runes_0', size, size, x, y).node;
     return skillIcon(parent, d, size, x, y);
 }
 
@@ -123,7 +138,7 @@ export class PreviewScreen implements GameApi {
     private ultTitle: Label = null as any;
     private ultSub: Label = null as any;
     private ultFlash = 0;
-    private ultKind: 'kiem' | 'phu' = 'kiem';
+    private ultKind: 'kiem' | 'phu' | 'ma' = 'kiem';
     private ultPulses = 0;
     private ultFinal = false;
     private ultTx = 0; private ultTy = 0;
@@ -153,6 +168,7 @@ export class PreviewScreen implements GameApi {
         this.defs = SKILLS.filter(s => s.kind === 'active' && (!s.chars || s.chars.indexOf(char.id) >= 0));
         if (char.id === 'kiem_tu') this.defs.unshift(ULT_DEF); // Tuyệt Kỹ riêng đứng đầu
         else if (char.id === 'phu_tu') this.defs.unshift(PHU_ULT_DEF);
+        else if (char.id === 'ma_tu') this.defs.unshift(MA_ULT_DEF);
         this.stats = this.calcStats();
         const P = h > w;
         this.portrait = P;
@@ -179,15 +195,19 @@ export class PreviewScreen implements GameApi {
         this.fx = new Fx(this.world);
         this.fx.ground.parent = auraLayer; // hiệu ứng mặt đất nằm dưới nhân vật, giống trong trận
         this.textLayer = mkNode('Texts', this.world);
-        this.aura = new Aura(auraLayer);
+        this.aura = new Aura(auraLayer, char.realms);
         for (let i = 0; i < DUMMY_POS.length; i++) this.makeDummy(actors, DUMMY_POS[i][0], DUMMY_POS[i][1]);
-        this.avatar = Avatar.create(actors, char.id, char.weapon);
+        this.avatar = Avatar.create(actors, char.id, char.weapon, char.realms);
+        // nhân vật chưa có sprite trong atlas: vẽ bằng code như trong trận
+        if (!this.avatar) Art.cultivator(mkNode('Art', actors).addComponent(Graphics), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
         this.ultFrame = mkGfx('UltFrame', clip);
         const tY = this.aH / 2 - (P ? 52 : 70);
-        const phu = char.id === 'phu_tu';
-        this.ultTitle = mkLabel(clip, phu ? 'NGŨ HÀNH THIÊN PHÙ TRẬN' : 'THIÊN KIẾM PHÁ KHÔNG', P ? 24 : 38, ULT_GOLD, 0, tY, { bold: true, outline: true });
-        this.ultSub = mkLabel(clip, phu ? 'Tuyệt kỹ của Phù Tu' : 'Tuyệt kỹ của Kiếm Tu', P ? 13 : 17, ULT_BLUE, 0, tY - (P ? 26 : 38), { outline: true });
+        const phu = char.id === 'phu_tu', ma = char.id === 'ma_tu';
+        const ultName = ma ? 'NHẬP MA HÓA MA' : phu ? 'NGŨ HÀNH THIÊN PHÙ TRẬN' : 'THIÊN KIẾM PHÁ KHÔNG';
+        const ultBy = ma ? 'Tuyệt kỹ của Ma Tu' : phu ? 'Tuyệt kỹ của Phù Tu' : 'Tuyệt kỹ của Kiếm Tu';
+        this.ultTitle = mkLabel(clip, ultName, P ? 24 : 38, ULT_GOLD, 0, tY, { bold: true, outline: true });
+        this.ultSub = mkLabel(clip, ultBy, P ? 13 : 17, ma ? MA_COL : ULT_BLUE, 0, tY - (P ? 26 : 38), { outline: true });
         this.ultTitle.node.active = this.ultSub.node.active = false;
 
         // ---------- bảng điều khiển (bên phải) ----------
@@ -302,13 +322,14 @@ export class PreviewScreen implements GameApi {
         }
         y = contentTop - 34; // cùng vị trí bắt đầu như tab Công pháp
         const rw = (pw - 48) / 3, rr = P ? 50 : 36; // rr: khoảng cách giữa các hàng nút cảnh giới
-        for (let i = 0; i < REALMS.length; i++) {
+        const realms = this.char.realms;
+        for (let i = 0; i < realms.length; i++) {
             const bx = px0 + 18 + rw / 2 + (i % 3) * (rw + 6), by = y - Math.floor(i / 3) * rr;
-            const b = mkButton(realmWrap, REALMS[i].name, bx, by, rw, P ? 38 : 30, '#232b3c', () => this.selectRealm(i, true), 14);
-            b.getComponentInChildren(Label)!.color = hex(REALMS[i].c1);
+            const b = mkButton(realmWrap, realms[i].name, bx, by, rw, P ? 38 : 30, '#232b3c', () => this.selectRealm(i, true), 14);
+            b.getComponentInChildren(Label)!.color = hex(realms[i].c1);
             this.realmBtns.push(b);
         }
-        y -= (Math.ceil(REALMS.length / 3) - 1) * rr + (P ? 62 : 40); // từ hàng nút cuối xuống tên cảnh giới
+        y -= (Math.ceil(realms.length / 3) - 1) * rr + (P ? 62 : 40); // từ hàng nút cuối xuống tên cảnh giới
         this.realmL = mkLabel(realmWrap, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         // neo mép trên: mô tả dài 2 dòng (Hợp Thể, Đại Thừa, Độ Kiếp...) mọc xuống dưới thay vì đè lên tên cảnh giới
         this.realmDescL = mkLabel(realmWrap, '', 13, rgba(190, 195, 215), px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
@@ -390,7 +411,7 @@ export class PreviewScreen implements GameApi {
         const sp = Sprites.has('mon_thach') ? Sprites.make(body, 'mon_thach', 72, 72, 0, 6) : null;
         const d = {
             id: this.dummyId++, def: null as any, node, body, flash: body, ring: body, bar: null as any, sprite: sp,
-            dir: 0, face: 1, faceT: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 1e9, dmg: 0, speed: 0, radius: 24, xp: 0,
+            dir: 0, face: 1, faceT: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 12000, dmg: 0, speed: 0, radius: 24, xp: 0,
             alive: true, elite: false, boss: false, flashT: 0, slowT: 0, slowMul: 1, atkT: 0, shootT: 0,
             dashT: 0, dashCd: 0, dashX: 0, dashY: 0, hitT: {}, hx: x, hy: y,
         } as Dummy;
@@ -398,7 +419,7 @@ export class PreviewScreen implements GameApi {
     }
 
     private calcStats(): PlayerStats {
-        const b = this.char.base, r = this.realm;
+        const b = this.char.base, r = realmPower(this.realm, this.char.realms);
         return {
             maxHp: b.maxHp, speed: b.speed, armor: b.armor,
             dmgMult: b.dmgMult * (1 + BALANCE.realmDmg * r), cdMult: b.cdMult, areaMult: b.areaMult * (1 + 0.03 * r),
@@ -409,7 +430,7 @@ export class PreviewScreen implements GameApi {
     // ---------------- lựa chọn ----------------
     private selectSkill(i: number) {
         this.sel = i;
-        this.ultKind = this.defs[i] === PHU_ULT_DEF ? 'phu' : 'kiem';
+        this.ultKind = this.defs[i] === PHU_ULT_DEF ? 'phu' : this.defs[i] === MA_ULT_DEF ? 'ma' : 'kiem';
         const pg = Math.floor(i / this.perPage);
         if (pg !== this.skillPage) {
             this.skillPage = pg;
@@ -424,18 +445,18 @@ export class PreviewScreen implements GameApi {
     }
 
     private selectRealm(k: number, effect: boolean) {
-        this.realm = k;
+        this.realm = Math.max(0, Math.min(this.char.realms.length - 1, k));
         this.stats = this.calcStats();
         if (this.avatar) {
-            this.avatar.setRealm(k);
+            this.avatar.setRealm(this.realm);
             if (effect) this.avatar.lookFlash = 0.9;
         }
-        const R = REALMS[k];
+        const R = this.char.realms[this.realm];
         const c = hex(R.c1);
         setText(this.realmL, R.name);
         this.realmL.color = c;
         setText(this.realmDescL, R.desc);
-        if (effect) this.playBreakthrough(k, c);
+        if (effect) this.playBreakthrough(this.realm, c);
         this.drawSelection();
     }
 
@@ -534,7 +555,7 @@ export class PreviewScreen implements GameApi {
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
         this.resetUlt();
-        const ult = this.defs[this.sel] === ULT_DEF || this.defs[this.sel] === PHU_ULT_DEF;
+        const ult = this.defs[this.sel] === ULT_DEF || this.defs[this.sel] === PHU_ULT_DEF || this.defs[this.sel] === MA_ULT_DEF;
         if (ult) this.ultT = 0;
         // Tuyệt Kỹ: nút cấp là tầng Kiếm Đạo 0..5
         setText(this.lvlHdr, ult ? 'Tầng' : 'Cấp');
@@ -552,7 +573,9 @@ export class PreviewScreen implements GameApi {
         this.titleL.node.active = !ult;
         setText(this.titleL, ult ? '' : d.name + ' (cấp ' + this.level + ')');
         if (ult) {
-            setText(this.ultSub, this.defs[this.sel] === PHU_ULT_DEF ? 'Tuyệt kỹ của Phù Tu - Tầng ' + (this.level - 1) : 'Tuyệt kỹ của Kiếm Tu');
+            setText(this.ultSub, this.defs[this.sel] === PHU_ULT_DEF ? 'Tuyệt kỹ của Phù Tu - Tầng ' + (this.level - 1)
+                : this.defs[this.sel] === MA_ULT_DEF ? 'Tuyệt kỹ của Ma Tu - Tầng ' + (this.level - 1)
+                : 'Tuyệt kỹ của Kiếm Tu');
         }
         // icon chiêu trước tiêu đề; tiêu đề một màu chung cho mọi chiêu
         if (this.titleIcon) { this.titleIcon.destroy(); this.titleIcon = null; }
@@ -646,6 +669,7 @@ export class PreviewScreen implements GameApi {
             node = mkNode('P_' + s.kind, this.projLayer);
             const sz = PROJ_SIZE[s.kind] || 40;
             if (Sprites.has('proj_' + s.kind)) Sprites.make(node, 'proj_' + s.kind, sz, sz);
+            else Art.projectile(node.addComponent(Graphics), s.kind);
         }
         node.active = true;
         node.angle = s.angle * 180 / Math.PI + (PROJ_ANGLE[s.kind] || 0);
@@ -658,6 +682,7 @@ export class PreviewScreen implements GameApi {
 
     heal(_v: number) { } // sân tập không có người chơi thật để hồi máu
     addShield(_v: number, _dur: number) { } // sân tập không có người chơi thật để che chắn
+    selfDamage(_v: number) { } // Ma Tu hiến sinh lực: sân tập không có máu thật để trừ
     castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
 
     shake(a: number) {
@@ -685,6 +710,7 @@ export class PreviewScreen implements GameApi {
         for (const s of this.skills) s.update(dt, this);
         if (this.ultT >= 0) {
             if (this.ultKind === 'phu') this.updateUltPhu(dt);
+            else if (this.ultKind === 'ma') this.updateUltMa(dt);
             else this.updateUlt(dt);
         }
         this.updateProjectiles(dt);
@@ -764,7 +790,12 @@ export class PreviewScreen implements GameApi {
         this.ultG.clear();
         this.ultFrame.clear();
         this.ultTitle.node.active = this.ultSub.node.active = false;
-        if (this.avatar) { this.avatar.lift = 0; this.avatar.node.setScale(1, 1, 1); }
+        if (this.avatar) {
+            this.avatar.lift = 0;
+            this.avatar.node.setScale(1, 1, 1);
+            this.avatar.setSkinOverride(null);
+            this.avatar.glowTint = null;
+        }
     }
 
     /** Thiên Kiếm Phá Không chạy lặp: nhún người -> giơ cự kiếm -> phóng lên trời -> mưa kiếm -> vút lên bổ xuống, cự kiếm giáng */
@@ -1069,6 +1100,146 @@ export class PreviewScreen implements GameApi {
             const a = 255 * Math.max(0, Math.min(1, (P_FINAL - T) / 0.4));
             this.ultTitle.color = this.fx.col(ULT_GOLD, a);
             this.ultSub.color = this.fx.col(hex('#8fd3ff'), a);
+        }
+    }
+
+    // ---- Hóa Ma: Nhập Ma -> Hóa Ma -> giữ hình, bản xem trước cùng nhịp với MaTu.updateUlt ----
+    private updateUltMa(dt: number) {
+        const T0 = this.ultT;
+        this.ultT += dt;
+        const T = this.ultT;
+        if (T >= M_LOOP) { this.resetUlt(); this.ultT = 0; return; }
+        const ease = (k: number) => k * k * (3 - 2 * k);
+        const av = this.avatar;
+        if (T0 === 0) {
+            Audio.play('breakthrough');
+            setText(this.ultTitle, 'NHẬP MA');
+            setText(this.ultSub, 'Ma khí xâm thể');
+        }
+        const form = T >= M_END;
+        let lift = 0;
+        if (!form) {
+            if (T < M_RAISE) { av?.act('jmp', 0.1); lift = -3 * Math.sin(T / M_RAISE * Math.PI); }
+            else if (T < M_BURST) { av?.act('raise', 0.1); lift = 20 * ease(Math.min(1, (T - M_RAISE) / (M_SWITCH - M_RAISE))); }
+            else { av?.act('atk', 0.1); lift = 20 * (1 - ease((T - M_BURST) / (M_END - M_BURST))); }
+        } else if (Math.floor((T - M_END) / 0.8) % 3 === 0) {
+            av?.act('atk', 0.16); // giữ hình ma: thỉnh thoảng vung vuốt
+        }
+        const tier = Math.max(0, Math.min(5, this.level - 1));
+        const big = form ? 1.05 + 0.045 * tier : 1 + 0.3 * ease(Math.min(1, T / 0.3)) * (T > M_BURST ? Math.max(0, (M_END - T) / (M_END - M_BURST)) : 1);
+        if (av) {
+            av.lift = form ? 0 : lift;
+            av.node.setScale(big, big, 1);
+            const top = av.node.parent!.children.length - 1;
+            if (av.node.getSiblingIndex() !== top) av.node.setSiblingIndex(top);
+        }
+        if (this.ultPulses === 0 && T >= M_SWITCH) {
+            this.ultPulses = 1;
+            setText(this.ultTitle, 'HÓA MA');
+            setText(this.ultSub, 'Chân thân ma hiện thế');
+            Audio.play('breakthrough');
+            this.ultFlash = 0.2;
+            this.shake(6);
+            this.maSurge();
+        }
+        if (this.ultPulses < 2 && T >= M_BURST) {
+            this.ultPulses = 2;
+            this.maBoom();
+        }
+        if (!this.ultFinal && T >= M_END) {
+            this.ultFinal = true;
+            if (av) {
+                av.setSkinOverride('char_ma_tu_demon');
+                av.glowTint = MA_COL;
+                av.lookFlash = 1;
+            }
+            this.ultFlash = 0.35;
+            this.ultTitle.node.active = this.ultSub.node.active = false;
+        }
+        if (T >= 0.3 && T < M_END) this.ultTitle.node.active = this.ultSub.node.active = true;
+        this.drawUltMa(T);
+        this.ultFlash = Math.max(0, this.ultFlash - dt);
+    }
+
+    /** ma khí dâng lên khi chân thân hiện thế */
+    private maSurge() {
+        const n = 12 + 4 * Math.max(0, Math.min(5, this.level - 1));
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 85;
+            this.fx.particle(Math.cos(a) * r, Math.sin(a) * r * 0.3 - 6, -Math.cos(a) * (50 + Math.random() * 40), 150 + Math.random() * 130, 0.45 + Math.random() * 0.25, 2.4, i % 3 ? MA_COL : MA_LIGHT, 1.4, -30);
+        }
+        this.fx.streak(0, -30, 0, 210, MA_COL, 0.36, 8);
+        this.fx.streak(0, -30, 0, 150, MA_LIGHT, 0.28, 3);
+    }
+
+    /** "bùm" khi nạp xong, ngay trước khi hóa thân */
+    private maBoom() {
+        const t = Math.max(0, Math.min(5, this.level - 1));
+        this.ultFlash = 0.5;
+        this.shake(18 + 2 * t);
+        Audio.play('bossdie');
+        Audio.play('thunder');
+        this.fx.ring(0, 0, 20, 520 + 40 * t, MA_COL, 0.7, 10);
+        this.fx.ring(0, 0, 10, 320 + 16 * t, MA_LIGHT, 0.45, 5);
+        this.fx.burst(0, 0, MA_COL, 52 + 8 * t, 540 + 16 * t, 5, 0.9);
+        this.fx.burst(0, 0, MA_LIGHT, 18, 380, 3, 0.6);
+        this.fx.spr(RUNEBURST, 0, 0, 340 + 16 * t, 0.9, { s1: 1.8, tint: MA_COL });
+        this.fx.streak(0, -40, 0, 260, MA_COL, 0.36, 9);
+        this.fx.streak(0, -20, 0, 190, MA_LIGHT, 0.28, 4);
+    }
+
+    private drawUltMa(T: number) {
+        const g = this.ultG, f = this.ultFrame, w = this.aW, h = this.aH;
+        const inK = Math.min(1, T / 0.5);
+        const outK = T < M_END ? Math.max(0, 1 - (T - M_BURST) / (M_END - M_BURST)) : 0;
+        const k = inK * outK;
+        const W = w / this.zm + 80, H = h / this.zm + 80;
+        g.clear();
+        if (k > 0) {
+            g.fillColor = this.fx.col(ULT_DARK, 175 * k);
+            g.rect(-W / 2, -H / 2, W, H);
+            g.fill();
+        }
+        // ma khí từ đất bốc lên hội tụ vào thân
+        drawQiGather(g, 0, 8 + (this.avatar ? this.avatar.lift : 0), T, k, 1, MA_COL, MA_LIGHT, W / 2, H / 2, 8 + 6 * Math.max(0, Math.min(5, this.level - 1)));
+        // giữ hình ma: vòng huyết khí quanh chân, thân ma càng lớn vòng càng rộng
+        if (T >= M_END) {
+            const sc = 1.05 + 0.045 * Math.max(0, Math.min(5, this.level - 1));
+            const R = 36 * sc;
+            const t = (T - M_END) * 2.6;
+            g.lineWidth = 2.5;
+            for (let i = 0; i < 3; i++) {
+                const a = t + i * Math.PI * 2 / 3;
+                g.strokeColor = this.fx.col(MA_COL, 165);
+                g.arc(0, 0, R, a, a + 1.1, false);
+                g.stroke();
+            }
+            for (let i = 0; i < 6; i++) {
+                const yy = -20 * sc + ((T - M_END) * 26 + i * 13) % (48 * sc);
+                const xx = Math.sin(T * 2.1 + i * 1.7) * (10 + i % 3 * 3) * sc;
+                g.fillColor = this.fx.col(i % 2 ? MA_LIGHT : MA_COL, 150);
+                g.circle(xx, yy, 1.6 + i % 2);
+                g.fill();
+            }
+        }
+        f.clear();
+        if (this.ultFlash > 0) {
+            f.fillColor = this.fx.col(new Color(255, 228, 235, 255), 200 * Math.min(1, this.ultFlash / 0.25));
+            f.rect(-w / 2, -h / 2, w, h);
+            f.fill();
+        }
+        const bar = h * 0.08 * ease01(Math.min(1, T / 0.35)) * outK;
+        f.fillColor = rgba(0, 0, 0, 255);
+        f.rect(-w / 2, h / 2 - bar, w, bar); f.fill();
+        f.rect(-w / 2, -h / 2, w, bar); f.fill();
+        if (this.ultTitle.node.active) {
+            const tk = T < M_SWITCH ? T - M_RAISE : T - M_SWITCH;
+            const sc = 1 + 0.6 * Math.max(0, 1 - Math.max(0, tk) / 0.18);
+            this.ultTitle.node.setScale(sc, sc, 1);
+            const fade = T < M_SWITCH ? Math.min(1, (T - 0.3) / 0.2) : Math.max(0, (M_BURST - T) / 0.25);
+            const a = 255 * Math.max(0, Math.min(1, fade));
+            this.ultTitle.color = this.fx.col(ULT_GOLD, a);
+            this.ultSub.color = this.fx.col(MA_LIGHT, a);
         }
     }
 

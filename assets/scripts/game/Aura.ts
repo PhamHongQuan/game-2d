@@ -1,6 +1,7 @@
 import { Graphics, Color, Node, Sprite } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
+import type { Realm } from '../data/Realms';
 import { Sprites } from './Sprites';
 
 interface Mote { x: number; y: number; vy: number; vx: number; life: number; max: number; size: number; alt: boolean; flame: boolean; }
@@ -62,14 +63,14 @@ export class Aura {
     /** mặt đất phối cảnh: nén dọc 0.42, hình con xoay trong mặt phẳng này thành elip đúng phối cảnh */
     private groundNode: Node;
 
-    constructor(parent: Node) {
+    constructor(parent: Node, realms: Realm[] = REALMS) {
         this.node = mkNode('Aura', parent);
         this.g = this.node.addComponent(Graphics);
         this.front = mkNode('AuraFront', parent);
         this.fg = this.front.addComponent(Graphics);
         this.groundNode = mkNode('AuraGround', this.node, 0, FOOT);
         this.groundNode.setScale(1, 0.42, 1);
-        for (const r of REALMS) {
+        for (const r of realms) {
             this.cols1.push(hex(r.c1));
             this.cols2.push(hex(r.c2));
         }
@@ -94,6 +95,7 @@ export class Aura {
     }
 
     update(dt: number, realm: number, t: number) {
+        realm = Math.max(0, Math.min(this.cols1.length - 1, realm));
         const g = this.g, fg = this.fg;
         const c1 = this.cols1[realm], c2 = this.cols2[realm];
         const pulse = 0.5 + 0.5 * Math.sin(t * 3);

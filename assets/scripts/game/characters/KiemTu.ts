@@ -2,6 +2,7 @@ import { Node, Graphics, Color, Label, Sprite } from 'cc';
 import { mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
+import { REALMS } from '../../data/Realms';
 import { Sprites } from '../Sprites';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK } from '../Fx';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
@@ -57,6 +58,7 @@ export class KiemTu extends Character {
     readonly startSkills = ['phi_kiem'];
     readonly basicName = 'Phi Kiếm';
     readonly skillName = 'Kiếm Khí Trảm';
+    readonly realms = REALMS;
 
     private kiemDao = 0; // điểm Kiếm Đạo trong ván
     private tier = 0; // tầng Kiếm Đạo hiện tại 0..5

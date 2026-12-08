@@ -6,6 +6,8 @@ export interface SaveData {
     bestTime: number;
     bestLevel: number;
     bestRealm: number;
+    /** tên cảnh giới cao nhất từng đạt, vì mỗi hệ nhân vật có bộ cảnh giới khác nhau */
+    bestRealmName: string;
     totalKills: number;
     runs: number;
     musicVol: number; // âm lượng nhạc nền 0..1, 0 = tắt
@@ -23,7 +25,7 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
 }
 
 /**

@@ -2,6 +2,8 @@ import { Node, Graphics, Color, Label, EventTouch } from 'cc';
 import { mkNode, mkGfx, mkLabel, rgba, setText, arcPath, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { Sprites } from '../Sprites';
+import { maxLevelOf } from '../../data/Realms';
+import type { Realm } from '../../data/Realms';
 import type { Game } from '../Game';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
 
@@ -50,6 +52,11 @@ export abstract class Character {
     abstract readonly startSkills: string[];
     abstract readonly basicName: string;
     abstract readonly skillName: string;
+    /** hệ cảnh giới riêng của nhân vật: Kiếm Tu 9 bậc, Phù Tu và Ma Tu 8 bậc */
+    abstract readonly realms: Realm[];
+
+    /** cấp cao nhất của hệ cảnh giới này */
+    get maxLevel(): number { return maxLevelOf(this.realms); }
 
     /** ván đang chơi; chỉ có sau attach() */
     protected g: Game = null as any;

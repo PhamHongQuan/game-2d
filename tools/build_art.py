@@ -63,7 +63,17 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'icon_hoa_phu': 48, 'icon_bang_phong_phu': 48, 'icon_loi_phu_dan': 48,
             'icon_tho_phu_tran': 48, 'icon_moc_phu_hoi_xuan': 48, 'icon_ngu_hanh_tuong_sinh': 48,
             'icon_kim_quang_phu': 48, 'icon_van_phu_te_phat': 48, 'icon_thai_hu_phu': 48,
-            'icon_bao_phu': 48, 'icon_ho_menh_phu': 48,
+            'icon_bao_phu': 48, 'icon_ho_menh_phu': 48, 'icon_phu_y': 48, 'icon_diet_vuong_phu': 48,
+            # hình chiêu Ma Tu (art/MA_TU_SKILLS.md)
+            'skill_huyet_trao': 48, 'skill_ma_viem': 56, 'skill_huyet_bao': 64,
+            'skill_oan_hon': 32, 'skill_huyet_no_an': 40, 'skill_huyet_tran': 96,
+            'skill_ta_anh': 40, 'skill_ma_huyet_phun': 64, 'skill_ma_hoa': 56,
+            'skill_hon_doat': 56, 'skill_ma_ult': 96,
+            'proj_ma_viem': 32, 'proj_ma_shadow': 32,
+            'icon_huyet_trao': 48, 'icon_ma_viem': 48, 'icon_huyet_bao': 48,
+            'icon_oan_hon': 48, 'icon_huyet_no_an': 48, 'icon_huyet_tran': 48,
+            'icon_ta_anh': 48, 'icon_ma_huyet_phun': 48, 'icon_ma_hoa': 48,
+            'icon_hon_doat': 48, 'icon_ma_y': 48, 'icon_no_ma': 48,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128}
 
@@ -393,6 +403,20 @@ if PHU + '_d0' in SPR:
     for lv in range(1, len(alias_pals) + 1):
         put('%s_cg%d' % (PHU, lv), SPR['%s_cg%d_d0' % (PHU, lv)])
 
+# ---------------- Ma Tu: viền linh quang theo cảnh giới (áo tối, giữ nguyên màu áo) ----------------
+MA_KEYS = (
+    [d + str(f) for d in 'dulr' for f in range(4)]
+    + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr']
+    + ['raise']
+)
+for MA in ('char_ma_tu', 'char_ma_tu_demon'):
+    if MA + '_d0' in NEW:
+        for k in MA_KEYS:
+            key = MA + '_' + k
+            if key in NEW:
+                put('%s_glow_%s' % (MA, k), glow(SPR[key]))
+        put(MA + '_glow', SPR[MA + '_glow_d0'])
+
 # ---------------- báo cáo ----------------
 old = sorted(n for n in LEG_FR if n not in NEW)
 groups = {}
@@ -400,7 +424,7 @@ for n in old:
     g = re.sub(r'(_[dulr]?\d+|_(atk|jmp)_[dulr]|_raise)$', '', n)
     groups[g] = groups.get(g, 0) + 1
 print('hình mới: %d khung, còn hình cũ: %d / %d khung' % (len(NEW & set(LEG_FR)), len(old), len(LEG_FR)))
-extra = sorted(NEW - set(LEG_FR) - {n for n in NEW if n.startswith(KT) or n.startswith(PHU)})
+extra = sorted(NEW - set(LEG_FR) - {n for n in NEW if n.startswith(('char_ma_tu', KT, PHU))})
 if extra:
     print('hình thêm mới (không có trong atlas cũ): ' + ', '.join(extra))
 if CHECK:

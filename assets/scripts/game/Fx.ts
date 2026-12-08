@@ -51,6 +51,72 @@ const MAX_SPR = 260; // Tuyệt Kỹ mưa kiếm cần nhiều sprite cùng lúc
 
 function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
 
+const QI_TMP = new Color();
+/** số giả ngẫu nhiên 0..1 ổn định theo khoá, để mỗi làn khí có điểm xuất phát riêng */
+function qiHash(n: number) {
+    const x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+/**
+ * Ma khí bốc lên khắp bản đồ rồi uốn lượn hội tụ về thân nhân vật.
+ * cx/cy: tâm thân; halfW/halfH: nửa bề rộng, nửa bề cao vùng phủ;
+ * T: giây từ lúc bắt đầu; fade: độ đậm 0..1; count: số làn khí, càng cao cấp càng dày.
+ */
+export function drawQiGather(g: Graphics, cx: number, cy: number, T: number, fade: number, scale: number, c: Color, light: Color, halfW: number, halfH: number, count = 20) {
+    if (fade <= 0.01) return;
+    const N = Math.max(4, Math.round(count)), TAU2 = Math.PI * 2, s = Math.max(0.4, scale);
+    const hw = Math.max(80, halfW), hh = Math.max(80, halfH);
+    for (let i = 0; i < N; i++) {
+        const h1 = ((i * 7) % 13) / 13;
+        const h2 = ((i * 5) % 11) / 11;
+        const cycle = 0.9 + 0.5 * h1;
+        const ct = T / cycle + i / N;
+        const u = ct % 1;
+        const round = Math.floor(ct);
+        // mỗi vòng xuất phát từ một điểm khác, trải khắp màn hình
+        const ang = qiHash(i * 37 + round * 17 + 3) * TAU2;
+        const f = Math.sqrt(0.12 + 0.88 * qiHash(i * 53 + round * 29 + 11));
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        const sx = cx + dx * hw * f;
+        const sy = cy + dy * hh * f;
+        const alpha = Math.sin(Math.PI * u) * fade;
+        if (alpha <= 0.02) continue;
+        const tx = cx + (h1 - 0.5) * 12 * s;
+        const ty = cy + (h2 - 0.5) * 6 * s;
+        // lệch vuông góc để làn khí uốn lượn thay vì bay thẳng
+        const dist = Math.hypot(tx - sx, ty - sy) || 1;
+        const ux = (tx - sx) / dist, uy = (ty - sy) / dist;
+        const bend = (h2 - 0.5) * dist * 0.32;
+        const mx = (sx + tx) * 0.5 - uy * bend;
+        const my = (sy + ty) * 0.5 + ux * bend + dist * 0.08;
+        const u0 = 0, segs = 12;
+        let qx = sx, qy = sy, hx = sx, hy = sy;
+        for (let j = 0; j <= segs; j++) {
+            const t = u0 + (u - u0) * (j / segs);
+            const it = 1 - t;
+            const bx = it * it * sx + 2 * it * t * mx + t * t * tx;
+            const by = it * it * sy + 2 * it * t * my + t * t * ty;
+            if (j === 0) g.moveTo(bx, by);
+            else g.lineTo(bx, by);
+            if (j === segs - 1) { qx = bx; qy = by; }
+            hx = bx; hy = by;
+        }
+        QI_TMP.set(c.r, c.g, c.b, 145 * alpha);
+        g.strokeColor = QI_TMP;
+        g.lineWidth = 2.2 * s;
+        g.stroke();
+        if (u - u0 > 0.03) {
+            QI_TMP.set(light.r, light.g, light.b, 235 * alpha);
+            g.strokeColor = QI_TMP;
+            g.lineWidth = 1.6 * s;
+            g.moveTo(qx, qy);
+            g.lineTo(hx + (hx - qx) * 0.9, hy + (hy - qy) * 0.9);
+            g.stroke();
+        }
+    }
+}
+
 /** Hệ thống hiệu ứng: 1 Graphics vẽ lại mỗi khung hình (hạt, sóng xung kích, tia sét, kiếm khí...) */
 export class Fx {
     g: Graphics;

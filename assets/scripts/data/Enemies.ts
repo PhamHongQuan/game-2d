@@ -84,6 +84,15 @@ export const REALM_BOSSES: EnemyDef[] = [
 
 export const ALL_BOSSES: EnemyDef[] = [...REALM_BOSSES, FINAL_BOSS];
 
+/**
+ * Yêu Vương canh cảnh giới thứ realm của một hệ có realmCount cảnh giới.
+ * Cảnh giới cuối luôn do Lôi Hống canh cửa thiên kiếp, nên hệ ít cảnh giới hơn sẽ bỏ qua Yêu Vương thừa.
+ */
+export function realmBossIndex(realmCount: number, realm: number): number {
+    const last = REALM_BOSSES.length - 1;
+    return realm >= realmCount - 1 ? last : Math.min(Math.max(0, realm), last - 1);
+}
+
 export function findEnemyDef(id: string): EnemyDef | null {
     for (const d of ENEMIES) if (d.id === id) return d;
     for (const d of ALL_BOSSES) if (d.id === id) return d;

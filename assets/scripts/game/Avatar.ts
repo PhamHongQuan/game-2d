@@ -1,8 +1,9 @@
 import { Node, Sprite, Color, Vec3 } from 'cc';
 import { mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
+import type { Realm } from '../data/Realms';
 import { Sprites } from './Sprites';
-import type { WeaponKind } from './Types';
+import type { WeaponKind } from './characters/Character';
 
 const SHADOW_COL = new Color(0, 0, 0, 110);
 
@@ -38,6 +39,9 @@ export class Avatar {
     private backCount = 6;
     private backSize = 48;
     private cols: Color[] = [];
+    private cols2: Color[] = [];
+    /** cảnh giới cuối của hệ nhân vật: Độ Kiếp với Kiếm Tu, Phù Đế / Ma Đế với hệ 8 bậc */
+    private finalRealm = REALMS.length - 1;
     private glowCol = new Color();
     private dir = 0;
     private frame = 0;
@@ -50,6 +54,12 @@ export class Avatar {
     private tmpW = new Vec3();
     private tmpC = new Color();
     private skin = '';
+    /** bộ hình tạm đè lên cảnh giới, vd. hóa ma; null = theo cảnh giới */
+    private skinOverride: string | null = null;
+    /** bộ hình dùng cho viền linh quang */
+    private glowBase = '';
+    /** màu viền linh quang tạm, null = màu cảnh giới */
+    glowTint: Color | null = null;
     /** tư thế hành động đang diễn (đè lên khung bước đi): 'atk' chém, 'jmp' nhún nhảy, 'raise' giơ tay lên trời */
     private pose: string | null = null;
     private poseT = 0;
@@ -57,18 +67,23 @@ export class Avatar {
     lift = 0;
 
     /** null nếu atlas không có sprite của nhân vật */
-    static create(parent: Node, charId: string, weapon: WeaponKind = 'sword'): Avatar | null {
+    static create(parent: Node, charId: string, weapon: WeaponKind = 'sword', realms: Realm[] = REALMS): Avatar | null {
         const name = 'char_' + charId;
-        return Sprites.has(name) ? new Avatar(parent, name, weapon) : null;
+        return Sprites.has(name) ? new Avatar(parent, name, weapon, realms) : null;
     }
 
-    private constructor(parent: Node, name: string, weapon: WeaponKind) {
-        for (const r of REALMS) this.cols.push(hex(r.c1));
+    private constructor(parent: Node, name: string, weapon: WeaponKind, realms: Realm[]) {
+        for (const r of realms) {
+            this.cols.push(hex(r.c1));
+            this.cols2.push(hex(r.c2));
+        }
+        this.finalRealm = Math.max(0, realms.length - 1);
         this.backItem = weapon === 'sword' ? 'proj_sword' : 'proj_phu';
         this.backCount = weapon === 'sword' ? 6 : 5; // Phù Tu: 5 lá phù cho 5 hệ
         this.backSize = weapon === 'sword' ? 48 : 36;
         this.base = name;
         this.skin = name;
+        this.glowBase = name;
         this.node = mkNode('Avatar', parent);
         const sh = Sprites.make(this.node, 'fx_shadow', 48, 48, 0, -24);
         sh.color = SHADOW_COL;
@@ -102,20 +117,25 @@ export class Avatar {
 
     /** đổi bộ y phục + số kiếm sau lưng theo cảnh giới k (0..8) */
     setRealm(k: number) {
+        k = Math.max(0, Math.min(this.cols.length - 1, k));
         this.realm = k;
-        const skin = k > 0 && Sprites.has(this.base + '_cg' + k + '_d0') ? this.base + '_cg' + k : this.base;
+        const realmSkin = k > 0 && Sprites.has(this.base + '_cg' + k + '_d0') ? this.base + '_cg' + k : this.base;
+        const skin = this.skinOverride || realmSkin;
         this.anim = Sprites.dirAnim(skin) || this.anim;
         this.skin = skin;
-        if (this.glow) this.glow.node.active = k >= 1;
+        const overGlow = this.skinOverride && Sprites.has(this.skinOverride + '_glow');
+        this.glowBase = overGlow ? this.skinOverride! : this.base;
+        this.glowAnim = Sprites.dirAnim(this.glowBase + '_glow');
+        if (this.glow) this.glow.node.active = !!this.glowAnim && (this.skinOverride ? !!overGlow : k >= 1);
         // mỗi cảnh giới một biểu hiện riêng, không cộng dồn
         this.avatarSpirit.node.active = k === 3;
         this.giant.node.active = k === 6;
         if (this.giantGlow) this.giantGlow.node.active = k === 6;
         if (k !== 5) for (const tr of this.trail) tr.node.active = false;
         this.trailPos.length = 0;
-        const want = k === 8 && Sprites.has(this.backItem) ? this.backCount : 0; // Độ Kiếp: quạt kiếm hoặc quạt phù sau lưng
+        const want = k >= this.finalRealm && Sprites.has(this.backItem) ? this.backCount : 0; // cảnh giới cuối: quạt kiếm hoặc quạt phù sau lưng
         while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, this.backItem, this.backSize, this.backSize).node);
-        const c2 = hex(REALMS[k].c2);
+        const c2 = this.cols2[k] || this.cols2[this.cols2.length - 1];
         for (let i = 0; i < this.swords.length; i++) {
             const n = this.swords[i];
             n.active = i < want;
@@ -125,6 +145,13 @@ export class Avatar {
             n.getComponent(Sprite)!.color = c2;
         }
         this.applyFrame();
+    }
+
+    /** đổi tạm sang bộ hình khác, vd. hóa ma; null = trả về hình theo cảnh giới */
+    setSkinOverride(skin: string | null) {
+        if (skin && !Sprites.has(skin + '_d0')) skin = null;
+        this.skinOverride = skin;
+        this.setRealm(this.realm);
     }
 
     /** diễn tư thế pose trong dur giây (nếu atlas có khung) — dùng cho đòn chém, Tuyệt Kỹ */
@@ -157,7 +184,7 @@ export class Avatar {
         // viền linh quang theo màu cảnh giới
         const gl = this.glow;
         if (gl && gl.node.active) {
-            const c = this.cols[k];
+            const c = this.glowTint || this.cols[k];
             const base = 100 * (0.75 + 0.25 * Math.sin(t * 4)); // như nhau ở mọi cảnh giới, chỉ khác màu
             this.glowCol.set(c.r, c.g, c.b, Math.min(255, base + this.lookFlash * 260));
             gl.color = this.glowCol;
@@ -215,8 +242,8 @@ export class Avatar {
                 const a = tt * 55 * Math.PI / 180;
                 const r = 30 + Math.sin(t * 2 + i * 1.3) * 2;
                 this.swords[i].setPosition(Math.sin(a) * r, 18 + Math.cos(a) * r * 0.75);
-                // Độ Kiếp: kiếm nhiễm lôi, chớp sáng ngẫu nhiên
-                if (k >= 8) {
+                // cảnh giới cuối: kiếm nhiễm lôi, chớp sáng ngẫu nhiên
+                if (k >= this.finalRealm) {
                     const zap = Math.sin(t * 23 + i * 5.1) > 0.85;
                     const sc = this.swords[i].getComponent(Sprite)!;
                     this.tmpC.set(255, zap ? 255 : 240, zap ? 255 : 150, 255);
@@ -254,7 +281,7 @@ export class Avatar {
             const suf = this.pose === 'raise' ? 'raise' : this.pose + '_' + 'dulr'[this.dir];
             const n = this.skin + '_' + suf;
             Sprites.set(this.sprite, Sprites.has(n) ? n : this.base + '_' + suf);
-            if (this.glow && this.glow.node.active) Sprites.set(this.glow, this.base + '_glow_' + suf);
+            if (this.glow && this.glow.node.active) Sprites.set(this.glow, this.glowBase + '_glow_' + suf);
             return;
         }
         if (this.anim) Sprites.set(this.sprite, this.anim[this.dir][this.frame]);
