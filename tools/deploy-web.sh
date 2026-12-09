@@ -5,9 +5,12 @@
 set -e
 cd "$(dirname "$0")/.."
 SRC=build/web-mobile
+# Cocos chạy qua Wine không hiện Web Mobile; build Web Desktop dùng build-templates/web-desktop (bản sao template mobile)
+[ -f "$SRC/index.html" ] || SRC=build/web-desktop
 BRANCH=web-dist
 WT=.deploy-web
-[ -f "$SRC/index.html" ] || { echo "Chưa có $SRC/index.html. Build Web Mobile trong Cocos trước."; exit 1; }
+[ -f "$SRC/index.html" ] || { echo "Chưa có build/web-mobile hay build/web-desktop. Build web trong Cocos trước."; exit 1; }
+echo "Dùng bản build: $SRC"
 
 git fetch origin "$BRANCH" 2>/dev/null || true
 rm -rf "$WT"
