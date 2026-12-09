@@ -72,18 +72,21 @@ function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint:
 export function showAccount(parent: Node, w: number, h: number) {
     const P = h > w;
     const ov = overlay(parent, 'Account', w, h);
-    const pw = Math.min(480, w - 24), ph = Net.user ? 380 : 440;
-    panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-    mkLabel(ov, 'TÀI KHOẢN', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
-    const body = mkNode('Body', ov);
+    const pw = Math.min(480, w - 24);
+    const frame = mkNode('Frame', ov);
+    // đăng nhập hay đăng xuất đổi chiều cao khung: dựng lại cả khung, không chỉ phần ruột
     const rebuild = () => {
-        body.destroyAllChildren();
+        frame.destroyAllChildren();
+        const ph = Net.user ? 380 : 440;
+        panel(mkGfx('Panel', frame), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
+        mkLabel(frame, 'TÀI KHOẢN', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
+        const body = mkNode('Body', frame);
         if (Net.user) loggedIn(body, pw, P, rebuild);
         else loginForm(body, pw, P, rebuild);
+        mkButton(frame, 'Đóng', 0, -ph / 2 + 36, 160, 44, '#3a4466', () => { off(); ov.destroy(); }, P ? 16 : 18);
     };
-    rebuild();
     const off = Net.on('auth', rebuild);
-    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, '#3a4466', () => { off(); ov.destroy(); }, P ? 16 : 18);
+    rebuild();
 }
 
 /** màn đăng nhập sau màn loading khi chưa có tài khoản; đăng nhập xong hoặc chọn chơi khách thì gọi onDone */

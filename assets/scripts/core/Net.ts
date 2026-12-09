@@ -184,6 +184,11 @@ export class Net {
             if (Net.sync.dirty) await Net.push();
         } else if ((mine && !Net.sync.dirty) || Net.localIsFresh()) {
             Net.applyServer(s);
+        } else if (!(s.data as SaveData).runs && !(s.data as SaveData).gold) {
+            // bản trên server trống, thường do đăng nhập lần đầu ở máy chưa chơi: không hỏi, đẩy bản trên máy lên
+            Net.sync = { uid: Net.user.id, version: s.version, dirty: true };
+            Net.saveSync();
+            await Net.push();
         } else {
             Net.conflict = { server: s };
             Net.emit('conflict');
