@@ -7,7 +7,7 @@ import { FX_RUNEBURST, drawQiGather } from '../Fx';
 import { maDeathQueue, maSkillFx } from '../Skills';
 import type { Enemy, PlayerStats } from '../Types';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
-import type { UltPreviewInfo } from './Character';
+import type { UltPreviewInfo, TierTrack } from './Character';
 
 const MA_COL = hex('#cc3355');
 const MA_LIGHT = hex('#e0a0c0');
@@ -56,6 +56,11 @@ export class MaTu extends Character {
             ],
         },
         loop: 7.0,
+    };
+
+    readonly tierTrack: TierTrack = {
+        label: 'Ma Đạo',
+        tiers: [1, 2, 3, 4, 5].map(t => ({ name: MA_DAO_NAMES[t], desc: MA_DAO_DESC[t] })),
     };
 
     readonly id = 'ma_tu';
@@ -631,6 +636,17 @@ class MaPreview implements StoryPreview {
     private slash: Sprite;
     private slashG: Graphics;
     private ring: Graphics;
+    private moteG: Graphics;
+    private motes: { x0: number; y0: number; t: number }[] = [];
+    private ghost: Sprite | null = null;
+    private ghostT = 0;
+    private ghostX = 0;
+    private ghostY = 0;
+    private hitCyc = -1;
+    private splashT = 0;
+    private splashX = 0;
+    private splashY = 0;
+    private healT = 0;
     private c = new Color();
     private readonly px: number;
     private readonly y0 = -8;
@@ -655,6 +671,12 @@ class MaPreview implements StoryPreview {
         this.slash = Sprites.make(parent, Sprites.has('skill_huyet_trao_1') ? 'skill_huyet_trao_1' : 'skill_huyet_trao_0', 130, 130);
         this.slash.node.active = false;
         this.slashG = mkGfx('SlashG', parent);
+        this.moteG = mkGfx('Motes', parent);
+        // tầng 5: oán hồn bốc lên từ mục tiêu trúng đòn
+        if (tier >= 5 && Sprites.has('proj_ma_shadow')) {
+            this.ghost = Sprites.make(parent, 'proj_ma_shadow', 52, 52);
+            this.ghost.node.active = false;
+        }
     }
 
     update(dt: number) {
@@ -687,6 +709,36 @@ class MaPreview implements StoryPreview {
             this.slashG.strokeColor = rgba(255, 90, 110, Math.round(210 * (1 - k)));
             this.slashG.circle(tx, ty + 8, 22 + k * 42);
             this.slashG.stroke();
+            // tầng 4: thêm vòng huyết bạo loang rộng
+            if (this.tier >= 4) {
+                this.slashG.lineWidth = 2;
+                this.slashG.strokeColor = rgba(255, 160, 180, Math.round(150 * (1 - k)));
+                this.slashG.circle(tx, ty + 8, 34 + k * 60);
+                this.slashG.stroke();
+            }
+        }
+        // trúng đòn mỗi lượt: hút máu, lan mục tiêu kế, hồi sinh lực, oán hồn
+        if (tc >= 0.14 && this.hitCyc !== cyc) {
+            this.hitCyc = cyc;
+            if (this.tier >= 1) {
+                for (let i = 0; i < 7; i++) {
+                    const a = Math.random() * TAU;
+                    this.motes.push({ x0: tx + Math.cos(a) * 10, y0: ty + Math.sin(a) * 10 + 4, t: Math.random() * 0.12 });
+                }
+            }
+            if (this.tier >= 2) {
+                const n2 = (target + 1) % this.foes.length;
+                this.flash[n2] = 0.16;
+                this.splashT = 0.28;
+                this.splashX = this.ex[n2];
+                this.splashY = ty + 8;
+            }
+            if (this.tier >= 3) this.healT = 0.45;
+            if (this.tier >= 5 && this.ghost) {
+                this.ghostT = 0.55;
+                this.ghostX = tx;
+                this.ghostY = ty + 4;
+            }
         }
         if (tc >= 0.14 && tc < 0.14 + dt * 2) this.flash[target] = 0.16;
         for (let i = 0; i < this.foes.length; i++) {
@@ -694,6 +746,45 @@ class MaPreview implements StoryPreview {
             const f = this.flash[i] > 0;
             this.c.set(255, f ? 100 : 255, f ? 100 : 255, 255);
             this.foes[i].color = this.c;
+        }
+        // hạt máu hút về thân Ma Tu, vòng lan sang mục tiêu kế, nhịp hồi sinh lực, oán hồn tầng 5
+        const mg = this.moteG;
+        mg.clear();
+        for (let i = this.motes.length - 1; i >= 0; i--) {
+            const m = this.motes[i];
+            m.t += dt;
+            const p = m.t / 0.45;
+            if (p >= 1) { this.motes.splice(i, 1); continue; }
+            const x = m.x0 + (this.px - m.x0) * p;
+            const y = m.y0 + (this.y0 + 4 - m.y0) * p + Math.sin(p * Math.PI) * 12;
+            mg.fillColor = rgba(204, 51, 85, Math.round(230 * (1 - p * 0.4)));
+            mg.circle(x, y, 2.5 - p);
+            mg.fill();
+        }
+        if (this.splashT > 0) {
+            this.splashT -= dt;
+            const k = 1 - Math.max(0, this.splashT) / 0.28;
+            mg.lineWidth = 2;
+            mg.strokeColor = rgba(255, 90, 110, Math.round(200 * (1 - k)));
+            mg.circle(this.splashX, this.splashY, 12 + k * 34);
+            mg.stroke();
+        }
+        if (this.healT > 0) {
+            this.healT -= dt;
+            const k = 1 - Math.max(0, this.healT) / 0.45;
+            mg.lineWidth = 2;
+            mg.strokeColor = rgba(255, 150, 120, Math.round(180 * (1 - k)));
+            mg.circle(this.px, this.y0 + 4, 20 + k * 26);
+            mg.stroke();
+        }
+        if (this.ghost && this.ghostT > 0) {
+            this.ghostT -= dt;
+            const k = 1 - Math.max(0, this.ghostT) / 0.55;
+            this.ghost.node.active = true;
+            this.ghost.node.setPosition(this.ghostX + Math.sin(k * 6) * 6, this.ghostY + k * 46);
+            this.c.set(255, 220, 220, Math.round(200 * (1 - k)));
+            this.ghost.color = this.c;
+            if (this.ghostT <= 0) this.ghost.node.active = false;
         }
         const g = this.ring;
         g.clear();

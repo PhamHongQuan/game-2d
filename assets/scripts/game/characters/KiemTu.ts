@@ -7,7 +7,7 @@ import { Sprites } from '../Sprites';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK } from '../Fx';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
-import type { UltPreviewInfo } from './Character';
+import type { UltPreviewInfo, TierTrack } from './Character';
 
 // Kiếm Đạo: điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
@@ -55,6 +55,11 @@ export class KiemTu extends Character {
             ],
         },
         loop: 5.6,
+    };
+
+    readonly tierTrack: TierTrack = {
+        label: 'Kiếm Đạo',
+        tiers: [1, 2, 3, 4, 5].map(t => ({ name: KIEM_DAO_NAMES[t], desc: KIEM_DAO_DESC[t] })),
     };
 
     readonly id = 'kiem_tu';

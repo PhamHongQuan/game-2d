@@ -150,8 +150,8 @@ export class Avatar {
         if (this.giantGlow) this.giantGlow.node.active = k === 6;
         if (k !== 5) for (const tr of this.trail) tr.node.active = false;
         this.trailPos.length = 0;
-        // Kiếm Tu chỉ hiện ở Độ Kiếp; Phù/Ma hiện từ Đại Thừa để danh hiệu Đế có vật sau lưng
-        const backFrom = this.auraStyle === 'kiem' ? this.finalRealm : this.finalRealm - 1;
+        // vật sau lưng chỉ hiện ở Độ Kiếp với cả ba hệ, tránh trùng với hình Đại Thừa
+        const backFrom = this.finalRealm;
         const want = k >= backFrom && this.backKind !== 'blade' && Sprites.has(this.backItem) ? this.backCount : 0;
         if (this.backOrn) this.backOrn.node.active = this.backKind === 'blade' && k >= backFrom;
         while (this.swords.length < want) this.swords.push(Sprites.make(this.backSwords, this.backItem, this.backSize, this.backSize).node);

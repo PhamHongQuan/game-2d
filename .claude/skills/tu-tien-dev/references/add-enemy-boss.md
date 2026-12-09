@@ -1,49 +1,49 @@
-# Thêm quái thường, Yêu Vương và hình pixel
+# Add regular enemies, Yêu Vương and pixel art
 
-## Quái thường
+## Regular enemies
 
-Khai báo trong `assets/scripts/data/Enemies.ts`, mảng `ENEMIES`.
+Declared in `assets/scripts/data/Enemies.ts`, array `ENEMIES`.
 
 ```ts
 {
     id: 'thu_moi', name: 'Tên Yêu Thú',
     desc: 'Một hai câu mô tả cho Đồ Giám. Viết như kể chuyện, không ngoặc đơn.',
-    shape: 'wolf',                 // kiểu vẽ dự phòng trong Art.enemy
+    shape: 'wolf',                 // fallback draw style in Art.enemy
     hp: 30, speed: 100, dmg: 10, radius: 16, xp: 3,
-    c1: '#7d8794', c2: '#4a515c',  // màu chính/phụ khi vẽ bằng code hoặc nhuộm
-    minTime: 90,                   // giây bắt đầu xuất hiện
-    maxTime: 480,                  // bỏ trống = xuất hiện tới hết ván
-    weight: 4,                     // trọng số khi bốc ngẫu nhiên trong pool
-    sprite: 'mon_lang', size: 64,  // tên khung trong atlas
-    ranged: false, flying: false,  // ranged = bắn xa; flying = bay qua cây/đá/sông
+    c1: '#7d8794', c2: '#4a515c',  // primary/secondary color for code drawing or tint
+    minTime: 90,                   // second it starts appearing
+    maxTime: 480,                  // omit = appears until run ends
+    weight: 4,                     // random pick weight within the pool
+    sprite: 'mon_lang', size: 64,  // frame name in atlas
+    ranged: false, flying: false,  // ranged = shoots; flying = passes trees/rocks/rivers
 },
 ```
 
-Cách `Game.pickDef` chọn quái: lọc `currentPool()` theo `time >= minTime && (maxTime === undefined || time < maxTime)`, rồi bốc theo `weight`. Nên `weight` là tương quan trong **cùng khung thời gian**, không phải tỉ lệ tuyệt đối.
+How `Game.pickDef` picks: filter `currentPool()` by `time >= minTime && (maxTime === undefined || time < maxTime)`, then pick by `weight`. So `weight` is relative **within the same time window**, not absolute.
 
-Quy ước nội dung đang dùng: mỗi loài có một "cửa sổ" thời gian riêng, loài sau thay loài trước (`lang` tắt ở 420 giây thì `lang2` mở từ 360). Giữ kiểu đó để độ khó leo đều.
+Content convention: each species has its own time window, the next replaces the previous (`lang` ends at 420s, `lang2` starts at 360). Keep that so difficulty climbs smoothly.
 
-## Yêu Vương
+## Yêu Vương (boss)
 
-Ba chỗ phải sửa, thiếu một chỗ là boss im lặng hoặc không xuất hiện:
+Three places to edit; miss one and the boss is silent or never appears:
 
-**1. Định nghĩa** — thêm vào `REALM_BOSSES` (đúng thứ tự cảnh giới) hoặc `FINAL_BOSS`:
+**1. Definition** — add to `REALM_BOSSES` (in realm order) or `FINAL_BOSS`:
 
 ```ts
 REALM_BOSS({
     id: 'boss_ten', name: 'Tên Yêu Vương', shape: 'tiger',
     hp: 2600, speed: 86, dmg: 26, radius: 42, xp: 200,
     c1: '#8a8aa8', c2: '#14141e',
-    sprite: 'boss_balrog',           // sheet trong resources/sprites/monsters
+    sprite: 'boss_balrog',           // sheet in resources/sprites/monsters
     size: 256, bossKind: 'beast',    // 'beast' | 'blood' | 'heart'
-    realm: 2,                        // cảnh giới xuất hiện
+    realm: 2,                        // realm it appears in
     desc: 'Mô tả cho Đồ Giám, nêu rõ hai chiêu.',
 }),
 ```
 
-`REALM_BOSS()` tự điền `minTime: 0, weight: 0, flying: true, size: 192`; truyền `size` sau để ghi đè. `flying: true` là cố ý — Yêu Vương không bị chặn bởi địa hình.
+`REALM_BOSS()` fills `minTime: 0, weight: 0, flying: true, size: 192`; pass `size` to override. `flying: true` is intentional — Yêu Vương ignore terrain.
 
-**2. Bộ chiêu** — `BOSS_SKILLS` và `BOSS_SKILL_NAME`:
+**2. Skill set** — `BOSS_SKILLS` and `BOSS_SKILL_NAME`:
 
 ```ts
 boss_ten: ['tenChieu1', 'tenChieu2'],
@@ -52,12 +52,12 @@ boss_ten: ['tenChieu1', 'tenChieu2'],
 tenChieu1: 'Tên Chiêu Một', tenChieu2: 'Tên Chiêu Hai',
 ```
 
-`Game.bossSkill` duyệt `BOSS_SKILLS[e.def.id]` luân phiên, hiện tên chiêu trên đầu boss rồi `switch (sk)`. Không có `case` thì chiêu chỉ hiện tên rồi không làm gì.
+`Game.bossSkill` cycles `BOSS_SKILLS[e.def.id]`, shows the skill name above the boss, then `switch (sk)`. No `case` = name shows, nothing happens.
 
-**3. Nhánh xử lý** — thêm `case` vào `switch` trong `Game.bossSkill`, khoảng dòng 1015–1200:
+**3. Handler** — add a `case` to the `switch` in `Game.bossSkill`:
 
 ```ts
-case 'tenChieu1': {          // mô tả ngắn cơ chế né
+case 'tenChieu1': {          // short note on how to dodge
     const cx = this.px, cy = this.py;
     for (let i = 0; i < 8; i++) {
         const a = i * TAU / 8;
@@ -68,55 +68,57 @@ case 'tenChieu1': {          // mô tả ngắn cơ chế né
 }
 ```
 
-Công cụ có sẵn trong `Game`:
+Helpers available in `Game`:
 
-| Hàm | Dùng cho |
+| Function | Use |
 |---|---|
-| `orbRing(e, n, offset, speed)` | vòng đạn toả tròn |
-| `addStrike(x, y, r, delay, dmg, ...)` | vùng sát thương hẹn giờ, có vẽ vòng cảnh báo |
-| `later(e, t, fn)` | chạy `fn` sau `t` giây, tự huỷ nếu boss chết hoặc hết trận |
-| `spawnProjectile` | đạn bay thẳng/xiên |
-| `fx.bolt`, `fx.ring`, `fx.spr` | tia sét, sóng xung kích, hiệu ứng sprite |
-| `e.hitT['tenChieu']` | đồng hồ riêng cho từng chiêu, tránh trùng nhịp |
+| `orbRing(e, n, offset, speed)` | radial bullet ring |
+| `addStrike(x, y, r, delay, dmg, ...)` | delayed damage zone with warning circle |
+| `later(e, t, fn)` | run `fn` after `t` s, auto-cancel if boss dies or run ends |
+| `spawnProjectile` | straight/angled bullets |
+| `fx.bolt`, `fx.ring`, `fx.spr` | lightning, shockwave, sprite fx |
+| `e.hitT['tenChieu']` | per-skill timer to avoid overlapping beats |
 
-Nhịp chung: `BALANCE.bossShootCd`, `bossDashCd`, `bossOrbs`, `bossOrbDmg`. Số đạn tăng dần theo `bossKills`.
+Shared tempo: `BALANCE.bossShootCd`, `bossDashCd`, `bossOrbs`, `bossOrbDmg`. Bullet count scales with `bossKills`.
 
-**Boss cuối `FINAL_BOSS`** (`tam_ma`) không đi qua `BOSS_SKILLS`. Nó chạy `heartAI(e)` với state machine ba giai đoạn, dùng `bossKind: 'heart'` và `sprite: 'mon_tamma'` (dải hoạt ảnh trong atlas, không phải sheet). Sửa nó phải đọc `heartAI` và `HEART_ROT`/`HEART_GAP`, không phải thêm `case`.
+**Final boss `FINAL_BOSS`** (`tam_ma`) doesn't use `BOSS_SKILLS`. It runs `heartAI(e)`, a 3-phase state machine, with `bossKind: 'heart'` and `sprite: 'mon_tamma'` (an atlas strip, not a sheet). To change it read `heartAI` and `HEART_ROT`/`HEART_GAP`, don't add a `case`.
 
-## Hình pixel
+## Pixel art
 
-Hai đường khác nhau, đừng lẫn:
+Two separate pipelines, don't mix them:
 
-**Quái thường và nhân vật** → atlas, qua `art/`:
-
-```
-art/actors/<ten>.png     sheet 4 cột hướng (d, u, l, r) x 4 hàng bước  -> <ten>_<d|u|l|r><0..3>
-art/strips/<ten>.png     dải hoạt ảnh ngang, số khung bằng atlas cũ    -> <ten>_<i>
-art/single/<khung>.png   hình đơn, tên file = tên khung
-art/realm.json           bảng màu 6 sắc x 8 cảnh giới cho Kiếm Tu
-```
-
-Sau khi bỏ file: `python3 -I tools/build_art.py`. Script ghi `assets/resources/sprites/atlas.png` và `assets/scripts/data/AtlasData.ts`. `--check` báo còn bao nhiêu khung đang dùng hình cũ. Hình mới chồng lên atlas cũ nên bỏ dở cũng chạy được.
-
-**Yêu Vương** → sheet riêng, không vào atlas:
+**Regular enemies and characters** → atlas, via `art/`:
 
 ```
-art/boss/<ten>.png  -> python3 -I tools/convert_boss_sheets.py
-                    -> assets/resources/sprites/monsters/<ten>.png
+art/actors/<name>.png    sheet 4 direction columns (d, u, l, r) x 4 step rows -> <name>_<d|u|l|r><0..3>
+art/strips/<name>.png    horizontal anim strip, frame count = old atlas       -> <name>_<i>
+art/single/<frame>.png   single image, file name = frame name
+art/realm.json           palette 6 colors x 8 realms for Kiếm Tu
 ```
 
-`convert_boss_sheets.py` xoá nền ca-rô, cắt lưới 3 cột bước đi x 4 hàng hướng, thu về 256×256. Tên file phải khớp danh sách `BOSS_SHEETS` trong `game/Sprites.ts` — thêm boss mới dùng sheet mới thì thêm tên vào mảng đó, nếu không `Sprites` sẽ không nạp.
+After dropping files: `python3 -I tools/build_art.py`. Writes `assets/resources/sprites/atlas.png` and `assets/scripts/data/AtlasData.ts`. `--check` reports how many frames still use old art. New art overlays the old atlas so partial work still runs.
 
-`Sprites` cắt sheet thành `<ten>_<d|u|l|r><0..3>` với bước 0,1,2,1 và gán `<ten>` = khung quay xuống, nên dùng `Sprites.dirAnim(base)` để lấy mảng 4 hướng.
+**Yêu Vương** → own sheet, not in atlas:
 
-Nếu chưa có hình, để `sprite` trỏ tới khung có sẵn và cho `tint` để phân biệt tạm (`boss_thien_loi` làm vậy với `boss_balrog`). Game vẫn chạy, chỉ là trùng hình.
+```
+art/boss/<name>.png -> python3 -I tools/convert_boss_sheets.py
+                    -> assets/resources/sprites/monsters/<name>.png
+```
 
-## Sau khi sửa
+`convert_boss_sheets.py` removes the checkerboard background, slices a 3 walk-column x 4 direction-row grid, scales to 256×256. File name must match `BOSS_SHEETS` in `game/Sprites.ts` — new sheet means adding the name there, or `Sprites` won't load it.
+
+`Sprites` slices the sheet into `<name>_<d|u|l|r><0..3>` with steps 0,1,2,1 and maps `<name>` = down-facing frame; use `Sprites.dirAnim(base)` for the 4-direction array.
+
+No art yet: point `sprite` at an existing frame and set `tint` to tell them apart (`boss_thien_loi` does this with `boss_balrog`). Game runs, just duplicate art.
+
+(Per AGENTS.md, agents don't generate art themselves — list what the dev needs to make.)
+
+## After editing
 
 ```bash
 python3 .claude/skills/tu-tien-dev/scripts/check_project.py
 ```
 
-Script bắt: sprite không tồn tại, id trùng, Yêu Vương thiếu `BOSS_SKILLS`, `BOSS_SKILLS` thiếu `case`, `AtlasData.ts` lệch kích thước `atlas.png`. Sau đó mở Cocos Preview, vào ván, chờ tới mốc thời gian tương ứng để xem thật.
+Catches: missing sprites, duplicate ids, Yêu Vương missing `BOSS_SKILLS`, `BOSS_SKILLS` missing `case`, `AtlasData.ts` vs `atlas.png` size mismatch. Then open Cocos Preview and play to the matching time.
 
-Mốc thời gian để thử: Yêu Vương đầu ở 300 giây (`BALANCE.firstBoss`), rồi mỗi 180 giây; Thiên Kiếp ở 1200 giây. Thử nhanh bằng nút dev trên màn chọn nhân vật thay vì chờ.
+Test timings: first Yêu Vương at 300s (`BALANCE.firstBoss`), then every 180s; Thiên Kiếp at 1200s. Use the dev button on character select instead of waiting.

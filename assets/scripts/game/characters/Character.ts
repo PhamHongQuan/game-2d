@@ -52,6 +52,14 @@ export interface CharHost extends GameApi {
 /** Tuyệt Kỹ trong Luyện Công Trường: mục giả trong lưới chiêu và nhịp diễn lặp */
 export interface UltPreviewInfo { def: SkillDef; /** giây một vòng diễn lặp, tính cả quãng nghỉ */ loop: number; }
 
+/** một tầng của hệ tiến hoá riêng, vd. Kiếm Đạo tầng 3: Kiếm Thế */
+export interface TierInfo { name: string; desc: string; }
+/**
+ * Hệ tầng riêng của nhân vật: Kiếm Đạo, Ma Đạo, Ngũ Hành Ấn…
+ * Khác với cảnh giới; dùng cho tab thứ ba của Luyện Công Trường.
+ */
+export interface TierTrack { label: string; tiers: TierInfo[]; }
+
 /** khung hoạt ảnh xem trước nằm trong bảng thông báo */
 export interface StoryPreview { update(dt: number): void; }
 
@@ -152,6 +160,8 @@ export abstract class Character {
     get hasUlt(): boolean { return false; }
     /** dữ liệu Tuyệt Kỹ cho Luyện Công Trường, null = không có */
     readonly ultPreview: UltPreviewInfo | null = null;
+    /** hệ tầng riêng hiện trong tab Luyện Công Trường; null nếu nhân vật chưa có */
+    readonly tierTrack: TierTrack | null = null;
     /** đang thi triển: Game đứng yên nhân vật, hoãn lên cấp và bảng thông báo */
     get casting(): boolean { return false; }
     /** màu thanh nộ và quả cầu trên nút */

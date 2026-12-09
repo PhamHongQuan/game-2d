@@ -1,90 +1,90 @@
-# Dựng UI bằng code và tách nhánh portrait
+# UI in code and the portrait branch
 
-Không có prefab, không `Layout`, không `ScrollView`. Mọi thứ là node cộng `Graphics`/`Label`/`Sprite`, toạ độ tính tay, gốc toạ độ ở giữa node cha.
+No prefabs, no `Layout`, no `ScrollView`. Everything is nodes plus `Graphics`/`Label`/`Sprite`, coordinates computed by hand, origin at the parent's center.
 
-## Bộ factory trong `core/UI.ts`
+## Factories in `core/UI.ts`
 
-| Hàm | Trả về | Ghi chú |
+| Function | Returns | Notes |
 |---|---|---|
-| `mkNode(name, parent, x, y, w, h)` | `Node` | đã gắn `UITransform`, gán `layer = UI_2D`. **Luôn dùng cái này**, đừng `new Node()` |
-| `mkGfx(name, parent, x, y)` | `Graphics` | node rỗng kèm `Graphics` để vẽ |
+| `mkNode(name, parent, x, y, w, h)` | `Node` | has `UITransform`, `layer = UI_2D`. **Always use this**, not `new Node()` |
+| `mkGfx(name, parent, x, y)` | `Graphics` | empty node with `Graphics` for drawing |
 | `mkLabel(parent, text, size, color, x, y, opts)` | `Label` | `opts`: `anchorX`, `anchorY`, `width`, `bold`, `outline`, `align` |
-| `mkButton(parent, text, x, y, w, h, bgHex, onClick, fontSize?, enabled?)` | `Node` | tự xử lý touch lẫn mouse, tự bấm âm thanh, tôn trọng `dragGuard` |
-| `panel(g, x, y, w, h, r, fill, stroke?, lw?)` | — | khung bo góc, vẽ vào `Graphics` |
+| `mkButton(parent, text, x, y, w, h, bgHex, onClick, fontSize?, enabled?)` | `Node` | handles touch and mouse, click sound, respects `dragGuard` |
+| `panel(g, x, y, w, h, r, fill, stroke?, lw?)` | — | rounded frame drawn into `Graphics` |
 | `hex('#rrggbb', a?)`, `rgba(r,g,b,a)`, `lighten(c, f)` | `Color` | |
-| `labelHeight(l)` | `number` | gọi `updateRenderData(true)` rồi trả chiều cao thật |
-| `arcPath(g, ...)` | — | cung tròn dạng polyline, tránh phụ thuộc chiều quay `arc` |
+| `labelHeight(l)` | `number` | calls `updateRenderData(true)` and returns real height |
+| `arcPath(g, ...)` | — | polyline arc, avoids `arc` winding dependence |
 | `fmtTime(sec)` | `string` | `mm:ss` |
-| `setUiPortrait(p)` | — | đặt giãn dòng: dọc 1.3, ngang 1.05 |
+| `setUiPortrait(p)` | — | sets line spacing: portrait 1.3, landscape 1.05 |
 
-Chữ dùng font pixel **VT323**, `PIXEL_FONT_SCALE = 1.3` vì VT323 hiển thị nhỏ hơn font thường cùng cỡ. Luôn truyền cỡ chữ **gốc**, để `applyFontSize` tự nhân. Đừng tự nhân 1.3.
+Text uses pixel font **VT323**, `PIXEL_FONT_SCALE = 1.3` since VT323 renders smaller than normal fonts at the same size. Always pass the **base** size; `applyFontSize` multiplies. Don't multiply by 1.3 yourself.
 
-Font pixel không dùng đậm giả: `opts.bold` chỉ có tác dụng khi rơi về font hệ thống.
+Pixel font has no faux bold: `opts.bold` only applies when falling back to the system font.
 
-## Phát hiện màn hình dọc
+## Portrait detection
 
-`GameRoot.start()` tính `window.innerHeight > window.innerWidth`, gọi `view.setDesignResolutionSize` với kích thước thật, rồi `setUiPortrait(...)`. Từ đó:
+`GameRoot.start()` computes `window.innerHeight > window.innerWidth`, calls `view.setDesignResolutionSize` with the real size, then `setUiPortrait(...)`. Then:
 
-- `Game` và `SelectScreen` lưu `private portrait: boolean`.
-- Các màn khác tự tính tại chỗ: `const P = h > w;` ở đầu hàm dựng.
+- `Game` and `SelectScreen` store `portrait: boolean`.
+- Other screens compute locally: `const P = h > w;` at the top of the build function.
 
-Vì độ phân giải logic bằng màn hình thật, `w`/`h` trong portrait là chiều rộng/cao thật của điện thoại — **đừng giả định 1280×720** trong nhánh dọc.
+Since logical resolution equals the real screen, `w`/`h` in portrait are the phone's real size — **don't assume 1280×720** in the portrait branch.
 
-## Cách tách nhánh
+## Branching
 
-Viết `const P = h > w;` một lần ở đầu hàm, rồi ternary. Vế `:` **luôn là giá trị cũ**, chép nguyên văn:
+Write `const P = h > w;` once at the top, then ternaries. The `:` side is **always the old value**, copied verbatim:
 
 ```ts
 const P = h > w;
-const cols = P ? 2 : 3;                          // lưới 2 cột thay vì 3
+const cols = P ? 2 : 3;                          // 2-column grid instead of 3
 const pw = P ? Math.min(520, w - 24) : 640;
-mkLabel(ov, 'CHẾ ĐỘ DEV', P ? 20 : 26, ...);      // chữ nhỏ hơn trên dọc
+mkLabel(ov, 'CHẾ ĐỘ DEV', P ? 20 : 26, ...);      // smaller text in portrait
 mkButton(ov, r.name, bx, by, bw, 46, '#2a3448', cb, P ? 16 : 18);
 ```
 
-Khi bố cục khác hẳn nhau (không chỉ khác số), tách khối `if (P) { ... } else { ... }` và để nhánh `else` y nguyên code cũ:
+When layouts differ structurally (not just numbers), split `if (P) { ... } else { ... }` and keep `else` exactly as the old code:
 
 ```ts
 if (!this.portrait) {
-    // màn ngang: một hàng, chủ động bên trái, bị động bên phải
+    // landscape: one row, actives left, passives right
     ...
 } else {
-    // màn dọc: mỗi nhóm một khối nhiều hàng, bị động ở dưới
+    // portrait: each group a multi-row block, passives below
     ...
 }
 ```
 
-Ví dụ thật nên đọc theo thứ tự: `Game.ts:3310–3400` (thanh kỹ năng + thanh tu vi), `Game.ts:3158–3175` (cụm HUD góc trái), `Game.ts:2107`, `ui/SelectScreen.ts:317` và `:374`, `ui/PreviewScreen.ts:139–150`.
+Real examples to read: skill bar + cultivation bar and top-left HUD cluster in `game/GameHud.ts`, `ui/SelectScreen.ts`, `ui/PreviewScreen.ts` (grep for `portrait` / `P ?`).
 
-## Những gì phải co lại trong portrait
+## What shrinks in portrait
 
-Kinh nghiệm từ code hiện có, áp cho màn mới:
+From existing code, apply to new screens:
 
-- **Cỡ chữ** giảm khoảng 25–30% (`22` → `16`, `32` → `22`).
-- **Bề rộng panel** theo `w`, không hằng số: `Math.min(520, w - 24)`.
-- **Cột** giảm: 3 cột → 2 cột, 4 thẻ ngang → danh sách dọc.
-- **Sân chơi** lùi camera: `PreviewScreen` đặt `this.zm = 0.58`, `perPage = 4` cho dọc, để thấy hết tượng đá và tầm chiêu.
-- **Ô kỹ năng** co theo số ô: `Math.min(48, Math.floor((w - 124 + 6) / Math.max(activeSlots, passiveSlots)) - 6)`.
-- **Thanh tu vi** mỏng hơn (8 thay vì 16) để bớt khoảng đen trên đầu.
+- **Font size** down ~25–30% (`22` → `16`, `32` → `22`).
+- **Panel width** from `w`, not constant: `Math.min(520, w - 24)`.
+- **Columns** fewer: 3 → 2, 4 cards in a row → vertical list.
+- **Playfield** camera pulled back: `PreviewScreen` sets `this.zm = 0.58`, `perPage = 4` in portrait to see the statues and skill range.
+- **Skill slots** scale with slot count: `Math.min(48, Math.floor((w - 124 + 6) / Math.max(activeSlots, passiveSlots)) - 6)`.
+- **Cultivation bar** thinner (8 instead of 16) to reduce the black band at top.
 
-## Nhãn nhiều dòng
+## Multi-line labels
 
-Chỉ khi truyền `width` thì Label mới xuống dòng, và phải kèm `align`. Trong portrait chữ dài dễ tràn, nên đặt bề rộng theo panel:
+A Label only wraps when given `width`, and needs `align`. Long text overflows easily in portrait, so size width to the panel:
 
 ```ts
 mkLabel(ov, 'Nhân vật: ' + name, P ? 13 : 15, rgba(200, 210, 230), 0, y,
     { width: pw - 32, align: 'center' });
 ```
 
-Cần biết chiều cao sau khi wrap để đặt phần tử kế tiếp thì dùng `labelHeight(l)`, đừng đoán. Khung hình đầu tiên Label chưa tính layout, `labelHeight` ép tính lại.
+For post-wrap height to place the next element, use `labelHeight(l)`, don't guess. The Label isn't laid out on its first frame; `labelHeight` forces it.
 
-`anchorY: 1` giữ mép trên cố định — chữ xuống dòng sẽ mọc xuống dưới thay vì lan cả lên trên. Dùng cho tiêu đề và khối mô tả.
+`anchorY: 1` pins the top edge — wrapped text grows downward instead of both ways. Use for titles and description blocks.
 
-## Checklist trước khi báo xong
+## Checklist before reporting done
 
-1. Nhánh landscape không đổi: soát lại mọi dòng trong `:` và trong `else`, không "dọn dẹp" nhân tiện.
-2. Chữ không có ngoặc đơn chú thích.
-3. Điện thoại hẹp nhất bạn test được: chữ không tràn, nút không chồng, thanh kỹ năng không đè nút tạm dừng.
-4. Nút vẫn bấm được bằng ngón tay: cạnh ngắn nhất ≥ 44px, hoặc chấp nhận được vì đã có vùng đệm.
-5. Nếu có cuộn kéo, `dragGuard.active` phải được bật trong lúc kéo để thả tay không kích hoạt nút.
-6. Chạy `python3 .claude/skills/tu-tien-dev/scripts/check_project.py`.
+1. Landscape branch unchanged: re-check every `:` side and `else` block, no drive-by cleanup.
+2. No parenthetical notes in text.
+3. Narrowest phone you can test: no text overflow, no overlapping buttons, skill bar doesn't cover the pause button.
+4. Buttons are finger-tappable: shortest side ≥ 44px, or acceptable with padding.
+5. With drag-scrolling, `dragGuard.active` must be on while dragging so release doesn't trigger buttons.
+6. Run `python3 .claude/skills/tu-tien-dev/scripts/check_project.py`.

@@ -1,85 +1,85 @@
 ---
 name: tu-tien-dev
-description: Quy ước và bản đồ code của game "Tu Tiên: Vạn Yêu Sinh Tồn", game 2D survivors chủ đề tu tiên làm bằng Cocos Creator 3.8 và TypeScript, toàn bộ UI dựng bằng code. Dùng bất cứ khi nào làm việc trong repo này, kể cả khi người dùng không nêu tên project: thêm hay sửa chiêu thức/công pháp, yêu thú, Yêu Vương, cảnh giới và aura, HUD, màn chọn nhân vật, Luyện Công Trường, sprite atlas pixel, lưu game, cân bằng độ khó, hoặc chỉnh layout mobile. Kích hoạt khi nghe những câu như "thêm boss", "chỉnh độ khó", "chiêu này yếu quá", "màn hình điện thoại bị lệch".
+description: Conventions and code map for "Tu Tiên: Vạn Yêu Sinh Tồn", a 2D cultivation-themed survivors game in Cocos Creator 3.8 + TypeScript with all UI built in code. Use whenever working in this repo, even if the user doesn't name the project: adding/changing skills (chiêu thức/công pháp), enemies (yêu thú), Yêu Vương bosses, realms and auras, HUD, character select, Luyện Công Trường, pixel sprite atlas, saves, difficulty balance, or mobile layout. Triggers on phrases like "thêm boss", "chỉnh độ khó", "chiêu này yếu quá", "màn hình điện thoại bị lệch".
 ---
 
 # Tu Tiên: Vạn Yêu Sinh Tồn — dev skill
 
-Game survivors 2D, Cocos Creator 3.8, TypeScript. Một scene, một script gắn vào Canvas (`GameRoot.ts`), mọi màn hình khác dựng bằng `new Node()` trong code.
+2D survivors, Cocos Creator 3.8, TypeScript. One scene, one script on the Canvas (`GameRoot.ts`); every other screen is built with `new Node()` in code.
 
-## 0. Chạy kiểm tra trước khi sửa
+## 0. Run the check before editing
 
 ```bash
 python3 .claude/skills/tu-tien-dev/scripts/check_project.py
 ```
 
-Project **không có `tsc`, không có test, không có `node_modules`** — nếu không chạy script này thì mọi lỗi cú pháp chỉ lộ ra khi mở Cocos Editor. Script kiểm tra: ngoặc lệch sau khi sửa, id chiêu/quái trùng, `startSkills` và `chars` trỏ sai, sprite không có trong atlas, Yêu Vương thiếu bộ chiêu, `BOSS_SKILLS` thiếu `case` trong `Game.ts`, `AtlasData.ts` lệch kích thước so với `atlas.png`, và chữ UI còn ngoặc đơn.
+The project has **no `tsc`, no tests, no `node_modules`** — without this script, syntax errors only show up in Cocos Editor. It checks: unbalanced brackets after edits, duplicate skill/enemy ids, bad `startSkills` and `chars` refs, sprites missing from the atlas, Yêu Vương without a skill set, `BOSS_SKILLS` missing a `case` in `Game.ts`, `AtlasData.ts` size mismatch vs `atlas.png`, and UI text still containing parentheses.
 
-Lấy baseline trước khi sửa, chạy lại sau khi sửa. Mã thoát 1 = có lỗi thật, phải xử lý. Cảnh báo ngoặc đơn có thể là lỗi cũ có sẵn — đừng "sửa" chúng nếu người dùng không yêu cầu.
+Take a baseline before editing, rerun after. Exit code 1 = real error, must fix. Parenthesis warnings may be pre-existing — don't "fix" them unless asked.
 
-Giới hạn: script bắt lỗi cấu trúc, **không** bắt lỗi kiểu TypeScript, sai số logic, hay layout lệch. Những thứ đó phải xem bằng Cocos Preview.
+Limits: catches structural errors, **not** TypeScript type errors, logic mistakes or layout issues. Those need Cocos Preview.
 
-## 1. Bốn bất biến của project
+## 1. Four project invariants
 
-**Chữ hiển thị không dùng ngoặc đơn.** Không viết `Hồi máu (10%)` mà viết `Hồi máu 10%`. Ngoặc trong code thì bình thường. Lý do: font pixel VT323 ở cỡ nhỏ làm ngoặc dính vào chữ Việt có dấu, nhìn bẩn.
+**Displayed text has no parentheses.** Not `Hồi máu (10%)` but `Hồi máu 10%`. Parentheses in code are fine. Reason: the VT323 pixel font at small sizes glues parentheses to Vietnamese diacritics and looks dirty.
 
-**Nhánh portrait không được đụng layout PC.** Mọi chỉnh cho màn hình dọc nằm trong `if (P)` hoặc ternary `P ? mobile : pc`. Nhánh landscape phải giữ **từng pixel** như cũ. Cách an toàn nhất là chép giá trị cũ sang vế `:`, không "dọn dẹp" nhân tiện.
+**Portrait branch must not touch PC layout.** All portrait changes go in `if (P)` or ternary `P ? mobile : pc`. The landscape branch stays **pixel-identical**. Safest: copy the old value verbatim into the `:` side, no drive-by cleanup.
 
-**Không thêm dependency.** Chỉ `cc` built-in. Không npm, không thư viện animation, không thư viện state. Tween có sẵn trong `cc`.
+**No dependencies.** Only `cc` built-ins. No npm, no animation lib, no state lib. Tween is in `cc`.
 
-**Không tạo file mới nếu file có sẵn chứa được.** `Game.ts` đã 4.300 dòng nhưng kiến trúc là cố ý: một class game, mọi logic ván nằm đó. Thêm file mới làm khó điều hướng hơn là giúp.
+**No new file if an existing one fits.** `Game.ts` was 4,300 lines but that is intentional: one game class holds all run logic. New files make navigation harder, not easier.
 
-## 2. Sửa gì ở đâu
+## 2. What to edit where
 
-| Việc | File |
+| Task | File |
 |---|---|
-| Số cân bằng, nhịp sinh quái, boss timer, giá vàng | `data/Balance.ts` — chỉ số, không logic |
-| Định nghĩa quái thường | `data/Enemies.ts` (`ENEMIES`) |
-| Yêu Vương theo cảnh giới | `data/Enemies.ts` (`REALM_BOSSES`), `BOSS_SKILLS`, `BOSS_SKILL_NAME` |
-| Chiêu chủ động dạng class, chiêu bị động `apply` | `game/Skills.ts` |
-| Cảnh giới, màu aura, công thức tu vi | `data/Realms.ts` |
-| Nhân vật, chỉ số gốc, chiêu khởi đầu | `data/Characters.ts` |
-| Vòng lặp ván, HUD, thẻ lên cấp, thua/thắng | `game/Game.ts` |
-| Aura và ngoại hình theo cảnh giới | `game/Aura.ts`, `game/Avatar.ts` |
-| Vị trí sprite trong atlas | `data/AtlasData.ts` — **tự sinh, không sửa tay** |
-| Nạp atlas, cắt sheet Yêu Vương | `game/Sprites.ts` |
-| Thẻ menu, chọn nhân vật, Luyện Công Trường | `ui/SelectScreen.ts`, `ui/PreviewScreen.ts` |
-| Lưu vàng, mở khoá, ván đang chơi dở | `core/Save.ts` |
-| Factory UI | `core/UI.ts` |
+| Balance numbers, spawn rate, boss timer, gold prices | `data/Balance.ts` — numbers only, no logic |
+| Regular enemy defs | `data/Enemies.ts` (`ENEMIES`) |
+| Yêu Vương per realm | `data/Enemies.ts` (`REALM_BOSSES`), `BOSS_SKILLS`, `BOSS_SKILL_NAME` |
+| Active skill classes, passive `apply` | `game/Skills.ts` |
+| Realms, aura colors, cultivation formula | `data/Realms.ts` |
+| Characters, base stats, starting skills | `data/Characters.ts` |
+| Run loop, HUD, level-up cards, win/lose | `game/Game.ts` |
+| Aura and appearance by realm | `game/Aura.ts`, `game/Avatar.ts` |
+| Sprite positions in atlas | `data/AtlasData.ts` — **generated, never hand-edit** |
+| Atlas loading, Yêu Vương sheet slicing | `game/Sprites.ts` |
+| Menu cards, character select, Luyện Công Trường | `ui/SelectScreen.ts`, `ui/PreviewScreen.ts` |
+| Gold, unlocks, in-progress run | `core/Save.ts` |
+| UI factories | `core/UI.ts` |
 
-## 3. `Game.ts` là một class khổng lồ
+## 3. `Game.ts` is a giant class
 
-Hầu như không có method nhỏ: constructor dựng toàn bộ node, `update` chứa logic từng hệ, phần còn lại là các `private ten()` cục bộ. Vì vậy khi sửa phải **định vị bằng neo**, đừng đọc cả file.
+Few small methods: the constructor builds all nodes, `update` holds each system's logic, the rest are local `private name()`. So **locate by anchor**, don't read the whole file.
 
-Neo tương đối, số dòng sẽ trôi sau mỗi lần sửa:
+Approximate anchors, line numbers drift after edits:
 
-| Khoảng dòng | Nội dung |
+| Line range | Content |
 |---|---|
-| ~130–420 | field của class, `portrait`, `zoom`, constructor |
-| ~430–560 | màn mở đầu, chọn chiêu khởi đầu, `update` chính, state machine |
-| ~830–960 | sinh quái, `spawnEnemy`, chọn Yêu Vương |
-| ~960–1300 | AI Yêu Vương, `switch` từng chiêu boss |
-| ~1600–1900 | collision, nhận sát thương, chết, kinh nghiệm |
-| ~2100–2400 | Tuyệt Kỹ, phần thưởng |
-| ~3150–3450 | dựng HUD, thanh kỹ năng, thanh tu vi |
-| ~3500–3800 | thẻ lên cấp, `rollChoices`, `choiceFromKey`, đổi chiêu |
-| ~3800–4120 | bảng tạm dừng, kết thúc ván, lưu ván |
+| ~130–420 | class fields, `portrait`, `zoom`, constructor |
+| ~430–560 | intro, starting skill pick, main `update`, state machine |
+| ~830–960 | enemy spawning, `spawnEnemy`, Yêu Vương pick |
+| ~960–1300 | Yêu Vương AI, `switch` per boss skill |
+| ~1600–1900 | collision, taking damage, death, XP |
+| ~2100–2400 | Tuyệt Kỹ, rewards |
+| ~3150–3450 | HUD build, skill bar, cultivation bar |
+| ~3500–3800 | level-up cards, `rollChoices`, `choiceFromKey`, skill swap |
+| ~3800–4120 | pause panel, game over, run save |
 
-`update` nhận `dt` từ `GameRoot.update`. Không có fixed timestep — đừng giả định nhịp cố định khi thêm logic tích luỹ.
+`update` gets `dt` from `GameRoot.update`. No fixed timestep — don't assume a fixed rate when adding accumulating logic.
 
-## 4. Công thức
+## 4. Recipes
 
-- Thêm/sửa chiêu chủ động, bị động → `references/add-skill.md`
-- Thêm quái, thêm Yêu Vương, thêm chiêu boss, pipeline hình pixel → `references/add-enemy-boss.md`
-- Dựng UI mới, chỉnh layout dọc, factory node/label/nút → `references/ui-portrait.md`
+- Add/edit active or passive skills → `references/add-skill.md`
+- Add enemies, Yêu Vương, boss skills, pixel art pipeline → `references/add-enemy-boss.md`
+- New UI, portrait layout, node/label/button factories → `references/ui-portrait.md`
 
-## 5. Cạm bẫy đã biết
+## 5. Known pitfalls
 
-- `MAX_ACTIVE = 5` trong `Game.ts` nhưng README và `CLAUDE.md` ghi 4. **Tin code**, đừng tin tài liệu.
-- `desc` của `SkillDef` phải có đúng `maxLevel` phần tử. `desc[0]` là mô tả khi học mới, `desc[i]` là cái cộng thêm ở cấp `i+1`. Thiếu phần tử thì thẻ lên cấp hiện rỗng, không lỗi.
-- `AtlasData.ts` do `tools/build_art.py` sinh. Sửa tay sẽ mất ở lần build sau.
-- Sprite thiếu trong atlas không crash: `Sprites.has()` trả false và code rơi về hình vẽ bằng `game/Art.ts`. Nghĩa là "chạy được" chưa chắc "hiện đúng hình".
-- `Save.data` được merge với `defaults()`, nên thêm field vào `SaveData` phải thêm cả giá trị mặc định, nếu không save cũ sẽ có `undefined`.
-- Ván đang chơi dở dùng `RUN_KEY` riêng với version `v: 1`. Đổi cấu trúc run-save thì phải tăng version, nếu không người chơi cũ nạp vào sẽ vỡ.
-- Mọi node UI phải `layer = UI_2D`; dùng `mkNode`/`mkGfx` từ `core/UI.ts` thay vì `new Node()` trần.
-- Nhãn nhiều dòng: đo bằng `labelHeight()` sau khi set chữ, không dùng chiều cao ước lượng, vì khung hình đầu tiên Label chưa layout xong.
+- `MAX_ACTIVE = 5` in `Game.ts` but README and `CLAUDE.md` said 4. **Trust the code**, not the docs.
+- `SkillDef.desc` must have exactly `maxLevel` entries. `desc[0]` is the learn text, `desc[i]` is what level `i+1` adds. Missing entries show an empty level-up card, no error.
+- `AtlasData.ts` is generated by `tools/build_art.py`. Hand edits are lost on next build.
+- Missing atlas sprites don't crash: `Sprites.has()` returns false and code falls back to `game/Art.ts` drawings. "Runs" doesn't mean "shows the right image".
+- `Save.data` is merged with `defaults()`, so a new `SaveData` field needs a default too, or old saves get `undefined`.
+- In-progress run uses a separate `RUN_KEY` with version `v: 1`. Changing run-save structure requires bumping the version, or old players' loads break.
+- Every UI node needs `layer = UI_2D`; use `mkNode`/`mkGfx` from `core/UI.ts` instead of bare `new Node()`.
+- Multi-line labels: measure with `labelHeight()` after setting text, not estimated height, since the Label isn't laid out on its first frame.

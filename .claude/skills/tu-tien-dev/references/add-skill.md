@@ -1,51 +1,51 @@
-# Thêm hoặc sửa chiêu thức
+# Add or edit skills
 
-Toàn bộ nằm trong `assets/scripts/game/Skills.ts`. Không cần sửa `Game.ts` cho chiêu thường — `SKILLS` là nguồn duy nhất, `Game.ts` tự lọc theo `chars` và `kind`.
+Registered in `assets/scripts/game/Skills.ts`. Regular skills need no `Game.ts` changes — `SKILLS` is the single source; `Game.ts` filters by `chars` and `kind`.
 
-## Vòng đời một chiêu
+## Skill lifecycle
 
-`SkillDef.make(def)` được gọi khi người chơi học chiêu. Trả về instance `Skill`, `level` bắt đầu bằng 1. Mỗi frame `Game.update` gọi `skill.update(dt, gameApi)`.
+`SkillDef.make(def)` runs when the player learns the skill. Returns a `Skill` instance, `level` starts at 1. Each frame `Game.update` calls `skill.update(dt, gameApi)`.
 
 ```ts
 export class Skill {
     def: SkillDef;
     level = 1;
     timer = 0;
-    /** thời gian hồi chiêu đầy đủ của lần thi triển gần nhất; 0 = chiêu duy trì, HUD không vẽ vòng hồi */
+    /** full cooldown of the last cast; 0 = sustained skill, HUD draws no cooldown arc */
     cd = 0;
     update(dt: number, g: GameApi): void { }
     destroy(): void { }
 }
 ```
 
-`timer` bắt đầu bằng 0 nên chiêu bắn ngay ở frame đầu. Muốn trễ thì tự set `this.timer` trong constructor.
+`timer` starts at 0 so the skill fires on frame one. To delay, set `this.timer` in the constructor.
 
-## `GameApi` — tất cả những gì chiêu được dùng
+## `GameApi` — everything a skill may use
 
-Định nghĩa ở `game/Types.ts`. Chiêu **không** được với vào `Game` trực tiếp; chỉ dùng mặt API này để còn test được và không phá đóng gói.
+Defined in `game/Types.ts`. Skills **must not** reach into `Game` directly; only this API, to stay testable and encapsulated.
 
-| Thành viên | Ý nghĩa |
+| Member | Meaning |
 |---|---|
-| `time`, `px`, `py` | giây đã sống, toạ độ người chơi |
-| `stats` | `PlayerStats` sau khi cộng cảnh giới và bị động |
+| `time`, `px`, `py` | seconds survived, player position |
+| `stats` | `PlayerStats` after realm and passives |
 | `fx` | `Fx` — `spr()`, `particle()`, `add()`, ring, bolt |
-| `projLayer`, `underLayer` | node cha để gắn hình đạn / hình nền |
-| `nearestEnemy(x, y, maxR)` | quái gần nhất **trong màn hình** |
-| `visible(e)` | quái có trong khung hình không |
-| `inReach(e, k?)` | quái có trong vùng tự nhắm không, `k` nới rộng vùng |
-| `enemiesInRadius(x, y, r)` | mảng quái trong bán kính |
-| `randomEnemyNear(x, y, r)` | một quái ngẫu nhiên trong bán kính |
-| `damageEnemy(e, base, kx?, ky?)` | gây sát thương, tự áp `dmgMult`, chí mạng, số nổi, đẩy lùi |
-| `spawnProjectile(spec)` | bắn đạn theo `ProjectileSpec` |
-| `shake(amount)` | rung màn hình |
-| `heal(v)` | hồi máu, chặn trần |
+| `projLayer`, `underLayer` | parent nodes for projectile / ground visuals |
+| `nearestEnemy(x, y, maxR)` | nearest enemy **on screen** |
+| `visible(e)` | enemy is in view |
+| `inReach(e, k?)` | enemy is in auto-aim range, `k` widens it |
+| `enemiesInRadius(x, y, r)` | enemies within radius |
+| `randomEnemyNear(x, y, r)` | one random enemy within radius |
+| `damageEnemy(e, base, kx?, ky?)` | deal damage; applies `dmgMult`, crit, floating number, knockback |
+| `spawnProjectile(spec)` | fire a `ProjectileSpec` |
+| `shake(amount)` | screen shake |
+| `heal(v)` | heal, capped |
 
-Sát thương truyền vào `damageEnemy` là **sát thương gốc**, đừng tự nhân `stats.dmgMult` — sẽ nhân đôi.
+Damage passed to `damageEnemy` is **base damage**; don't multiply by `stats.dmgMult` yourself — it'd double.
 
-## Mẫu chiêu chủ động
+## Active skill template
 
 ```ts
-/** Mô tả một dòng: chiêu làm gì, cảm giác ra sao */
+/** One line: what it does, how it feels */
 class TenChieu extends Skill {
     private col = hex('#9fd8ff');
 
@@ -54,9 +54,9 @@ class TenChieu extends Skill {
         if (this.timer > 0) return;
 
         const lv = this.level;
-        const R = (90 + 8 * (lv - 1)) * g.stats.areaMult;   // phạm vi ăn areaMult
+        const R = (90 + 8 * (lv - 1)) * g.stats.areaMult;   // range uses areaMult
         const t = g.nearestEnemy(g.px, g.py, R + 160);
-        if (!t) { this.timer = 0.15; return; }               // không có mục tiêu: thử lại sớm
+        if (!t) { this.timer = 0.15; return; }               // no target: retry soon
 
         this.timer = this.cd = (2.4 - 0.2 * (lv - 1)) * g.stats.cdMult;
 
@@ -73,17 +73,17 @@ class TenChieu extends Skill {
 }
 ```
 
-Những điểm dễ sai:
+Common mistakes:
 
-- `this.timer = this.cd = ...` — **cả hai**. `timer` là đồng hồ chạy, `cd` là giá trị đầy đủ để HUD vẽ cung hồi chiêu. Quên `cd` thì HUD luôn hiện đầy.
-- Khi không có mục tiêu, đặt `this.timer` ngắn (0.1–0.2), đừng trả về mà không set — chiêu sẽ thử lại mỗi frame gây tốn.
-- Hồi chiêu nhân `g.stats.cdMult` (nhỏ hơn 1 = nhanh hơn). Đừng tự cộng trừ.
-- Phạm vi nhân `g.stats.areaMult`. `KiemKhi` cố ý chỉ ăn 40% (`1 + (areaMult - 1) * 0.4`) để lưỡi chém không phình bằng màn hình — cân nhắc khi chiêu có hình lớn.
-- Chiêu nào cũng phải chịu được `lv` từ 1 đến `maxLevel`, không có ngoại lệ.
+- `this.timer = this.cd = ...` — **both**. `timer` is the running clock, `cd` the full value for the HUD arc. Forget `cd` and the HUD always shows full.
+- With no target, set a short `this.timer` (0.1–0.2); returning without setting retries every frame, wasteful.
+- Cooldown multiplies `g.stats.cdMult` (below 1 = faster). Don't add/subtract.
+- Range multiplies `g.stats.areaMult`. `KiemKhi` intentionally takes only 40% (`1 + (areaMult - 1) * 0.4`) so the slash doesn't grow screen-sized — consider this for big-visual skills.
+- Every skill must handle `lv` from 1 to `maxLevel`, no exceptions.
 
-## Đăng ký vào `SKILLS`
+## Register in `SKILLS`
 
-Thêm vào đúng khu vực (chủ động Kiếm Tu ở đầu, bị động ở cuối file):
+Put it in the right section (Kiếm Tu actives first, passives at the end):
 
 ```ts
 {
@@ -101,20 +101,20 @@ Thêm vào đúng khu vực (chủ động Kiếm Tu ở đầu, bị động �
 },
 ```
 
-- `desc` phải đúng `maxLevel` phần tử. `desc[0]` dùng cho thẻ "chiêu khởi đầu"/"mới lĩnh ngộ", `desc[i]` cho thẻ nâng cấp lên cấp `i+1`.
-- `short` là 2 ký tự hiện trên thanh kỹ năng ở màn dọc. Quá 2 ký tự sẽ tràn.
-- `chars: KT` giới hạn cho Kiếm Tu. Bỏ trống = mọi nhân vật. Alias nhân vật khai báo ngay trước `SKILLS` (`const KT = ['kiem_tu']`).
-- `id` trùng với tên class nhưng không bắt buộc; icon lấy theo `'icon_' + id`.
+- `desc` must have exactly `maxLevel` entries. `desc[0]` is for the "starting skill"/"newly learned" card, `desc[i]` for the upgrade card to level `i+1`.
+- `short` is 2 chars shown on the portrait skill bar. Longer overflows.
+- `chars: KT` restricts to Kiếm Tu. Omit = all characters. Character aliases are declared just before `SKILLS` (`const KT = ['kiem_tu']`).
+- `id` often matches the class name but needn't; icon is looked up as `'icon_' + id`.
 
-Sau khi thêm, kiểm tra chéo:
+Then cross-check:
 
 ```bash
 python3 .claude/skills/tu-tien-dev/scripts/check_project.py
 ```
 
-## Chiêu bị động
+## Passive skills
 
-Rẻ hơn nhiều: chỉ cần một dòng `apply`, không class, không `make`.
+Much cheaper: just an `apply` line, no class, no `make`.
 
 ```ts
 {
@@ -125,30 +125,30 @@ Rẻ hơn nhiều: chỉ cần một dòng `apply`, không class, không `make`.
 },
 ```
 
-`apply(s, lv)` nhận `PlayerStats` và **cấp hiện tại** (không phải cấp vừa lên). `recalcStats()` dựng lại stats từ đầu rồi gọi lại toàn bộ `apply`, nên phải viết dạng **nhân từ gốc**, không cộng dồn vào giá trị đã sửa:
+`apply(s, lv)` gets `PlayerStats` and the **current level** (not the level just gained). `recalcStats()` rebuilds stats from scratch and reruns every `apply`, so write it **relative to base**, not accumulating:
 
 ```ts
-apply: (s, lv) => { s.speed *= 1 + 0.08 * lv; },   // đúng
-// s.speed *= 1.08;                                 // sai: gọi lại sẽ nhân chồng mãi
+apply: (s, lv) => { s.speed *= 1 + 0.08 * lv; },   // right
+// s.speed *= 1.08;                                 // wrong: compounds on every recalc
 ```
 
-Chín chỉ số có thể sửa: `maxHp`, `speed`, `armor`, `dmgMult`, `cdMult`, `areaMult`, `xpMult`, `regen`, `pickup`, `crit`, `projBonus`.
+Editable stats: `maxHp`, `speed`, `armor`, `dmgMult`, `cdMult`, `areaMult`, `xpMult`, `regen`, `pickup`, `crit`, `projBonus`.
 
-## Icon
+## Icons
 
-Thứ tự ưu tiên trong `skillIcon()`:
+Priority in `skillIcon()`:
 
-1. Có `icon_<id>` trong atlas → dùng sprite. Thêm file `art/single/icon_ten_chieu.png` rồi chạy `python3 -I tools/build_art.py`.
-2. Không có → `skillGlyph()` vẽ bằng Graphics theo màu `def.color`. Nếu hình vẽ mặc định (một chấm tròn) không diễn tả được chiêu, thêm một nhánh `else if (id === 'ten_chieu')` trong `skillGlyph`.
+1. `icon_<id>` exists in atlas → sprite. Needs `art/single/icon_ten_chieu.png` + `python3 -I tools/build_art.py` (art is made by the dev, see AGENTS.md).
+2. Otherwise `skillGlyph()` draws with Graphics in `def.color`. If the default glyph (a dot) doesn't fit, add an `else if (id === 'ten_chieu')` branch in `skillGlyph`.
 
-Đừng tạo icon bằng cách hard-code node trong màn hình — luôn đi qua `skillIcon()` để màn chọn, HUD và Luyện Công Trường hiển thị giống nhau.
+Never hard-code icon nodes in a screen — always go through `skillIcon()` so select screen, HUD and Luyện Công Trường look the same.
 
-## Tự động nhận ở đâu
+## Picked up automatically
 
-Thêm vào `SKILLS` là đủ để chiêu xuất hiện ở: thẻ chọn chiêu khởi đầu, thẻ lên cấp, bảng đổi chiêu, thanh kỹ năng HUD, và Luyện Công Trường (`PreviewScreen` tự lọc `kind === 'active'`). Không phải sửa danh sách nào khác.
+Adding to `SKILLS` is enough for the skill to appear in: starting skill cards, level-up cards, swap panel, HUD skill bar, and Luyện Công Trường (`PreviewScreen` filters `kind === 'active'`). No other list to edit.
 
-Giới hạn: `MAX_ACTIVE = 5` chiêu chủ động (không tính Phi Kiếm), `MAX_PASSIVE = 6`. Khi đầy, chiêu mới hiện thẻ ĐỔI CHIÊU thay vì học thẳng.
+Limits: `MAX_ACTIVE = 5` actives (Phi Kiếm excluded), `MAX_PASSIVE = 6`. When full, a new skill shows the ĐỔI CHIÊU (swap) card instead of being learned directly.
 
-## Nếu chiêu là đánh thường
+## Basic attack skills
 
-`startSkills[0]` của nhân vật là chiêu đánh thường, luôn có, không nằm trong giới hạn ô. `chosenActives()` lọc nó ra. Thêm nhân vật mới thì `startSkills` phải có ít nhất một phần tử trỏ tới một `id` thật trong `SKILLS`.
+A character's `startSkills[0]` is its basic attack: always present, outside slot limits. `chosenActives()` filters it out. A new character's `startSkills` needs at least one entry pointing to a real `SKILLS` `id`.

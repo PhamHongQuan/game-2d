@@ -102,6 +102,17 @@ export function phuThrow(g: GameApi, x0: number, y0: number, x1: number, y1: num
         gr.circle(x, y, 12);
         gr.fill();
     }, done);
+    // vệt sáng theo sau lá phù
+    g.fx.add(life, (gr, k) => {
+        const p = Math.min(1, (k * life) / Math.max(0.01, delay));
+        for (let i = 1; i <= 3; i++) {
+            const q = p - i * 0.06;
+            if (q < 0) break;
+            gr.fillColor = g.fx.col(col, 110 - i * 28);
+            gr.circle(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, 5 - i * 1.2);
+            gr.fill();
+        }
+    });
 }
 
 /** mục tiêu có nhiều quái xung quanh nhất trong tầm, ưu tiên gần người chơi khi hoà */

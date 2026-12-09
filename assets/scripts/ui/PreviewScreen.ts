@@ -3,7 +3,7 @@ import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeigh
 import { createCharacter } from '../data/Characters';
 import type { Character } from '../data/Characters';
 import { ULT_GOLD } from '../game/characters/Character';
-import type { UltPreviewInfo } from '../game/characters/Character';
+import type { UltPreviewInfo, StoryPreview } from '../game/characters/Character';
 import { realmPower, auraStyleOf } from '../data/Realms';
 import { BALANCE } from '../data/Balance';
 import { Aura } from '../game/Aura';
@@ -105,9 +105,17 @@ export class PreviewScreen implements GameApi {
     tmp = new Color();
     onClose: () => void;
     portrait = false; // màn dọc
-    skillWrap: Node | null = null; realmWrap: Node | null = null;
+    skillWrap: Node | null = null; realmWrap: Node | null = null; tierWrap: Node | null = null;
     tabBtnsP: Node[] = [];
-    // màn dọc: 2 tab nằm trong khung cắt (vTop..vBot, toạ độ bảng), kéo để cuộn tab đang mở
+    /** tab hệ tầng riêng: tầng đang chọn 0..5 và các nút 1..5 */
+    tier = 0;
+    tierBtns: Node[] = [];
+    tierL: Label = null as any;
+    tierDescL: Label = null as any;
+    /** khung hoạt ảnh đặc trưng của tầng, dựng giữa sân tập khi mở tab hệ tầng */
+    tierPrev: StoryPreview | null = null;
+    tierPrevNode: Node | null = null;
+    // màn dọc: các tab nằm trong khung cắt (vTop..vBot, toạ độ bảng), kéo để cuộn tab đang mở
     clipN: Node | null = null;
     vTop = 0; vBot = 0; scrollBaseX = 0; scrollBaseY = 0;
     scroll = 0; dragging = false; dragStartY = 0; dragPrevY = 0;
@@ -170,7 +178,7 @@ export class PreviewScreen implements GameApi {
         // ---------- bảng điều khiển (bên phải) ----------
         let px0: number, pw: number, L: Node, y: number;
         if (P) {
-            // màn dọc: một khung bảng điều khiển dưới sân tập, chia 2 tab: Công pháp / Aura (cảnh giới)
+            // màn dọc: một khung bảng điều khiển dưới sân tập, chia tab: Công pháp / Cảnh giới / hệ tầng riêng
             const sTop = ay - this.aH / 2 - 14, sBot = -h / 2 + 80;
             pw = w - 24; px0 = -pw / 2;
             panel(mkGfx('Panel', this.root), -pw / 2, sBot, pw, sTop - sBot, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
@@ -188,18 +196,24 @@ export class PreviewScreen implements GameApi {
         const pcx = px0 + pw / 2;
         mkLabel(L, char.name + ' (' + char.title + ')', P ? 14 : 18, WHITE, pcx, y, { bold: true, outline: true, width: P ? pw - 24 : undefined, align: 'center' });
         y -= 34;
-        // 2 tab nằm cùng một hàng ngay dưới tên nhân vật
-        const tw2 = (pw - 24 - 8) / 2;
-        const tabPair = (k: number, text: string, dx: number) => {
-            const on = mkButton(L, text, pcx + dx, y, tw2, 36, '#5a6fa8', () => this.showTab(k), 16);
-            const off = mkButton(L, text, pcx + dx, y, tw2, 36, '#161c2c', () => this.showTab(k), 16);
+        // 2-3 tab nằm cùng một hàng ngay dưới tên nhân vật: Công pháp / Cảnh giới / hệ tầng riêng
+        const track = this.hero.tierTrack;
+        const tabTexts = ['Công pháp', 'Cảnh giới'];
+        if (track) tabTexts.push(track.label);
+        const nTab = tabTexts.length, tabGap = 8;
+        const tw2 = (pw - 24 - tabGap * (nTab - 1)) / nTab;
+        const tabX = (i: number) => pcx - (tw2 * nTab + tabGap * (nTab - 1)) / 2 + tw2 / 2 + i * (tw2 + tabGap);
+        const tabPair = (k: number, text: string) => {
+            const on = mkButton(L, text, tabX(k), y, tw2, 36, '#5a6fa8', () => this.showTab(k), P ? 13 : 15);
+            const off = mkButton(L, text, tabX(k), y, tw2, 36, '#161c2c', () => this.showTab(k), P ? 13 : 15);
             on.getComponentInChildren(Label)!.color = hex('#ffd76a');
             return [on, off];
         };
-        this.tabBtnsP = [...tabPair(0, 'Công pháp', -(tw2 / 2 + 4)), ...tabPair(1, 'Cảnh giới', tw2 / 2 + 4)];
+        this.tabBtnsP = [];
+        for (let k = 0; k < nTab; k++) this.tabBtnsP.push(...tabPair(k, tabTexts[k]));
         y -= 38; // dưới hàng tab, rồi mới đến nội dung
         const contentTop = y;
-        // khung cuộn cho cả 2 màn: màn dọc kéo ngón tay, màn ngang lăn bánh xe chuột (cùng một cột nội dung)
+        // khung cuộn cho mọi tab: màn dọc kéo ngón tay, màn ngang lăn bánh xe chuột (cùng một cột nội dung)
         this.vTop = contentTop + 12; this.vBot = -h / 2 + 86; // đỉnh khung nằm trong khe giữa hàng tab (hoặc tên nhân vật) và nội dung đầu tiên
         const cy = (this.vTop + this.vBot) / 2;
         this.scrollBaseX = -pcx; this.scrollBaseY = -cy; // nội dung dùng toạ độ bảng; khung cắt đặt ở (pcx, cy) nên lùi lại (-pcx, -cy)
@@ -290,7 +304,22 @@ export class PreviewScreen implements GameApi {
         this.realmL = mkLabel(realmWrap, '', 15, WHITE, px0 + 18, y, { anchorX: 0, bold: true });
         // neo mép trên: mô tả dài 2 dòng (Hợp Thể, Đại Thừa, Độ Kiếp...) mọc xuống dưới thay vì đè lên tên cảnh giới
         this.realmDescL = mkLabel(realmWrap, '', 13, rgba(190, 195, 215), px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
-        this.skillWrap = skillWrap; this.realmWrap = realmWrap;
+        // tab hệ tầng riêng: 5 nút tầng + tên và hiệu ứng của tầng đang chọn
+        const tierWrap = mkNode('TabTier', this.clipN!, this.scrollBaseX, this.scrollBaseY);
+        y = contentTop - 34;
+        if (track) {
+            const tw = (pw - 36 - 24) / 5;
+            for (let i = 0; i < track.tiers.length; i++) {
+                const bx = px0 + 18 + tw / 2 + i * (tw + 6);
+                const b = mkButton(tierWrap, '' + (i + 1), bx, y, tw, P ? 38 : 30, '#232b3c', () => this.selectTier(i + 1), 15);
+                b.getComponentInChildren(Label)!.color = ULT_GOLD;
+                this.tierBtns.push(b);
+            }
+            y -= P ? 52 : 40;
+            this.tierL = mkLabel(tierWrap, '', 15, ULT_GOLD, px0 + 18, y, { anchorX: 0, bold: true });
+            this.tierDescL = mkLabel(tierWrap, '', P ? 12 : 13, rgba(190, 195, 215), px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
+        }
+        this.skillWrap = skillWrap; this.realmWrap = realmWrap; this.tierWrap = tierWrap;
         mkButton(this.root, '← Quay lại', pcx, -h / 2 + 46, pw - 36, 44, '#5a3030', () => this.onClose(), 18);
 
         this.selectRealm(0, false);
@@ -298,14 +327,24 @@ export class PreviewScreen implements GameApi {
         this.showTab(0);
     }
 
-    /** 0 = Công pháp, 1 = Cảnh giới */
+    /** 0 = Công pháp, 1 = Cảnh giới, 2 = hệ tầng riêng (nếu nhân vật có) */
     showTab(i: number) {
-        if (!this.skillWrap || !this.realmWrap) return;
+        if (!this.skillWrap || !this.realmWrap || !this.tierWrap) return;
         this.skillWrap.active = i === 0;
         this.realmWrap.active = i === 1;
-        for (let k = 0; k < 2; k++) {
+        this.tierWrap.active = i === 2;
+        const nTab = this.tabBtnsP.length / 2;
+        for (let k = 0; k < nTab; k++) {
             this.tabBtnsP[2 * k].active = k === i;     // nút đang chọn
             this.tabBtnsP[2 * k + 1].active = k !== i; // nút chưa chọn
+        }
+        // đổi tab: dừng hoạt ảnh của tab vừa rời để không lẫn sang tab mới
+        this.clearSkillFx();
+        this.clearTierPrev();
+        if (i === 0) this.rebuildSkills(); // Công pháp: chạy lại đúng chiêu đang chọn
+        else if (i === 2 && this.hero.tierTrack) { // hệ tầng: khung hoạt ảnh đặc trưng của tầng
+            if (this.tier < 1) this.tier = 1;
+            this.showTierPrev();
         }
         this.scroll = 0; // đổi tab thì cuộn về đầu
         this.applyScroll();
@@ -325,7 +364,7 @@ export class PreviewScreen implements GameApi {
 
     /** cuộn tối đa để đáy nội dung vừa chạm đáy khung (0 nếu nội dung ngắn hơn khung) */
     maxScroll(): number {
-        const wrap = this.skillWrap!.active ? this.skillWrap! : this.realmWrap!;
+        const wrap = this.skillWrap!.active ? this.skillWrap! : this.realmWrap!.active ? this.realmWrap! : this.tierWrap!;
         let low = Infinity;
         for (const c of wrap.children) {
             const t = c.getComponent(UITransform);
@@ -344,6 +383,7 @@ export class PreviewScreen implements GameApi {
     applyScroll() {
         this.skillWrap!.setPosition(this.scrollBaseX, this.scrollBaseY + this.scroll);
         this.realmWrap!.setPosition(this.scrollBaseX, this.scrollBaseY + this.scroll);
+        this.tierWrap!.setPosition(this.scrollBaseX, this.scrollBaseY + this.scroll);
         this.drawSelection();
     }
 
@@ -400,6 +440,47 @@ export class PreviewScreen implements GameApi {
     selectLevel(lv: number) {
         this.level = lv;
         this.rebuildSkills();
+    }
+
+    /** chọn tầng hệ riêng (1..5): đổi khung hoạt ảnh đặc trưng của tầng */
+    selectTier(t: number) {
+        const track = this.hero.tierTrack;
+        if (!track) return;
+        this.tier = Math.max(1, Math.min(track.tiers.length, t));
+        this.showTierPrev();
+    }
+
+    /** khung hoạt ảnh đặc trưng của tầng đang chọn, dựng giữa sân tập như bảng lên tầng trong ván */
+    showTierPrev() {
+        this.hero.setPreviewTier(this.tier);
+        this.refreshTier();
+        this.recalcStats();
+        this.clearTierPrev();
+        const clip = this.world.parent;
+        if (!clip) return;
+        const h = this.portrait ? 150 : 170;
+        const box = mkNode('TierPrev', clip, 0, 0, this.aW, h);
+        const prev = this.hero.makeStoryPreview(box, this.aW, h);
+        if (!prev) { box.destroy(); return; }
+        this.tierPrevNode = box;
+        this.tierPrev = prev;
+        this.drawSelection();
+    }
+
+    /** bỏ khung hoạt ảnh của tab hệ tầng */
+    clearTierPrev() {
+        this.tierPrev = null;
+        if (this.tierPrevNode) { this.tierPrevNode.destroy(); this.tierPrevNode = null; }
+    }
+
+    /** tên + hiệu ứng của tầng đang chọn trong tab hệ tầng */
+    refreshTier() {
+        const track = this.hero.tierTrack;
+        if (!track || !this.tierL || !this.tierDescL) return;
+        const it = track.tiers[this.tier - 1];
+        setText(this.tierL, it ? 'Tầng ' + this.tier + ': ' + it.name : 'Chưa lên tầng');
+        this.tierL.color = it ? ULT_GOLD : rgba(190, 195, 215);
+        setText(this.tierDescL, it ? it.desc : '');
     }
 
     selectRealm(k: number, effect: boolean) {
@@ -487,7 +568,8 @@ export class PreviewScreen implements GameApi {
 
     /** điểm nhấn ngoại hình mới có ở cảnh giới k */
 
-    rebuildSkills() {
+    /** dọn hoạt ảnh tab đang xem: chiêu, đạn, hiệu ứng, sát thương nổi; tượng đá về chỗ */
+    clearSkillFx() {
         for (const s of this.skills) s.destroy();
         this.skills.length = 0;
         this.fx.clearAll();
@@ -502,9 +584,14 @@ export class PreviewScreen implements GameApi {
         }
         this.deathDemo = false; this.deathDemoT = 0;
         maDeathQueue.length = 0;
+        this.btQueue.length = 0;
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
         this.stopUlt();
+    }
+
+    rebuildSkills() {
+        this.clearSkillFx();
         const ult = this.isUlt(this.defs[this.sel]);
         // tầng chỉ dùng khi xem Tuyệt Kỹ; chiêu thường xem với nhân vật chưa lên tầng
         this.hero.setPreviewTier(ult ? this.level - 1 : 0);
@@ -567,6 +654,7 @@ export class PreviewScreen implements GameApi {
         mark(this.skillBtns[this.sel]);
         mark(this.lvlBtns[this.level - 1]);
         mark(this.realmBtns[this.realm]);
+        mark(this.tierBtns[this.tier - 1]);
     }
 
     // ---------------- GameApi ----------------
@@ -687,6 +775,8 @@ export class PreviewScreen implements GameApi {
         }
         // như Game: nhân vật tự cập nhật mỗi khung hình, nên hiệu ứng theo tầng tự bật tắt khi đổi tầng
         H.update(dt);
+        // tab hệ tầng: khung hoạt ảnh đặc trưng chạy theo nhịp thật
+        if (this.tierPrev) this.tierPrev.update(realDt);
         if (this.ultT >= 0) {
             if (this.ultT === 0) H.previewCast();
             this.ultT += realDt;

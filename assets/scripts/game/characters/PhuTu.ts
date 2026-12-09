@@ -7,7 +7,7 @@ import type { Enemy, PlayerStats } from '../Types';
 import { FX_CIRCLE, FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
-import type { UltPreviewInfo } from './Character';
+import type { UltPreviewInfo, TierTrack } from './Character';
 
 const KIM = hex('#ffe28a');
 const MOC = hex('#6fe39a');
@@ -64,6 +64,11 @@ export class PhuTu extends Character {
             ],
         },
         loop: 4.9,
+    };
+
+    readonly tierTrack: TierTrack = {
+        label: 'Ngũ Hành Ấn',
+        tiers: AN_NAMES.map((name, i) => ({ name, desc: AN_DESC[i] })),
     };
 
     readonly id = 'phu_tu';
@@ -508,6 +513,14 @@ class PhuPreview implements StoryPreview {
     private sigil: Sprite;
     private ringG: Graphics;
     private markG: Graphics;
+    private hitG: Graphics;
+    private burnT = [0, 0, 0];
+    private freezeT = [0, 0, 0];
+    private knock = [0, 0, 0];
+    private impactT = 0;
+    private impactEl = 0;
+    private impactX = 0;
+    private impactY = 0;
     private burstT = 0;
     private burstX = 0;
     private burstY = 0;
@@ -536,6 +549,7 @@ class PhuPreview implements StoryPreview {
         this.sigil = Sprites.make(parent, Sprites.has('proj_phu') ? 'proj_phu' : 'proj_sword', 26, 26);
         this.sigil.node.angle = -90;
         this.sigil.node.active = false;
+        this.hitG = mkGfx('HitG', parent);
     }
 
     update(dt: number) {
@@ -566,18 +580,66 @@ class PhuPreview implements StoryPreview {
             this.lastHit = cyc;
             this.flash[target] = 0.2;
             this.marks[target] = Math.min(5, this.marks[target] + 1);
+            // tầng 2 lan ấn rộng hơn, tầng 3 đóng băng, tầng 4 thiêu đốt
+            this.impactT = 0.3;
+            this.impactEl = elem;
+            this.impactX = tx;
+            this.impactY = ty;
+            if (this.tier >= 3) this.freezeT[target] = 0.45;
+            if (this.tier >= 4) this.burnT[target] = 1.1;
             if (elem === 4) {
                 this.marks[target] = 0;
                 this.burstT = 0.35;
                 this.burstX = tx;
                 this.burstY = ty;
+                // tầng 5: sóng ngũ hành quy nhất đẩy lùi cả hàng
+                if (this.tier >= 5) for (let i = 0; i < this.knock.length; i++) this.knock[i] = 18;
             }
         }
         for (let i = 0; i < this.foes.length; i++) {
             if (this.flash[i] > 0) this.flash[i] -= dt;
             const f = this.flash[i] > 0;
-            this.c.set(255, f ? 150 : 255, f ? 150 : 255, 255);
+            if (this.knock[i] > 0) {
+                this.knock[i] = Math.max(0, this.knock[i] - dt * 70);
+                this.foes[i].node.setPosition(this.ex[i] + this.knock[i], this.y0 - 4);
+            }
+            if (this.freezeT[i] > 0) {
+                this.freezeT[i] -= dt;
+                this.c.set(150, 225, 255, 255);
+            } else if (this.burnT[i] > 0) {
+                this.burnT[i] -= dt;
+                this.c.set(255, f ? 170 : 235, f ? 120 : 150, 255);
+            } else this.c.set(255, f ? 150 : 255, f ? 150 : 255, 255);
             this.foes[i].color = this.c;
+        }
+        // chớp ấn va chạm + lửa thiêu đốt trên mục tiêu
+        const hg = this.hitG;
+        hg.clear();
+        if (this.impactT > 0) {
+            this.impactT -= dt;
+            const kk = 1 - Math.max(0, this.impactT) / 0.3;
+            const col = ELEM[this.impactEl];
+            const rr = (this.tier >= 2 ? 46 : 30) * (0.5 + kk);
+            hg.lineWidth = 2;
+            hg.strokeColor = rgba(col.r, col.g, col.b, Math.round(210 * (1 - kk)));
+            hg.circle(this.impactX, this.impactY, rr);
+            hg.stroke();
+            for (let i = 0; i < 8; i++) {
+                const a = i * TAU / 8 + kk;
+                hg.fillColor = rgba(col.r, col.g, col.b, Math.round(225 * (1 - kk)));
+                hg.circle(this.impactX + Math.cos(a) * rr, this.impactY + Math.sin(a) * rr * 0.7, 2.5);
+                hg.fill();
+            }
+        }
+        for (let i = 0; i < this.foes.length; i++) {
+            if (this.burnT[i] <= 0) continue;
+            const fx = this.ex[i] + this.knock[i], fy = this.y0 - 4;
+            for (let j = 0; j < 2; j++) {
+                const ph = (this.T * 2 + j * 0.5 + i * 0.3) % 1;
+                hg.fillColor = rgba(255, 150, 60, Math.round(200 * (1 - ph)));
+                hg.circle(fx + Math.sin((ph + i) * 9) * 12, fy + 14 + ph * 26, 2.5 - ph);
+                hg.fill();
+            }
         }
         // vòng ngũ hành quanh nhân vật: số điểm bằng tầng Ấn
         const g = this.ringG;
@@ -598,6 +660,16 @@ class PhuPreview implements StoryPreview {
             g.strokeColor = rgba(255, 215, 106, 220 * (1 - kk));
             g.circle(this.burstX, this.burstY, 18 + kk * 70);
             g.stroke();
+            // tầng 5: Ngũ Hành Quy Nhất loé thêm vòng ngũ sắc
+            if (this.tier >= 5) {
+                g.lineWidth = 2;
+                for (let e2 = 0; e2 < 5; e2++) {
+                    const col = ELEM[e2];
+                    g.strokeColor = rgba(col.r, col.g, col.b, 190 * (1 - kk));
+                    g.circle(this.burstX, this.burstY, 26 + kk * 104 + e2 * 5);
+                    g.stroke();
+                }
+            }
             for (let i = 0; i < 8; i++) {
                 const a = i * TAU / 8 + spin;
                 const col = ELEM[i % 5];

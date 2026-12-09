@@ -122,6 +122,12 @@ export class HanBangPhu extends Skill {
                 g.fx.spr(SPARK, e.x, e.y + 4, 32, 0.2, { tint: this.core });
             }
             g.fx.spr(SHIELD, tx, ty, R * 2, 0.4, { tint: this.col });
+            g.fx.ring(tx, ty, 4, R * 1.15, this.col, 0.5, 2);
+            // mảnh băng loé quanh vòng đóng băng
+            for (let i = 0; i < 8; i++) {
+                const a2 = i * TAU / 8;
+                g.fx.spr(SPARK, tx + Math.cos(a2) * R * 0.8, ty + Math.sin(a2) * R * 0.5, 28, 0.3, { tint: this.core });
+            }
             if (Sprites.has(BANG_PHU_FX[0])) g.fx.spr(BANG_PHU_FX, tx, ty, Math.round(R * 2.2), 0.5, { tint: this.col });
             else g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.35, { tint: this.col, s1: 1.1 });
             g.fx.spr(SMOKE, tx, ty, R * 1.2, 0.6, { tint: new Color(160, 220, 255, 170) });
@@ -151,6 +157,11 @@ export class BatQuaiPhuTran extends Skill {
         this.field = { left: dur, tick: 0, r: R, dmg: 5 + 1.8 * (lv - 1), heal: 0.25 + 0.1 * lv, lv };
         if (Sprites.has(RUNES[0])) g.fx.spr(RUNES, g.px, g.py, Math.round(R * 2), 0.7, { tint: this.col, loop: true, fps: 8, spin: 60 });
         g.fx.ring(g.px, g.py, 8, R, this.core, 0.5, 4);
+        // tám điểm sáng bám vành trận bát quái
+        for (let i = 0; i < 8; i++) {
+            const a = i * TAU / 8;
+            g.fx.spr(SPARK, g.px + Math.cos(a) * R, g.py + Math.sin(a) * R * 0.9, 26, 0.4, { tint: this.core });
+        }
         // vòng trận bám theo người chơi suốt thời gian hiệu lực
         g.fx.add(dur, (gr, k) => {
             const fade = k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1;
@@ -266,6 +277,11 @@ export class ThoPhuTran extends Skill {
         g.fx.spr(SMOKE, t.x - 24, t.y + 6, 70, 0.6, { tint: this.dust });
         g.fx.spr(SMOKE, t.x + 24, t.y + 6, 70, 0.6, { tint: this.dust });
         g.fx.ring(t.x, t.y, 8, t.r, this.core, 0.4, 4);
+        // đá vụn bắn lên theo cột đất
+        for (let i = 0; i < 4; i++) {
+            const a2 = Math.random() * TAU, r2 = Math.random() * t.r * 0.8;
+            g.fx.spr(ROCK, t.x + Math.cos(a2) * r2, t.y + Math.sin(a2) * r2 * 0.5, 38, 0.5);
+        }
         g.fx.burst(t.x, t.y, this.core, 12, 200, 3, 0.5);
         g.shake(2.5);
         Audio.play('impact');
@@ -332,6 +348,8 @@ export class DocPhu extends Skill {
             g.heal(0.9 + 0.25 * (this.level - 1), true);
             g.fx.particle(p.e.x, p.e.y, (g.px - p.e.x) * 1.5, (g.py - p.e.y) * 1.5, 0.35, 2, this.core, 4);
             g.fx.spr(SPARK, p.e.x + (Math.random() - 0.5) * 14, p.e.y + 4, 24, 0.18, { tint: this.col });
+            // bọt độc nổi lên quanh mục tiêu
+            g.fx.particle(p.e.x + (Math.random() - 0.5) * 22, p.e.y + 6, 0, 24 + Math.random() * 16, 0.5, 2.5, this.col, 2);
         }
     }
 
@@ -370,6 +388,12 @@ export class KimQuangBaoPhu extends Skill {
             }
             g.fx.spr(CIRCLE, tx, ty, Math.round(R * 2), 0.4, { tint: this.col, s1: 1.1 });
             g.fx.ring(tx, ty, 6, R, this.core, 0.4, 4);
+            g.fx.ring(tx, ty, 4, R * 1.2, this.col, 0.5, 2);
+            // tia kim quang bắn ra từ vành nổ
+            for (let i = 0; i < 8; i++) {
+                const a2 = i * TAU / 8;
+                g.fx.spr(SPARK, tx + Math.cos(a2) * R, ty + Math.sin(a2) * R * 0.8, 30, 0.28, { tint: this.core });
+            }
             g.fx.flash(tx, ty, R * 0.7, this.core, 0.22);
             g.fx.burst(tx, ty, this.col, 14, 240, 3, 0.5);
             g.shake(2);
@@ -409,6 +433,7 @@ export class VanPhuTePhat extends Skill {
                 g.fx.burst(tx, ty, this.col, 4, 110, 2, 0.32);
             });
         }
+        g.fx.spr('fx_runes_0', g.px, g.py + 8, 84, 0.3, { tint: this.col, spin: 120 });
         g.shake(1.5);
         Audio.play('shoot', 0.7);
     }
@@ -436,6 +461,11 @@ export class ThaiHuPhu extends Skill {
         else g.fx.spr(RUNEBURST, t.x, t.y, Math.round(R * 2), 0.6, { tint: this.col });
         g.fx.spr('fx_runes_0', t.x, t.y, Math.round(R * 1.6), dur, { tint: this.col, spin: 120, loop: true, fps: 8 });
         g.fx.ring(t.x, t.y, 8, R, this.core, 0.5, 4);
+        // tia sáng ở vành vòng xoáy
+        for (let i = 0; i < 8; i++) {
+            const a = i * TAU / 8;
+            g.fx.spr(SPARK, t.x + Math.cos(a) * R, t.y + Math.sin(a) * R * 0.9, 26, 0.35, { tint: this.core });
+        }
         Audio.play('magnet', 0.8);
     }
 

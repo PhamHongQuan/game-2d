@@ -1,156 +1,162 @@
 # Tu Tiên: Vạn Yêu Sinh Tồn — Agent Guide
 
-File này dùng chung cho mọi agent: Claude Code, OpenCode, Codex… `CLAUDE.md` chỉ import file này.
+Shared by all agents: Claude Code, OpenCode, Codex… `CLAUDE.md` only imports this file.
 
-Game 2D survivors chủ đề tu tiên, **Cocos Creator 3.8 (TypeScript)**.
-Toàn bộ UI dựng bằng code, project chỉ có **1 scene + 1 script gốc** (`GameRoot.ts` gắn Canvas).
+2D survivors game with a cultivation theme, **Cocos Creator 3.8 (TypeScript)**.
+All UI is built in code; the project has only **1 scene + 1 root script** (`GameRoot.ts` on the Canvas).
 
-## Cấu trúc
+## Structure
 
 ```
 assets/scripts/
-  GameRoot.ts           điều hướng màn hình (menu → game → kết quả)
-  core/UI.ts            factory cho node, label, nút, màu
-  core/Save.ts          localStorage: vàng, nhân vật, kỷ lục
-  core/SpatialGrid.ts   lưới va chạm cho quái
-  core/Audio.ts         âm thanh
-  data/Balance.ts       ★ toàn bộ thông số cân bằng
-  data/Realms.ts        9 cảnh giới × 5 tầng, aura, ngoại hình
-  data/Enemies.ts       định nghĩa quái, Yêu Vương, chiêu boss
-  data/Characters.ts    danh sách nhân vật chọn được
-  data/AtlasData.ts     dữ liệu atlas sinh tự động, KHÔNG đọc
+  GameRoot.ts           screen navigation (menu → game → results)
+  core/UI.ts            factories for nodes, labels, buttons, colors
+  core/Save.ts          localStorage: gold, characters, records
+  core/SpatialGrid.ts   collision grid for enemies
+  core/Audio.ts         sound
+  data/Balance.ts       ★ all balance numbers
+  data/Realms.ts        9 realms × 5 stages, aura, appearance
+  data/Enemies.ts       enemy defs, Yêu Vương bosses, boss skills
+  data/Characters.ts    selectable characters
+  data/AtlasData.ts     auto-generated atlas data, DO NOT read
   game/Types.ts         Enemy, Projectile, PlayerStats, GameApi
-  game/Game.ts          lõi ván chơi: field, constructor, update, player, spawn quái,
-                        di chuyển quái, damage, đạn, vật phẩm, input, pause, kết thúc
-  game/GameShared.ts    hằng số + kiểu dùng chung của Game*.ts
-  game/GameBoss.ts      Yêu Vương, Tâm Ma, Thiên Kiếp, đấu trường, cốt truyện, Thú Triều
-  game/GameDeath.ts     quái chết, cảnh Tâm Ma tan biến, thanh máu boss
-  game/GameWorld.ts     camera, nền đất, cây cối, trang trí
-  game/GameHud.ts       HUD, thanh kỹ năng, hồi chiêu, joystick
-  game/GameCards.ts     thẻ công pháp lên cấp, đổi chiêu
-  game/GameSave.ts      lưu / tải ván
-  game/Skills.ts        ★ bảng SKILLS: tên, mô tả, số cấp, chiêu thuộc nhân vật nào
-  game/SkillBase.ts     class Skill gốc, SkillDef, icon chiêu, hàm chọn mục tiêu dùng chung
-  game/SkillsKiem.ts    logic chiêu Kiếm Tu
-  game/SkillsPhu.ts     logic chiêu Phù Tu
-  game/SkillsMa.ts      logic chiêu Ma Tu
-  game/characters/      Character.ts gốc + KiemTu / PhuTu / MaTu; mỗi lớp tự khai báo Tuyệt Kỹ, cả `ultPreview`.
-                        Nhân vật chỉ dùng `CharHost`, không dùng thẳng Game, để Luyện Công Trường chạy chung code
-  game/Breakthrough.ts  hiệu ứng đột phá cảnh giới
-  game/Aura.ts Avatar.ts Fx.ts Sprites.ts Art.ts   hình ảnh, aura, hiệu ứng
-  game/World.ts Obstacles.ts Ambient.ts            sinh bản đồ, vật cản, môi trường
-  ui/PreviewScreen.ts   Luyện Công Trường: xem trước chiêu, cảnh giới
-  ui/PreviewUlt.ts      PreviewHost: sân tập đóng vai Game để chạy Tuyệt Kỹ thật của nhân vật
+  game/Game.ts          run core: fields, constructor, update, player, enemy spawn,
+                        enemy movement, damage, projectiles, pickups, input, pause, game over
+  game/GameShared.ts    constants + types shared by Game*.ts
+  game/GameBoss.ts      Yêu Vương, Tâm Ma, Thiên Kiếp, arena, story, Thú Triều
+  game/GameDeath.ts     enemy death, Tâm Ma dissolve scene, boss HP bar
+  game/GameWorld.ts     camera, ground, trees, decoration
+  game/GameHud.ts       HUD, skill bar, cooldowns, joystick
+  game/GameCards.ts     level-up cards, skill swap
+  game/GameSave.ts      save / load run
+  game/Skills.ts        ★ SKILLS table: name, desc, max level, which character owns it
+  game/SkillBase.ts     base Skill class, SkillDef, skill icons, shared targeting helpers
+  game/SkillsKiem.ts    Kiếm Tu skill logic
+  game/SkillsPhu.ts     Phù Tu skill logic
+  game/SkillsMa.ts      Ma Tu skill logic
+  game/characters/      base Character.ts + KiemTu / PhuTu / MaTu; each class declares its own Tuyệt Kỹ (ult), incl. `ultPreview`.
+                        Characters use only `CharHost`, never Game directly, so Luyện Công Trường runs the same code
+  game/Breakthrough.ts  realm breakthrough effect
+  game/Aura.ts Avatar.ts Fx.ts Sprites.ts Art.ts   visuals, aura, effects
+  game/World.ts Obstacles.ts Ambient.ts            map gen, obstacles, ambience
+  ui/PreviewScreen.ts   Luyện Công Trường (training ground): skill and realm preview
+  ui/PreviewUlt.ts      PreviewHost: training ground posing as Game to run real character ults
   ui/                   SelectScreen, CodexScreen, DexScreen, LoadingScreen
-art/                    spritesheet nguồn & atlas
-  actors/               sheet nhân vật/quái 4 hướng × 4 bước
-  aura/                 aura cảnh giới + hình đột phá
-  boss/                 Yêu Vương sheet (nạp runtime)
-  single/               hình đơn: icon, fx, proj, tư thế nhân vật
-  strips/               dải hoạt ảnh ngang
-  src/                  ảnh gốc AI / reference, không dùng trong build
+art/                    source spritesheets & atlas
+  actors/               character/enemy sheets, 4 directions × 4 steps
+  aura/                 realm auras + breakthrough images
+  boss/                 Yêu Vương sheets (loaded at runtime)
+  single/               single images: icons, fx, proj, character poses
+  strips/               horizontal animation strips
+  src/                  AI originals / references, not in build
 tools/                  build_art.py, generate scripts
 ```
 
-## Quy tắc bắt buộc
+## Mandatory rules
 
-### UI text — không dùng ngoặc ()
-Mọi chuỗi hiển thị trong game (label, mô tả, tag) **không được có chú thích trong ngoặc `(...)`**.
-Viết gọn thành câu/cụm bình thường. Ngoặc trong code logic thì không ảnh hưởng.
+### UI text — no parentheses
+No displayed string in the game (labels, descriptions, tags) may contain parenthetical notes `(...)`.
+Write it as a plain phrase/sentence. Parentheses in code logic are fine.
 
-### Mobile vs PC — tách nhánh portrait
-Mọi chỉnh UI cho điện thoại (màn hình dọc) phải nằm trong nhánh `this.portrait` / `h > w`.
-Layout PC web (ngang) giữ nguyên từng pixel — tuyệt đối không ảnh hưởng.
-Dùng ternary `P ? mobileValue : pcValue` hoặc `if (P) { ... }`, giữ nhánh landscape = giá trị cũ.
+### Mobile vs PC — portrait branch
+All phone (portrait) UI changes must live inside the `this.portrait` / `h > w` branch.
+PC web (landscape) layout must stay pixel-identical.
+Use ternary `P ? mobileValue : pcValue` or `if (P) { ... }`; the landscape branch keeps the old value.
 
-### Đọc code tiết kiệm
-- Không Read nguyên file > 500 dòng (`Game.ts`, `PreviewScreen.ts`, `KiemTu.ts`…). Dùng `grep -n` tìm hàm rồi Read theo `offset`/`limit`.
-- Tra bản đồ ở mục Cấu trúc trước khi tìm kiếm rộng.
+### Do not create heavy assets
+Agents **must not generate** images, spritesheets, atlases, sounds, music, video, fonts or other binary assets
+(including via `tools/build_art.py`, image/audio generation APIs, or drawing pixels in code to export files).
+When a request needs new assets: use existing ones or a code fallback (e.g. `Art.cultivator` when a sprite is missing),
+then **tell the dev** what to make by hand: file name, path under `art/...`, size, frames/directions, content description.
 
-### Class lớn tách nhiều file
-Class `Game` chia ra `game/Game*.ts`. Mỗi file export một object method nhận `this: Game`,
-khai báo kiểu qua `declare module './Game' { interface Game {...} }`, rồi gộp vào prototype ở cuối file gốc.
-Thêm method vào nhóm nào thì thêm cả chữ ký vào `interface` của file đó. Field của class để public, không dùng `private`.
-File nhóm không import giá trị từ file gốc, chỉ `import type`, để tránh vòng import.
+### Read code sparingly
+- Never Read a whole file > 500 lines (`Game.ts`, `PreviewScreen.ts`, `KiemTu.ts`…). `grep -n` the function, then Read with `offset`/`limit`.
+- Check the Structure map before searching broadly.
+
+### Large classes split across files
+Class `Game` is split into `game/Game*.ts`. Each file exports an object of methods taking `this: Game`,
+declares types via `declare module './Game' { interface Game {...} }`, and is merged into the prototype at the end of the root file.
+When adding a method to a group, add its signature to that file's `interface` too. Class fields are public, no `private`.
+Group files never import values from the root file, only `import type`, to avoid import cycles.
 
 ### Code style
-- TypeScript, không dùng `any` trừ khi bắt buộc bởi Cocos API.
-- Không tạo file mới nếu có thể thêm vào file có sẵn, trừ khi file đã quá ~1500 dòng thì tách theo nhóm chức năng.
-- Không thêm dependency — project chỉ dùng Cocos Creator built-in.
-- Comment tối thiểu, chỉ khi WHY không rõ ràng.
+- TypeScript, no `any` unless forced by the Cocos API.
+- Don't create new files if an existing one fits, unless it's over ~1500 lines; then split by feature group.
+- No dependencies — Cocos Creator built-ins only.
+- Minimal comments, only when the WHY isn't obvious.
 
-## Quy trình làm một yêu cầu
+## Workflow per request
 
-1. Tra bản đồ ở mục Cấu trúc để biết file nào cần đụng. Không đọc lan sang file khác nếu chưa cần.
-2. `grep -n "tênHàm" file` rồi chỉ đọc đoạn quanh dòng đó.
-3. Sửa ít nhất có thể, giữ nguyên style xung quanh. Không đổi tên, không dọn code ngoài phạm vi yêu cầu.
-4. Chạy `sh tools/check.sh`. Phải in `OK` mới coi là xong; có lỗi thì sửa rồi chạy lại.
-5. Báo lại: đã sửa file nào, vì sao, và điều gì chưa kiểm tra được vì phải chạy trong Cocos.
+1. Use the Structure map to find files to touch. Don't wander into other files unless needed.
+2. `grep -n "functionName" file`, then read only around that line.
+3. Change as little as possible, match surrounding style. No renames, no cleanup outside scope.
+4. Run `sh tools/check.sh`. It must print `OK`; on errors fix and rerun.
+5. Report: files changed, why, and what couldn't be verified because it needs Cocos.
 
-Không được: tạo `package.json` dependency, chạy `npm install`, sửa `library/`, `temp/`, `*.meta`, `assets/*.scene`.
+Never: add `package.json` dependencies, run `npm install`, edit `library/`, `temp/`, `*.meta`, `assets/*.scene`.
 
-## Công thức thường gặp
+## Common recipes
 
-### Thêm chiêu chủ động
-1. Viết class trong `game/SkillsKiem.ts`, `SkillsPhu.ts` hoặc `SkillsMa.ts`, theo mẫu:
+### Add an active skill
+1. Write a class in `game/SkillsKiem.ts`, `SkillsPhu.ts` or `SkillsMa.ts`:
    ```ts
    export class TenChieu extends Skill {
        update(dt: number, g: GameApi) {
            this.timer -= dt;
            if (this.timer > 0) return;
            const t = g.nearestEnemy(g.px, g.py, 520);
-           if (!t) { this.timer = 0.15; return; }        // chưa có mục tiêu: thử lại sớm
-           this.timer = this.cd = 3.0 * g.stats.cdMult;  // hồi chiêu, nhân cdMult
+           if (!t) { this.timer = 0.15; return; }        // no target: retry soon
+           this.timer = this.cd = 3.0 * g.stats.cdMult;  // cooldown, times cdMult
            for (const e of g.enemiesInRadius(t.x, t.y, 80 * g.stats.areaMult)) g.damageEnemy(e, 20 + 8 * (this.level - 1));
            g.fx.ring(t.x, t.y, 10, 80, new Color(255, 200, 120, 255), 0.4, 4);
            Audio.play('impact');
        }
    }
    ```
-   Chỉ gọi những gì có trong `GameApi` ở `game/Types.ts`. Hằng số hiệu ứng lấy từ `SkillBase.ts` hoặc `Fx.ts`.
-2. Import class đó vào `game/Skills.ts` và thêm một mục vào mảng `SKILLS`:
-   `id`, `name`, `short` 2 chữ, `kind: 'active'`, `maxLevel: 6`, `color`, `chars: KT | PT | MT`,
-   `desc` gồm 6 câu: câu 0 mô tả khi học, câu i là cấp i+1 được thêm gì; `make: (d) => new TenChieu(d)`.
-3. Mô tả không dùng ngoặc `()`.
+   Only call what `GameApi` in `game/Types.ts` exposes. Effect constants come from `SkillBase.ts` or `Fx.ts`.
+2. Import the class in `game/Skills.ts` and add an entry to `SKILLS`:
+   `id`, `name`, `short` (2 chars), `kind: 'active'`, `maxLevel: 6`, `color`, `chars: KT | PT | MT`,
+   `desc` with 6 lines: line 0 describes learning it, line i is what level i+1 adds; `make: (d) => new TenChieu(d)`.
+3. Descriptions use no parentheses.
 
-### Thêm chiêu bị động
-Chỉ thêm mục vào `SKILLS` với `kind: 'passive'` và `apply: (s, lv) => { s.crit += 0.05 * lv; }`. Các field của `s` xem `PlayerStats` trong `game/Types.ts`.
+### Add a passive skill
+Just add a `SKILLS` entry with `kind: 'passive'` and `apply: (s, lv) => { s.crit += 0.05 * lv; }`. Fields of `s`: see `PlayerStats` in `game/Types.ts`.
 
-### Thêm nhân vật
-1. `game/characters/TenNhanVat.ts`: lớp con của `Character`, copy khung từ `PhuTu.ts`. Nhân vật chỉ dùng `this.g` kiểu `CharHost`, không import `Game`.
-2. Thêm lớp vào `CLASSES` trong `data/Characters.ts`.
-3. Chiêu riêng: file `game/SkillsTen.ts` + mục trong `SKILLS` với `chars` là id nhân vật.
-4. Tuyệt Kỹ: bật `hasUlt`, cài `beginUlt`/`updateUlt`/`stopUlt`, khai báo `ultPreview`, `setPreviewTier`.
-5. Aura riêng: thêm kiểu vào `AuraStyle` và `auraStyleOf` trong `data/Realms.ts`, và trong `Avatar.ts`.
-6. Sprite nhân vật trong atlas tên `char_<id>`; chưa có thì `Avatar.create` trả null và game tự vẽ bằng `Art.cultivator`.
+### Add a character
+1. `game/characters/Name.ts`: subclass of `Character`, copy the skeleton from `PhuTu.ts`. Characters only use `this.g` typed `CharHost`, never import `Game`.
+2. Add the class to `CLASSES` in `data/Characters.ts`.
+3. Own skills: file `game/SkillsName.ts` + `SKILLS` entries with `chars` = character id.
+4. Ult (Tuyệt Kỹ): enable `hasUlt`, implement `beginUlt`/`updateUlt`/`stopUlt`, declare `ultPreview`, `setPreviewTier`.
+5. Own aura: add the style to `AuraStyle` and `auraStyleOf` in `data/Realms.ts`, and in `Avatar.ts`.
+6. Character sprite in atlas is named `char_<id>`; if missing, `Avatar.create` returns null and the game draws with `Art.cultivator`.
 
-### Thêm method vào Game
-Chọn file `game/Game*.ts` đúng nhóm, thêm method `ten(this: Game, ...): KieuTraVe { }` vào object export,
-và thêm chữ ký `ten(...): KieuTraVe;` vào `interface Game` trong `declare module` đầu file đó. Bắt buộc ghi kiểu trả về.
-Nếu nhân vật cần gọi method đó: thêm vào `CharHost` trong `characters/Character.ts`, và vào `ui/PreviewUlt.ts`.
+### Add a method to Game
+Pick the right `game/Game*.ts` group, add `name(this: Game, ...): ReturnType { }` to the exported object,
+and add the signature `name(...): ReturnType;` to `interface Game` in that file's `declare module`. Return type is mandatory.
+If characters need it: add it to `CharHost` in `characters/Character.ts` and to `ui/PreviewUlt.ts`.
 
-### Chỉnh cân bằng
-Số liệu chung ở `data/Balance.ts`, quái ở `data/Enemies.ts`, chiêu nằm thẳng trong class chiêu.
+### Balance tuning
+Shared numbers in `data/Balance.ts`, enemies in `data/Enemies.ts`, skill numbers inside the skill class.
 
 ## Engine: Cocos Creator 3.8
 
-- Node tree dựng runtime bằng `new Node()` + `addComponent()`.
-- UI dùng `UITransform`, `Label`, `Sprite`, `Button`, `Layout`, `ScrollView`.
-- Coordinate: UI dùng anchor + position relative to parent.
-- Tween: `import { tween } from 'cc'` — không cần thư viện animation ngoài.
-- Input: `input.on(Input.EventType.TOUCH_START, ...)` hoặc `Button` component.
-- Hẹn giờ: `Game`, `PreviewScreen`, nhân vật, chiêu **không phải Component**, nên KHÔNG có `this.schedule()` / `this.scheduleOnce()`.
-  Trong Game dùng `this.after(fn, giây)`; nơi khác dùng `tween(node).delay(t).call(fn).start()` hoặc đếm giờ trong `update`.
+- Node tree built at runtime with `new Node()` + `addComponent()`.
+- UI uses `UITransform`, `Label`, `Sprite`, `Button`, `Layout`, `ScrollView`.
+- Coordinates: UI uses anchor + position relative to parent.
+- Tween: `import { tween } from 'cc'` — no external animation lib.
+- Input: `input.on(Input.EventType.TOUCH_START, ...)` or `Button` component.
+- Timers: `Game`, `PreviewScreen`, characters and skills are **not Components**, so there is NO `this.schedule()` / `this.scheduleOnce()`.
+  In Game use `this.after(fn, seconds)`; elsewhere `tween(node).delay(t).call(fn).start()` or count time in `update`.
 
-## Skills đã cài
+## Installed skills
 
 - **open-game-skills** (`.claude/skills/`) — game development patterns, sprite pipeline, gameplay systems
 - **cocos-creator** (`.agents/skills/`) — Cocos Creator API reference, best practices, troubleshooting
 
 ## Gameplay context
 
-- 9 cảnh giới (Luyện Khí → Độ Kiếp), mỗi cảnh giới 5 tầng
-- Mỗi nhân vật có đánh thường + tối đa 5 chiêu chủ động + 6 bị động, và một Tuyệt Kỹ
-- Bản đồ 4 vùng ngẫu nhiên, có sông hồ chắn đường
-- Yêu thú, tinh anh, Thú Triều, Yêu Vương boss, Thiên Kiếp endgame
-- Đột phá cảnh giới: hồi máu, tăng stat, hiệu ứng sóng linh lực + thiên lôi + aura mới
+- 9 realms (Luyện Khí → Độ Kiếp), 5 stages each
+- Each character has a basic attack + up to 5 active and 6 passive skills, and one Tuyệt Kỹ (ult)
+- Map has 4 random regions, rivers/lakes block movement
+- Yêu thú (beasts), elites, Thú Triều (beast tide), Yêu Vương bosses, Thiên Kiếp endgame
+- Realm breakthrough: heal, stat boost, spirit wave + heavenly lightning + new aura
