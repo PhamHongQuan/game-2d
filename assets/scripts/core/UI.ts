@@ -1,6 +1,8 @@
 import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3 } from 'cc';
 import { Audio } from './Audio';
 
+export const TAU = Math.PI * 2;
+
 export const UI_LAYER = Layers.Enum.UI_2D;
 export const WHITE = new Color(255, 255, 255, 255);
 

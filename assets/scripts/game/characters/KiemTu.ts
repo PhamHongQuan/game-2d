@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
+import { TAU, mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { REALMS } from '../../data/Realms';
@@ -7,8 +7,8 @@ import { Sprites } from '../Sprites';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK } from '../Fx';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
+import type { UltPreviewInfo } from './Character';
 
-const TAU = Math.PI * 2;
 // Kiếm Đạo: điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
 const KIEM_DAO_AT = [25, 70, 140, 260, 450]; // số quái hạ bằng Phi Kiếm cần để lên tầng 1..5
@@ -41,6 +41,22 @@ interface UltCast {
 }
 
 export class KiemTu extends Character {
+    /** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Kiếm Tu; nút cấp 1..6 = Kiếm Đạo tầng 0..5 */
+    readonly ultPreview: UltPreviewInfo = {
+        def: {
+            id: 'ult_thien_kiem', name: 'Thiên Kiếm Phá Không', short: 'TK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
+            desc: [
+                'Tuyệt Kỹ riêng của Kiếm Tu. Thanh Tuyệt Kỹ tự hồi theo thời gian; diệt yêu thú rút ngắn thêm, Yêu Vương góp nhiều hơn nhưng mỗi lượt chỉ giảm tối đa 25%. Đầy thì nhấn Space hoặc nút tròn để thi triển. Vạn kiếm mưa xuống khắp màn hình, rồi cự kiếm giáng vào kẻ địch mạnh nhất, sóng xung kích quét mọi kẻ địch trong tầm nhìn. Bất tử khi đang thi triển.',
+                'Tầng 1 (Kiếm Khí): 90 thanh kiếm rơi',
+                'Tầng 2 (Kiếm Ý): 120 thanh kiếm rơi',
+                'Tầng 3 (Kiếm Thế): 150 thanh kiếm rơi',
+                'Tầng 4 (Kiếm Tâm): 180 thanh kiếm rơi',
+                'Tầng 5 (Nhân Kiếm Hợp Nhất): 210 thanh kiếm rơi, hồi nhanh hơn 15%, thêm 4 cự kiếm phụ nổ quanh tâm',
+            ],
+        },
+        loop: 5.6,
+    };
+
     readonly id = 'kiem_tu';
     readonly name = 'Lý Kiếm Phong';
     readonly title = 'Kiếm tu Thanh Vân Kiếm Tông';
@@ -346,6 +362,7 @@ export class KiemTu extends Character {
     // Tuyệt Kỹ: Thiên Kiếm Phá Không
     // =====================================================================
     get hasUlt() { return true; }
+    setPreviewTier(t: number) { this.tier = t; }
     get casting() { return this.cast !== null; }
     get ultColor() { return KIEM_COL; }
 

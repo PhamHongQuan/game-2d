@@ -1,5 +1,5 @@
 import { Node, Graphics, Color } from 'cc';
-import { mkNode, rgba } from '../core/UI';
+import { TAU, mkNode, rgba } from '../core/UI';
 import { Sprites } from '../game/Sprites';
 
 interface Star { x: number; y: number; s: number; ph: number; }
@@ -7,7 +7,6 @@ interface Cloud { x: number; y: number; w: number; h: number; v: number; a: numb
 interface Crane { x: number; y: number; v: number; s: number; ph: number; }
 interface Streak { x: number; y: number; vx: number; vy: number; t: number; }
 
-const TAU = Math.PI * 2;
 
 /** số ngẫu nhiên cố định theo chỉ số (cảnh nền giống nhau mỗi lần mở) */
 function rnd(i: number): number {

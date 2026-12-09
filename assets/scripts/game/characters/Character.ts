@@ -1,13 +1,14 @@
 import { Node, Graphics, Color, Label, EventTouch } from 'cc';
-import { mkNode, mkGfx, mkLabel, rgba, setText, arcPath, WHITE } from '../../core/UI';
+import { TAU, mkNode, mkGfx, mkLabel, rgba, setText, arcPath, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { Sprites } from '../Sprites';
 import { maxLevelOf } from '../../data/Realms';
 import type { Realm } from '../../data/Realms';
-import type { Game } from '../Game';
-import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
+import type { Avatar } from '../Avatar';
+import type { StoryId } from '../GameShared';
+import type { Enemy, GameApi, PlayerStats, Projectile, ProjectileSpec } from '../Types';
+import type { SkillDef } from '../SkillBase';
 
-const TAU = Math.PI * 2;
 /** diệt quái góp tối đa 25% thanh Tuyệt Kỹ mỗi lượt, phần còn lại hồi theo thời gian */
 const ULT_KILL_CAP = 0.25;
 export const ULT_GOLD = new Color(255, 236, 160, 255);
@@ -17,6 +18,39 @@ export type WeaponKind = 'sword' | 'talisman';
 
 /** nội dung bảng thông báo riêng của nhân vật (vd. lên tầng Kiếm Đạo) */
 export interface HeroStory { title: string; lines: string[]; color: Color; btn: string; }
+
+/**
+ * Những gì nhân vật được dùng từ nơi chứa nó: Game trong trận, hoặc sân tập của Luyện Công Trường.
+ * w, h, hud là khung màn hình chứa nhân vật; người chơi luôn ở giữa khung.
+ */
+export interface CharHost extends GameApi {
+    w: number;
+    h: number;
+    portrait: boolean;
+    readonly zoom: number;
+    hud: Node;
+    world: Node;
+    playerLayer: Node;
+    playerNode: Node;
+    avatar: Avatar | null;
+    iframe: number;
+    playerDir: number;
+    hp: number;
+    realm: number;
+    enemies: Enemy[];
+    state: string;
+    /** khác null khi đang diễn cảnh Tâm Ma chết */
+    dying: object | null;
+    screenFlash(t: number, r: number, g: number, b: number): void;
+    floatText(x: number, y: number, s: string, color: Color, size: number): void;
+    recalcStats(): void;
+    clearForCinematic(): void;
+    clearHostileShots(): void;
+    openStory(id: StoryId): void;
+}
+
+/** Tuyệt Kỹ trong Luyện Công Trường: mục giả trong lưới chiêu và nhịp diễn lặp */
+export interface UltPreviewInfo { def: SkillDef; /** giây một vòng diễn lặp, tính cả quãng nghỉ */ loop: number; }
 
 /** khung hoạt ảnh xem trước nằm trong bảng thông báo */
 export interface StoryPreview { update(dt: number): void; }
@@ -59,9 +93,9 @@ export abstract class Character {
     get maxLevel(): number { return maxLevelOf(this.realms); }
 
     /** ván đang chơi; chỉ có sau attach() */
-    protected g: Game = null as any;
+    protected g: CharHost = null as any;
 
-    attach(g: Game) { this.g = g; }
+    attach(g: CharHost) { this.g = g; }
 
     // ---------------- chỉ số & chiến đấu ----------------
     /** chỉnh chỉ số gốc, gọi trước khi cộng bị động */
@@ -116,6 +150,8 @@ export abstract class Character {
     // Tuyệt Kỹ
     // =====================================================================
     get hasUlt(): boolean { return false; }
+    /** dữ liệu Tuyệt Kỹ cho Luyện Công Trường, null = không có */
+    readonly ultPreview: UltPreviewInfo | null = null;
     /** đang thi triển: Game đứng yên nhân vật, hoãn lên cấp và bảng thông báo */
     get casting(): boolean { return false; }
     /** màu thanh nộ và quả cầu trên nút */
@@ -131,6 +167,17 @@ export abstract class Character {
     updateUlt(_dt: number): void { }
     /** dừng ngay, dọn node; gọi được cả khi không thi triển */
     stopUlt(): void { }
+
+    // ---- Luyện Công Trường: diễn Tuyệt Kỹ thật trên sân tập ----
+    /** đặt tầng ảnh hưởng tới Tuyệt Kỹ, 0..5 */
+    setPreviewTier(_t: number): void { }
+    /** thi triển ngay, không cần thanh nộ đầy */
+    previewCast(): void {
+        this.ult = 1;
+        this.castUlt();
+    }
+    /** dừng mọi hiệu ứng Tuyệt Kỹ còn lại để diễn vòng mới */
+    resetPreview(): void { this.stopUlt(); }
 
     /** thanh Tuyệt Kỹ 0..1 */
     protected ult = 0;

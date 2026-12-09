@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
+import { TAU, mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { MA_REALMS } from '../../data/Realms';
 import { Sprites } from '../Sprites';
@@ -7,8 +7,8 @@ import { FX_RUNEBURST, drawQiGather } from '../Fx';
 import { maDeathQueue, maSkillFx } from '../Skills';
 import type { Enemy, PlayerStats } from '../Types';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
+import type { UltPreviewInfo } from './Character';
 
-const TAU = Math.PI * 2;
 const MA_COL = hex('#cc3355');
 const MA_LIGHT = hex('#e0a0c0');
 const BLACK = new Color(0, 0, 0, 255);
@@ -42,6 +42,22 @@ interface UltCast {
 const ease01 = (k: number) => k * k * (3 - 2 * k);
 
 export class MaTu extends Character {
+    /** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Ma Tu; nút cấp 1..6 = tầng Ma Đạo 0..5 */
+    readonly ultPreview: UltPreviewInfo = {
+        def: {
+            id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
+            desc: [
+                'Tuyệt Kỹ riêng của Ma Tu. Nhập ma hồi đầy sinh lực rồi hóa ma: sóng ma khí đẩy lùi và gây sát thương quanh thân, giữ chân thân ma 14 giây, sát thương +40%, tốc độ +18%, tầm đánh +30%, giáp +2, hồi 0.8 sinh lực mỗi giây. Bất tử khi biến hình.',
+                'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +50%, tốc độ +21%, tầm đánh +35%, giáp +3, hồi 1.2 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +60%, tốc độ +23%, tầm đánh +40%, giáp +4, hồi 1.6 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +70%, tốc độ +26%, tầm đánh +45%, giáp +5, hồi 2.0 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +80%, tốc độ +28%, tầm đánh +50%, giáp +6, hồi 2.4 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +90%, tốc độ +31%, tầm đánh +55%, giáp +7, hồi 2.8 sinh lực mỗi giây, thân ma lớn nhất.',
+            ],
+        },
+        loop: 7.0,
+    };
+
     readonly id = 'ma_tu';
     readonly name = 'Trần Huyết Vô';
     readonly title = 'Ma tu Huyết Hồn Tông';
@@ -364,6 +380,11 @@ export class MaTu extends Character {
     // Tuyệt Kỹ: Nhập Ma -> Hóa Ma -> giữ chân thân ma, mạnh dần theo tầng
     // =====================================================================
     get hasUlt() { return true; }
+    setPreviewTier(t: number) { this.tier = t; }
+    resetPreview() {
+        this.stopUlt();
+        this.endForm();
+    }
     get casting() { return this.cast !== null; }
     get ultColor() { return MA_COL; }
 

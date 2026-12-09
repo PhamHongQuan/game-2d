@@ -1,5 +1,5 @@
 import { Node, Sprite, Color, Graphics, Label } from 'cc';
-import { mkGfx, mkLabel, hex, WHITE, rgba, panel, setText, labelWidth, lighten } from '../../core/UI';
+import { TAU, mkGfx, mkLabel, hex, WHITE, rgba, panel, setText, labelWidth, lighten } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { PHU_REALMS } from '../../data/Realms';
@@ -7,8 +7,8 @@ import type { Enemy, PlayerStats } from '../Types';
 import { FX_CIRCLE, FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
 import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
+import type { UltPreviewInfo } from './Character';
 
-const TAU = Math.PI * 2;
 const KIM = hex('#ffe28a');
 const MOC = hex('#6fe39a');
 const THUY = hex('#8fd3ff');
@@ -50,6 +50,22 @@ const ease01 = (k: number) => k * k * (3 - 2 * k);
 
 /** Phù tu: pháp thuật ngũ hành diện rộng, thân thể yếu, khống chế và hồi phục theo nhịp. */
 export class PhuTu extends Character {
+    /** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Phù Tu; nút cấp 1..6 = 5 nhịp ngũ hành + nhịp cuối */
+    readonly ultPreview: UltPreviewInfo = {
+        def: {
+            id: 'ult_ngu_hanh', name: 'Ngũ Hành Thiên Phù Trận', short: 'NH', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['phu_tu'],
+            desc: [
+                'Tuyệt Kỹ riêng của Phù Tu. Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống toàn màn hình rồi kết thúc bằng một vụ nổ lớn. Bất tử khi đang thi triển.',
+                'Tầng 1 Kim Ấn: sát thương và đẩy lùi kẻ địch trong tầm nhìn.',
+                'Tầng 2 Mộc Ấn: hồi sinh lực cho bản thân.',
+                'Tầng 3 Thuỷ Ấn: đóng băng kẻ địch thường, Yêu Vương chỉ bị chậm.',
+                'Tầng 4 Hoả Ấn: thiêu đốt kẻ địch trong 4 giây.',
+                'Tầng 5 Thổ Ấn: đẩy lùi mạnh, nhịp cuối Ngũ Hành Quy Nhất nổ tung.',
+            ],
+        },
+        loop: 4.9,
+    };
+
     readonly id = 'phu_tu';
     readonly name = 'Tô Linh Nhi';
     readonly title = 'Phù tu Ngũ Hành Phù Tông';
@@ -87,6 +103,7 @@ export class PhuTu extends Character {
     private anStoryPending = false;
 
     get hasUlt() { return true; }
+    setPreviewTier(t: number) { this.anTier = t; }
     get casting() { return this.cast !== null; }
     get ultColor() { return ULT_GOLD; }
     ultCooldown(): number { return 80; }

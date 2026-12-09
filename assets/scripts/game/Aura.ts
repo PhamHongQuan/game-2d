@@ -1,5 +1,5 @@
 import { Graphics, Color, Node, Sprite } from 'cc';
-import { mkNode, hex } from '../core/UI';
+import { TAU, mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import type { Realm, AuraStyle } from '../data/Realms';
 import { Sprites } from './Sprites';
@@ -9,7 +9,6 @@ interface Ripple { t: number; }
 interface Petal { x: number; y: number; vx: number; vy: number; rot: number; spin: number; life: number; max: number; }
 interface Bolt { pts: number[]; life: number; max: number; big: boolean; }
 
-const TAU = Math.PI * 2;
 const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân vật)
 const KIEP_COL = new Color(200, 150, 255, 255); // tím sét Độ Kiếp
 const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
