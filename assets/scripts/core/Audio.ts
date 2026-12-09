@@ -107,7 +107,11 @@ export class Audio {
         const cached = Audio.music[name];
         if (cached) { start(cached); return; }
         resources.load('audio/music/' + name, AudioClip, (err, clip) => {
-            if (err || !clip) { console.warn('[Audio] Không nạp được nhạc', name, err); return; }
+            if (err || !clip) {
+                console.warn('[Audio] Không nạp được nhạc', name, err);
+                if (Audio.curMusic === name) Audio.curMusic = ''; // lần gọi sau được nạp lại, không bị chặn vì trùng tên
+                return;
+            }
             Audio.music[name] = clip;
             start(clip);
         });
