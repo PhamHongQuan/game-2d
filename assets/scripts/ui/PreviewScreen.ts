@@ -9,7 +9,7 @@ import { BALANCE } from '../data/Balance';
 import { Aura } from '../game/Aura';
 import { Avatar } from '../game/Avatar';
 import { Art, makePalette } from '../game/Art';
-import { Fx, FX_SPARK as SPARK, FX_CIRCLE as CIRCLE, FX_RUNEBURST as RUNEBURST } from '../game/Fx';
+import { Fx, FX_SPARK as SPARK } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage } from '../game/Skills';
@@ -418,37 +418,16 @@ export class PreviewScreen implements GameApi {
         this.drawSelection();
     }
 
-    /** hình đột phá riêng của hệ; chưa có thì dùng bộ Kiếm Tu */
-    btFrame(k: number): string {
-        const st = auraStyleOf(this.char.id);
-        if (st !== 'kiem') {
-            const own = 'breakthrough_' + st + '_' + k;
-            if (Sprites.has(own)) return own;
-        }
-        return 'breakthrough_' + k;
-    }
-
-    /** hiệu ứng đột phá giống gameplay; Độ Kiếp có màn bão lôi riêng */
+    /** hiệu ứng đột phá giống gameplay: chỉ vòng tròn mở rộng; Độ Kiếp có màn bão lôi riêng */
     playBreakthrough(k: number, c: Color) {
         this.btQueue.length = 0;
-        const bt = this.btFrame(k);
-        if (k === 8 && Sprites.has(bt)) {
+        if (k === 8) {
             this.kiepPreview(c);
             return;
         }
-        if (Sprites.has(bt)) {
-            this.fx.ring(0, 0, 16, 280, c, 0.6, 8);
-            if (auraStyleOf(this.char.id) === 'kiem' && (k === 4 || k === 5)) {
-                this.fx.spr(bt, 0, -20, 200, 1.4, { s1: 1.7, spin: 40, ground: true });
-            } else {
-                this.fx.spr(bt, 0, 8, 200, 1.4, { s1: 1.6, spin: k === 2 ? 30 : k === 1 ? 20 : 0 });
-            }
-        } else {
-            this.fx.ring(0, 0, 20, 360, c, 0.8, 10);
-            this.fx.ring(0, 0, 10, 220, WHITE, 0.6, 6);
-            this.fx.spr(CIRCLE, 0, 4, 160, 0.7, { s1: 4, tint: c });
-            this.fx.spr(RUNEBURST, 0, 8, 192, 1.0, { s1: 1.5 });
-        }
+        this.fx.ring(0, 0, 16, 240 + k * 24, c, 0.7, 10);
+        this.fx.ring(0, 0, 10, 170 + k * 18, WHITE, 0.55, 5);
+        this.fx.ring(0, 0, 24, 340 + k * 26, c, 0.9, 4);
         this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
         this.shake(8);
     }
@@ -461,9 +440,9 @@ export class PreviewScreen implements GameApi {
     kiepPreview(c: Color) {
         const kc = hex('#c896ff');
         const kh = hex('#faf0ff');
-        this.fx.spr('breakthrough_8', 0, 110, 240, 1.6, { s1: 1.9, spin: 8 });
-        this.fx.spr('breakthrough_8', -80, 96, 170, 1.5, { s1: 1.5, spin: -14 });
-        this.fx.spr('breakthrough_8', 80, 94, 170, 1.5, { s1: 1.5, spin: 14 });
+        // các vòng kiếp quang mở rộng thay cho hình mây phóng to
+        this.fx.ring(0, 0, 30, 620, kc, 0.85, 12);
+        this.fx.ring(0, 0, 60, 460, kh, 0.7, 8);
         this.fx.streak(0, 500, 0, 0, kh, 0.55, 14);
         this.fx.streak(0, 500, 0, 0, kc, 0.8, 8);
         this.fx.ring(0, 0, 30, 420, c, 0.9, 12);
@@ -495,7 +474,7 @@ export class PreviewScreen implements GameApi {
         strike(0.95, 5);
 
         this.scheduleBt(1.12, () => {
-            this.fx.spr('breakthrough_8', 0, 80, 280, 0.55, { s1: 1.35 });
+            this.fx.ring(0, 0, 80, 820, kc, 0.6, 10);
             this.fx.bolt([0, 520, -30, 260, 0, 0], kh, 0.4, 10);
             this.fx.bolt([-40, 520, 45, 250, 0, 8], WHITE, 0.35, 6);
             this.fx.ring(0, 0, 20, 560, WHITE, 0.7, 14);

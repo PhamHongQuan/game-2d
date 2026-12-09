@@ -21,7 +21,7 @@ import { setWorldSeed, inDeepWater } from './World';
 import { SKILLS, Skill, getSkillDef, rollDamage } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
-import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS, Pickup, FloatText, EnemyParts, SMOKE, ROCK, AURA_UP, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_GOLD, KIEP_COL, KIEP_HOT, ASCEND_COL, RUNEBURST, CIRCLE, SPARK } from './GameShared';
+import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_GOLD, KIEP_COL, KIEP_HOT, ASCEND_COL, RUNEBURST, CIRCLE, SPARK } from './GameShared';
 import { BossMethods } from './GameBoss';
 import { DeathMethods } from './GameDeath';
 import { WorldMethods } from './GameWorld';
@@ -756,10 +756,9 @@ export class Game implements GameApi, CharHost {
 
     kiepBreakthrough(px: number, py: number) {
         const fx = this.fx;
-        // 3 lớp mây kiếp chồng lên nhau, mỗi lớp xoay một hướng
-        fx.spr('breakthrough_8', px, py + 150, 260, 1.6, { s1: 1.9, spin: 8 });
-        fx.spr('breakthrough_8', px - 90, py + 120, 190, 1.5, { s1: 1.5, spin: -14 });
-        fx.spr('breakthrough_8', px + 90, py + 118, 190, 1.5, { s1: 1.5, spin: 14 });
+        // các vòng kiếp quang mở rộng thay cho hình mây phóng to
+        fx.ring(px, py, 30, 620, KIEP_COL, 0.85, 12);
+        fx.ring(px, py, 60, 460, KIEP_HOT, 0.7, 8);
         // cột sét chính, quầng sáng và sóng xung kích
         fx.streak(px, py + 620, px, py, KIEP_HOT, 0.55, 14);
         fx.streak(px, py + 620, px, py, KIEP_COL, 0.8, 8);
@@ -798,7 +797,7 @@ export class Game implements GameApi, CharHost {
         // nhát cuối: sét trắng giáng thẳng, nổ lớn và sóng cuối
         this.after(() => {
             if (!this.root.isValid) return;
-            fx.spr('breakthrough_8', px, py + 90, 300, 0.55, { s1: 1.35 });
+            fx.ring(px, py, 80, 820, KIEP_COL, 0.6, 10);
             fx.bolt([px, py + 700, px - 30, py + 360, px, py], KIEP_HOT, 0.4, 10);
             fx.bolt([px - 40, py + 700, px + 45, py + 320, px, py + 8], WHITE, 0.35, 6);
             fx.ring(px, py, 20, 640, WHITE, 0.7, 14);
@@ -808,15 +807,6 @@ export class Game implements GameApi, CharHost {
             this.shake(24);
             Audio.play('lightning');
         }, 1.12);
-    }
-
-    /** hình đột phá riêng của hệ (breakthrough_<hệ>_<cảnh giới>); chưa có thì dùng bộ Kiếm Tu */
-    breakthroughFrame(k: number): string {
-        if (this.auraStyle !== 'kiem') {
-            const own = 'breakthrough_' + this.auraStyle + '_' + k;
-            if (Sprites.has(own)) return own;
-        }
-        return 'breakthrough_' + k;
     }
 
     breakthrough() {
@@ -836,27 +826,18 @@ export class Game implements GameApi, CharHost {
         this.levelUpDelay = 1.4;
         this.shake(10);
         const px = this.px, py = this.py;
-        // hào quang đột phá: hình riêng mỗi cảnh giới (art/aura/breakthrough_<cảnh giới>.png) loé ra, xoay rồi tan, không kèm vòng tròn chung;
-        // chưa có hình thì dùng bộ vòng tròn đồng tâm + phù văn như cũ
-        const bt = this.breakthroughFrame(this.realm);
-        if (Sprites.has(bt)) {
-            const r = this.realm;
-            // hiện ngay từ khung đầu, cỡ lớn hơn để không bị nhân vật/aura che mất
-            this.fx.ring(px, py, 16, 280, c, 0.6, 8);
-            if (this.auraStyle === 'kiem' && (r === 4 || r === 5)) { // vòng lửa, bát quái: nằm phẳng dưới chân, xoay trên mặt đất
-                this.fx.spr(bt, px, py - 20, 200, 1.4, { s1: 1.7, spin: 40, ground: true });
-            } else if (r === 8) { // Độ Kiếp: bão lôi nhiều lớp
-                this.levelUpDelay = 1.7;
-                this.kiepBreakthrough(px, py);
-            } else { // Luyện Khí, Trúc Cơ, Kết Đan...: loé quanh người, thấy ngay khi bắt đầu
-                this.fx.spr(bt, px, py + 8, 200, 1.4, { s1: 1.6, spin: r === 2 ? 30 : r === 1 ? 20 : 0 });
-            }
+        // đột phá chỉ dùng vòng tròn mở rộng, không dùng hình phóng to
+        const r = this.realm;
+        if (r === 8) { // Độ Kiếp: bão lôi nhiều lớp
+            this.levelUpDelay = 1.7;
+            this.kiepBreakthrough(px, py);
         } else {
-            this.fx.ring(px, py, 20, 360, c, 0.8, 10);
-            this.fx.ring(px, py, 10, 220, WHITE, 0.6, 6);
-            this.fx.spr(CIRCLE, px, py + 4, 160, 0.7, { s1: 4, tint: c });
-            this.fx.spr(RUNEBURST, px, py + 8, 192, 1.0, { s1: 1.5 });
-            this.fx.spr(AURA_UP, px, py + 30, 160, 0.9, { tint: c });
+            this.fx.ring(px, py, 16, 240 + r * 24, c, 0.7, 10);
+            this.fx.ring(px, py, 10, 170 + r * 18, WHITE, 0.55, 5);
+            this.after(() => {
+                if (!this.root.isValid) return;
+                this.fx.ring(px, py, 24, 340 + r * 26, c, 0.9, 4);
+            }, 0.16);
         }
         this.fx.burst(px, py, c, 40, 380, 4, 1.0);
         // thiên kiếp giáng xuống từ Kết Đan trở lên
