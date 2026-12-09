@@ -3,7 +3,7 @@ import { Save } from './Save';
 import type { SaveData } from './Save';
 
 /** domain API khi chạy thật. Đổi thành domain của bạn, ví dụ https://api.tutien.vn */
-const PROD_API = 'https://api.example.com';
+const PROD_API = 'https://api.hquanpham.id.vn';
 const AUTH_KEY = 'tutien_auth_v1';
 const SYNC_KEY = 'tutien_sync_v1';
 const RUN_ID_KEY = 'tutien_runid_v1';
