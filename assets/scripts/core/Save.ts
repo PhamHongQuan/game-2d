@@ -20,6 +20,8 @@ export interface SaveData {
     dex: { [id: string]: { seen: boolean; kills: number } }; // Yêu Quái Đồ Giám: đã gặp chưa, số lần diệt
     /** kỷ lục riêng từng nhân vật */
     bestBy: { [id: string]: CharBest };
+    /** Tông Môn: cấp từng môn tu luyện vĩnh viễn */
+    tongMon: { [id: string]: number };
 }
 
 export interface CharBest { time: number; level: number; realmName: string; runs: number }
@@ -29,7 +31,7 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {} };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {}, tongMon: {} };
 }
 
 /**

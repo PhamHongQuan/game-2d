@@ -7,7 +7,7 @@ import type { AuraStyle } from '../data/Realms';
 import type { Realm } from '../data/Realms';
 import type { Character, CharHost, StoryPreview } from './characters/Character';
 import { ENEMIES, REALM_BOSSES, BOSS_SKILLS, realmBossIndex } from '../data/Enemies';
-import { BALANCE } from '../data/Balance';
+import { BALANCE, TONG_MON, TU_TAI_PCT } from '../data/Balance';
 import type { EnemyDef } from '../data/Enemies';
 import { Art, makePalette } from './Art';
 import { Fx, Perf } from './Fx';
@@ -569,6 +569,7 @@ export class Game implements GameApi, CharHost {
             projBonus: 0,
         };
         this.char.modifyStats(s);
+        for (const t of TONG_MON) { const lv = Save.data.tongMon[t.id] || 0; if (lv && t.apply) t.apply(s, lv); }
         for (const p of this.passives) if (p.def.apply) p.def.apply(s, p.level);
         s.cdMult = Math.max(0.35, s.cdMult);
         const old = this.stats ? this.stats.maxHp : 0;
@@ -1842,7 +1843,8 @@ export class Game implements GameApi, CharHost {
         const bossGold = this.bossKills * 40;
         const ascendGold = ascend ? ASCEND_GOLD : 0;
         const baseGold = this.goldRun + timeGold + killGold + realmGold + bossGold + ascendGold;
-        const total = baseGold;
+        const tuTaiGold = Math.round(baseGold * TU_TAI_PCT * (Save.data.tongMon.tu_tai || 0));
+        const total = baseGold + tuTaiGold;
         // chế độ dev: ghi vào bản sao để không làm sai kỷ lục, vàng thật
         const sd = this.dev ? { ...Save.data, weekly: { ...Save.data.weekly }, ascendedBy: { ...Save.data.ascendedBy }, bestBy: { ...Save.data.bestBy } } : Save.data;
         sd.gold += total;
@@ -1881,7 +1883,7 @@ export class Game implements GameApi, CharHost {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
-        const extraRows = this.weekly ? 1 : 0;
+        const extraRows = (this.weekly ? 1 : 0) + (tuTaiGold > 0 ? 1 : 0);
         const pw = Math.min(640, w - 40), ph = (ascend ? 572 : 540) + 32 * extraRows;
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(24, 20, 30, 250), ascend ? hex('#ffe9a8') : hex('#a0453a'), 3);
@@ -1901,7 +1903,8 @@ export class Game implements GameApi, CharHost {
             ['Thưởng trảm yêu vương', '+' + bossGold],
         ];
         if (ascend) rows.push(['Thưởng phi thăng', '+' + ascendGold]);
-        if (this.weekly) rows.push(['Thử thách tuần' + (weeklyRecord ? ' (kỷ lục mới)' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
+        if (tuTaiGold > 0) rows.push(['Tụ Tài', '+' + tuTaiGold]);
+        if (this.weekly) rows.push(['Thí luyện tuần' + (weeklyRecord ? ' · kỷ lục mới' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
         let y = ph / 2 - 120;
         const colW = (pw - 80) * (P ? 0.56 : 1);
         for (const r of rows) {

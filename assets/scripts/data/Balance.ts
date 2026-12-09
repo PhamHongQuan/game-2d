@@ -2,6 +2,7 @@
  * Toàn bộ thông số cân bằng độ khó — chỉnh ở đây, không cần sửa logic.
  * (t = số giây đã sống sót)
  */
+import type { PlayerStats } from '../game/Types';
 export const BALANCE = {
     // --- người chơi ---
     iframe: 0.5, // giây bất tử sau khi trúng đòn
@@ -44,3 +45,29 @@ export const BALANCE = {
     viewZoom: 1.0, // phóng to thế giới (1.5 = pixel gốc x3, 2 = x4). Chỉ đổi hình, không đổi luật chơi
     xpTimeScale: 900, // tu vi mỗi con quái tăng (1 + t / xpTimeScale)
 };
+
+/** Tông Môn: tu luyện vĩnh viễn bằng vàng, dùng chung mọi nhân vật */
+export interface TongMonDef {
+    id: string;
+    name: string;
+    icon: string;
+    desc: string; // hiệu quả mỗi cấp
+    max: number;
+    cost: number; // giá cấp đầu; cấp sau nhân TONG_MON_GROW
+    apply?: (s: PlayerStats, lv: number) => void;
+}
+export const TONG_MON_GROW = 1.5;
+export const TU_TAI_PCT = 0.05; // Tụ Tài: +5% vàng cuối ván mỗi cấp
+export const TONG_MON: TongMonDef[] = [
+    { id: 'luyen_the', name: 'Luyện Thể', icon: 'icon_phap_tuong', desc: '+4% sinh lực tối đa', max: 10, cost: 60, apply: (s, lv) => { s.maxHp *= 1 + 0.04 * lv; } },
+    { id: 'sat_phat', name: 'Sát Phạt', icon: 'icon_kiem_y', desc: '+3% sát thương', max: 10, cost: 60, apply: (s, lv) => { s.dmgMult *= 1 + 0.03 * lv; } },
+    { id: 'ho_the', name: 'Hộ Thể', icon: 'icon_kim_cang', desc: '+1 giáp', max: 5, cost: 80, apply: (s, lv) => { s.armor += lv; } },
+    { id: 'hoi_xuan', name: 'Hồi Xuân', icon: 'icon_thanh_moc', desc: '+0,2 máu hồi mỗi giây', max: 5, cost: 60, apply: (s, lv) => { s.regen += 0.2 * lv; } },
+    { id: 'than_phap', name: 'Thân Pháp', icon: 'icon_truy_phong', desc: '+2% tốc độ di chuyển', max: 5, cost: 60, apply: (s, lv) => { s.speed *= 1 + 0.02 * lv; } },
+    { id: 'than_thuc', name: 'Thần Thức', icon: 'icon_than_thuc', desc: '+10% bán kính hút vật phẩm', max: 5, cost: 40, apply: (s, lv) => { s.pickup *= 1 + 0.1 * lv; } },
+    { id: 'ngo_tinh', name: 'Ngộ Tính', icon: 'icon_ngo_tinh', desc: '+4% tu vi nhận được', max: 5, cost: 80, apply: (s, lv) => { s.xpMult *= 1 + 0.04 * lv; } },
+    { id: 'tu_tai', name: 'Tụ Tài', icon: 'icon_item_gold', desc: '+5% vàng cuối ván', max: 5, cost: 100 },
+];
+export function tongMonCost(t: TongMonDef, lv: number): number {
+    return Math.round(t.cost * Math.pow(TONG_MON_GROW, lv));
+}

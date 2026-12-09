@@ -44,7 +44,7 @@ export class Sprites {
 
     /** ảnh UI rời: icon ô tính năng ở trang chủ */
     static loadMenuIcons(): Promise<boolean> {
-        const names = ['icon_week', 'icon_board', 'icon_shop', 'icon_book'];
+        const names = ['icon_week', 'icon_board', 'icon_tong_mon', 'icon_book'];
         return new Promise((resolve) => {
             let left = names.length;
             names.forEach((name) => {
