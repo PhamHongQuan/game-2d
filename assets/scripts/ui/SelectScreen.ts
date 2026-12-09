@@ -14,6 +14,8 @@ import { SceneryBg } from './SceneryBg';
 import { getCharacter, isCharacterUnlocked } from '../data/Characters';
 import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
+import { Net } from '../core/Net';
+import { showAccount, showBoard, showConflict } from './OnlineScreen';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
 
@@ -126,6 +128,7 @@ export class SelectScreen {
     private cardY = 0;
     private idxLabel: Label = null as any;
     private goldLabel: Label = null as any;
+    private netOff: (() => void)[] = [];
 
     constructor(parent: Node, w: number, h: number, onStart: (id: string) => void) {
         this.w = w;
@@ -134,6 +137,10 @@ export class SelectScreen {
         this.root = mkNode('SelectScreen', parent, 0, 0, w, h);
         this.bg = new SceneryBg(this.root, w, h);
         this.motesG = mkGfx('Motes', this.root);
+        // dữ liệu vừa tải từ máy chủ thì dựng lại màn hình cho đúng vàng, nhân vật đã mở
+        this.netOff.push(Net.on('load', () => onStart('__refresh__')));
+        this.netOff.push(Net.on('conflict', () => showConflict(this.root, w, h, () => { })));
+        if (Net.conflict) showConflict(this.root, w, h, () => { });
         for (let i = 0; i < 50; i++) {
             this.motes.push({ x: (Math.random() - 0.5) * w, y: (Math.random() - 0.5) * h, vy: 10 + Math.random() * 25, s: 1 + Math.random() * 2, ph: Math.random() * 6 });
         }
@@ -167,7 +174,7 @@ export class SelectScreen {
         this.tile(cx, top - big / 2, big, big, 'THÍ LUYỆN TUẦN',
             (wkBest ? 'Kỷ lục ' + wkBest : 'Chưa có kỷ lục') + '\nBản đồ cố định cả tuần',
             '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 120, 26);
-        this.tileP(cx, top - big - gp - u / 2, big, u, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconPic('icon_board', drawPodium), 52, 15, false);
+        this.tileP(cx, top - big - gp - u / 2, big, u, 'THIÊN BẢNG', '', '#2c4566', () => showBoard(this.root, this.w, this.h), iconPic('icon_board', drawPodium), 52, 15, false);
         const yRow = top - big - gp - u - gp - u / 2;
         this.tileP(cx - (u + gp) / 2, yRow, u, u, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 15, false);
         this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 15, false);
@@ -204,7 +211,7 @@ export class SelectScreen {
         const sh = 100; // ô nhỏ cao hơn để tên 2 dòng vẫn còn chỗ cho icon
         const y2 = -h / 2 + 14 + sh / 2, yW = y2 + sh / 2 + gp + 40;
         this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 56, 22, true);
-        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => this.showComingSoon('Thiên bảng'), iconPic('icon_board', drawPodium), 52, 14, false);
+        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => showBoard(this.root, this.w, this.h), iconPic('icon_board', drawPodium), 52, 14, false);
         this.tileP(0, y2, sw, sh, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 14, false);
         this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 14, false);
     }
@@ -374,12 +381,13 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(460, w - 40), ph = 300;
+        const pw = Math.min(460, w - 40), ph = 370;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
         const ww = Math.min(340, pw - 60);
-        mkVolumeRow(ov, 40, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
-        mkVolumeRow(ov, -40, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
+        mkVolumeRow(ov, 75, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
+        mkVolumeRow(ov, -5, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
+        mkButton(ov, Net.user ? 'Tài khoản: ' + Net.user.name : 'Đăng nhập · Đăng ký', 0, -ph / 2 + 100, Math.min(300, pw - 40), 44, '#2f5a48', () => showAccount(this.root, w, h), 16);
         mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, '#3a4466', () => ov.destroy(), 18);
     }
 
@@ -689,6 +697,8 @@ export class SelectScreen {
     }
 
     destroy() {
+        for (const off of this.netOff) off();
+        this.netOff = [];
         if (this.preview) this.preview.destroy();
         this.preview = null;
         if (this.root.isValid) this.root.destroy();

@@ -1,5 +1,6 @@
 import { _decorator, Component, UITransform, view, ResolutionPolicy } from 'cc';
-import { Save } from './core/Save';
+import { Save, weekIndex } from './core/Save';
+import { Net } from './core/Net';
 import { Game } from './game/Game';
 import type { ExitAction } from './game/Game';
 import { SelectScreen } from './ui/SelectScreen';
@@ -41,6 +42,7 @@ export class GameRoot extends Component {
         }
         setUiPortrait(this.h > this.w);
         Save.load();
+        Net.init();
         Audio.init(this.node);
         // nạp font pixel TRƯỚC để màn loading cũng dùng đúng font, rồi mới nạp atlas + âm thanh có thanh tiến trình
         Sprites.loadFont().then(() => {
@@ -94,6 +96,7 @@ export class GameRoot extends Component {
     private startGame(id: string, resume?: any, weekly = false, devLevel = 0, devStory = '') {
         this.clear();
         const char = createCharacter(id); // mỗi ván một instance mới
+        if (devLevel <= 0) Net.startRun(id, weekly, weekIndex(), !!resume);
         Audio.playMusic('battle');
         this.game = new Game(this.node, this.w, this.h, char, (a: ExitAction) => {
             this.scheduleOnce(() => {

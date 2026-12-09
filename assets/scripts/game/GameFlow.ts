@@ -2,6 +2,7 @@ import { Node, Graphics, Color, EventTouch, EventKeyboard, KeyCode, input, Input
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE } from '../core/UI';
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
+import { Net } from '../core/Net';
 import { STAGES, stageOfLevel, realmPower } from '../data/Realms';
 import { REALM_BOSSES, realmBossIndex } from '../data/Enemies';
 import { BALANCE, TU_TAI_PCT } from '../data/Balance';
@@ -349,6 +350,7 @@ export const FlowMethods = {
             for (const id in this.dexKills) (dx[id] || (dx[id] = { seen: true, kills: 0 })).kills += this.dexKills[id];
         }
         Save.save();
+        const netRun = this.dev ? null : Net.finishRun({ time: this.time, level: this.level, kills: this.kills, realmName: this.realms[this.realm].name, ascended: ascend });
 
         const w = this.w, h = this.h;
         const ov = mkNode('GameOver', this.overlay, 0, 0, w, h);
@@ -393,6 +395,10 @@ export const FlowMethods = {
         mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, '#2f6b4a', () => this.exit('retry'), P ? 16 : 21);
         mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, '#3a4466', () => this.exit('menu'), P ? 16 : 21);
         this.panelNode = ov;
+        if (netRun) netRun.then((r) => {
+            if (!r || !ov.isValid) return;
+            mkLabel(ov, 'Thiên Bảng hạng ' + r.rank + (r.best ? ' · kỷ lục mới của đạo hữu' : ''), P ? 13 : 15, hex('#8fd0ff'), 0, -ph / 2 + 147, { bold: true });
+        });
     },
 
     /** bảng sát thương theo từng nguồn trong ván, mở từ màn kết quả */

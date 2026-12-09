@@ -68,6 +68,9 @@ const PIXEL_FONT_SCALE = 1.3;
 export function setUiFont(f: TTFFont | null) {
     UI_FONT = f;
 }
+export function uiFont(): TTFFont | null {
+    return UI_FONT;
+}
 
 /** khoảng cách dòng theo cỡ chữ (font pixel): màn hình dọc cỡ chữ lớn nên giãn dòng hơn để không đè nhau */
 let UI_LINE = 1.05;

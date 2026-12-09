@@ -65,6 +65,8 @@ export function weekSeed(week: number): number {
 /** Lưu tiến trình giữa các ván (vàng, nhân vật đã mở, kỷ lục) */
 export class Save {
     static data: SaveData = defaults();
+    /** Net gắn vào để đẩy save lên máy chủ sau mỗi lần lưu */
+    static onSaved: (() => void) | null = null;
 
     static load() {
         try {
@@ -82,6 +84,15 @@ export class Save {
     }
 
     static save() {
+        try {
+            sys.localStorage.setItem(KEY, JSON.stringify(Save.data));
+        } catch (e) { /* bỏ qua */ }
+        if (Save.onSaved) Save.onSaved();
+    }
+
+    /** thay dữ liệu bằng bản tải từ máy chủ, không báo ngược lại cho Net */
+    static applyCloud(d: SaveData) {
+        Save.data = Object.assign(defaults(), d);
         try {
             sys.localStorage.setItem(KEY, JSON.stringify(Save.data));
         } catch (e) { /* bỏ qua */ }

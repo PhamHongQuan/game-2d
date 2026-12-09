@@ -1,0 +1,20 @@
+{
+  "name": "tu-tien-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/index.ts",
+    "dev": "node --watch --env-file=.env src/index.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "postgres": "4.3.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.0"
+  }
+}

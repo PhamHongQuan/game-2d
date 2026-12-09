@@ -10,3 +10,5 @@ __pycache__/
 .key.*
 .env
 .env.*
+!.env.example
+.deploy-web/

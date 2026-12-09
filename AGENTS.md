@@ -14,6 +14,7 @@ assets/scripts/
   core/Save.ts          localStorage: gold, characters, records
   core/SpatialGrid.ts   collision grid for enemies
   core/Audio.ts         sound
+  core/Net.ts           backend client: login, cloud save sync, Thiên Bảng runs, WebSocket; PROD_API constant
   data/Balance.ts       ★ all balance numbers
   data/Realms.ts        9 realms × 5 stages, aura, appearance
   data/Enemies.ts       enemy defs, Yêu Vương bosses, boss skills
@@ -42,7 +43,10 @@ assets/scripts/
   game/World.ts Obstacles.ts Ambient.ts            map gen, obstacles, ambience
   ui/PreviewScreen.ts   Luyện Công Trường (training ground): skill and realm preview
   ui/PreviewUlt.ts      PreviewHost: training ground posing as Game to run real character ults
+  ui/OnlineScreen.ts    account panel, save conflict dialog, Thiên Bảng leaderboard
   ui/                   SelectScreen, CodexScreen, DexScreen, LoadingScreen
+server/                 backend, Node 24 runs .ts directly, Postgres; own package.json + Dockerfile. See DEPLOY.md
+web/                    Dockerfile + nginx.conf for the Cocos web build; tools/deploy-web.sh pushes to branch web-dist
 art/                    source spritesheets & atlas
   actors/               character/enemy sheets, 4 directions × 4 steps
   aura/                 realm auras + breakthrough images
@@ -94,7 +98,7 @@ Group files never import values from the root file, only `import type`, to avoid
 4. Run `sh tools/check.sh`. It must print `OK`; on errors fix and rerun.
 5. Report: files changed, why, and what couldn't be verified because it needs Cocos.
 
-Never: add `package.json` dependencies, run `npm install`, edit `library/`, `temp/`, `*.meta`, `assets/*.scene`.
+Never: add `package.json` dependencies to the game (`server/` has its own), run `npm install` in the game root, edit `library/`, `temp/`, `*.meta`, `assets/*.scene`.
 
 ## Common recipes
 
