@@ -375,7 +375,7 @@ Script gọi Cocos ở chế độ dòng lệnh, mất khoảng 1 phút, chạy 
 sh tools/deploy-web.sh
 ```
 
-Script lấy `build/web-mobile`, không có thì lấy `build/web-desktop`, chép sang nhánh riêng `web-dist` rồi push. Nhánh `main` vẫn chỉ chứa code, không lẫn file build.
+Script lấy `build/web-mobile`, không có thì lấy `build/web-desktop`, chép sang nhánh riêng `web-dist` rồi push. Nhánh `main` vẫn chỉ chứa code, không lẫn file build. Nhánh `web-dist` chỉ giữ **đúng 1 commit**, mỗi lần deploy ghi đè bản cũ, nên repo không phình to dù deploy bao nhiêu lần. Bản build không đổi thì script báo *Không có gì thay đổi* và không đẩy gì.
 
 ### 8.4. Tạo app web trong Coolify (chỉ làm lần đầu)
 

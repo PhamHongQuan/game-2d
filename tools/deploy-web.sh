@@ -33,29 +33,26 @@ WT=.deploy-web
 [ -f "$SRC/index.html" ] || { echo "Chưa có build/web-mobile hay build/web-desktop. Build web trong Cocos trước."; exit 1; }
 echo "Dùng bản build: $SRC"
 
-git fetch origin "$BRANCH" 2>/dev/null || true
+git fetch -q origin "$BRANCH" 2>/dev/null || true
+# nhánh web-dist chỉ giữ đúng 1 commit, mỗi lần deploy ghi đè: repo không phình theo số lần deploy.
+# Dựng commit thẳng từ thư mục tạm bằng index riêng, không đụng nhánh hay worktree nào trên máy.
 rm -rf "$WT"
-git worktree prune
-if git show-ref --quiet "refs/remotes/origin/$BRANCH"; then
-    git worktree add -B "$BRANCH" "$WT" "origin/$BRANCH"
-elif git show-ref --quiet "refs/heads/$BRANCH"; then
-    git worktree add "$WT" "$BRANCH"
-else
-    git worktree add --detach "$WT"
-    (cd "$WT" && git checkout --orphan "$BRANCH" && git rm -rfq .)
-fi
-
-rm -rf "$WT/dist"
+mkdir -p "$WT"
 cp -r "$SRC" "$WT/dist"
 cp web/Dockerfile web/nginx.conf "$WT/"
-cd "$WT"
-git add -A
-if git diff --cached --quiet; then
+IDX="$(pwd)/.git/deploy-web-index"
+rm -f "$IDX"
+GIT_INDEX_FILE="$IDX" GIT_WORK_TREE="$WT" git add -A
+TREE=$(GIT_INDEX_FILE="$IDX" git write-tree)
+rm -f "$IDX"
+rm -rf "$WT"
+if git show-ref --quiet "refs/remotes/origin/$BRANCH" && [ "$TREE" = "$(git rev-parse "origin/$BRANCH^{tree}")" ]; then
     echo "Không có gì thay đổi."
 else
-    git commit -qm "web build $(date '+%Y-%m-%d %H:%M')"
-    git push -u origin "$BRANCH"
+    COMMIT=$(git commit-tree "$TREE" -m "web build $(date '+%Y-%m-%d %H:%M')")
+    git push -q --force origin "$COMMIT:refs/heads/$BRANCH"
     echo "Đã đẩy lên $BRANCH. Coolify sẽ build lại nếu bật auto deploy."
 fi
-cd ..
-git worktree remove --force "$WT"
+# nhánh web-dist cục bộ do bản script cũ tạo: xoá để lịch sử build cũ không nằm lại trong máy
+git branch -D "$BRANCH" "$BRANCH-tmp" >/dev/null 2>&1 || true
+git fetch -q --prune origin 2>/dev/null || true
