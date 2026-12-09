@@ -49,9 +49,13 @@ interface Particle {
 }
 
 const MAX_PARTICLES = 900;
-const PART_SOFT = MAX_PARTICLES * 0.5;
 const PART_LIFE_MAX = 0.45;
 const MAX_SPR = 260; // Tuyệt Kỹ mưa kiếm cần nhiều sprite cùng lúc
+
+/** chế độ máy yếu: Game tự bật khi FPS thấp kéo dài, bớt hạt và sprite hiệu ứng */
+export const Perf = { low: false };
+function partMax() { return Perf.low ? 300 : MAX_PARTICLES; }
+function sprMax() { return Perf.low ? 130 : MAX_SPR; }
 
 function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
 
@@ -149,7 +153,7 @@ export class Fx {
      * Tự mờ dần cuối đời; trả false nếu đã đầy (bỏ qua cho nhẹ máy).
      */
     spr(frames: string | string[], x: number, y: number, size: number, life: number, o?: SprOpts): boolean {
-        if (!Sprites.ready || this.sprCount >= MAX_SPR) return false;
+        if (!Sprites.ready || this.sprCount >= sprMax()) return false;
         const fr = typeof frames === 'string' ? [frames] : frames;
         const ground = !!(o && o.ground);
         const layer = ground ? this.ground : this.sprLayer;
@@ -211,7 +215,7 @@ export class Fx {
 
     /** màn hình đang nhiều hiệu ứng: bỏ qua hiệu ứng phụ */
     busy(): boolean {
-        return this.parts.length > PART_SOFT || this.sprCount > MAX_SPR * 0.5;
+        return this.parts.length > partMax() * 0.5 || this.sprCount > sprMax() * 0.5;
     }
 
     add(life: number, draw: (g: Graphics, k: number, e: FxEffect) => void, onEnd?: () => void): FxEffect {
@@ -227,10 +231,10 @@ export class Fx {
     }
 
     particle(x: number, y: number, vx: number, vy: number, life: number, size: number, c: Color, drag = 2, grav = 0) {
-        const n = this.parts.length;
-        if (n >= MAX_PARTICLES) return;
+        const n = this.parts.length, max = partMax(), soft = max * 0.5;
+        if (n >= max) return;
         // đông hạt thì bỏ bớt dần, tránh màn hình bị phủ kín
-        if (n > PART_SOFT && Math.random() < (n - PART_SOFT) / (MAX_PARTICLES - PART_SOFT)) return;
+        if (n > soft && Math.random() < (n - soft) / (max - soft)) return;
         life = Math.min(life, PART_LIFE_MAX);
         this.parts.push({ x, y, vx, vy, life, max: life, size, r: c.r, g: c.g, b: c.b, drag, grav, a: this.dim });
     }
@@ -320,7 +324,7 @@ export class Fx {
         this.updateSprs(dt);
         const g = this.g;
         g.clear();
-        const ps = this.parts;
+        const ps = this.parts, low = Perf.low;
         for (let i = ps.length - 1; i >= 0; i--) {
             const p = ps[i];
             p.life -= dt;
@@ -337,7 +341,10 @@ export class Fx {
             const k = p.life / p.max;
             this.tmp.set(p.r, p.g, p.b, 255 * k * k * p.a);
             g.fillColor = this.tmp;
-            g.circle(p.x, p.y, p.size * (0.4 + 0.6 * k));
+            const r = p.size * (0.4 + 0.6 * k);
+            // máy yếu: hạt vuông 4 đỉnh thay cho hình tròn nhiều đỉnh
+            if (low) g.rect(p.x - r, p.y - r, r * 2, r * 2);
+            else g.circle(p.x, p.y, r);
             g.fill();
         }
         const es = this.effects;

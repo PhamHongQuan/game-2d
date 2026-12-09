@@ -10,7 +10,7 @@ import { ENEMIES, REALM_BOSSES, BOSS_SKILLS, realmBossIndex } from '../data/Enem
 import { BALANCE } from '../data/Balance';
 import type { EnemyDef } from '../data/Enemies';
 import { Art, makePalette } from './Art';
-import { Fx } from './Fx';
+import { Fx, Perf } from './Fx';
 import { Aura } from './Aura';
 import { Sprites } from './Sprites';
 import { Ambient } from './Ambient';
@@ -186,6 +186,9 @@ export class Game implements GameApi, CharHost {
     lifeL: Label = null as any;
     tier = 0; // bậc luân hồi riêng của nhân vật đang chơi (0 = chưa phi thăng lần nào)
     saveT = RUN_SAVE_EVERY;
+    /** đo FPS để tự bật chế độ máy yếu */
+    perfT = 0;
+    perfN = 0;
     bossSpawns = 0;
     /** hàng đợi cảnh giới Yêu Vương sẽ xuất hiện: mỗi cảnh giới một con, ra ở cấp Đại Viên Mãn */
     bossQueue: number[] = [];
@@ -454,7 +457,8 @@ export class Game implements GameApi, CharHost {
     // Vòng lặp
     // =====================================================================
     update(rawDt: number) {
-        const realDt = Math.min(rawDt, 1 / 30);
+        // máy yếu chạy khoảng 20-30 FPS: nới trần dt để game không bị chậm như quay chậm
+        const realDt = Math.min(rawDt, Perf.low ? 1 / 24 : 1 / 30);
         // cảnh Tâm Ma chết: khựng hình rồi quay chậm (thế giới và hiệu ứng chạy chậm, cảnh quay vẫn theo giờ thật)
         const dt = this.dying ? realDt * this.deathTimeScale(this.dying.t) : this.char.casting ? realDt * this.char.ultTimeScale() : realDt;
         if (this.state === 'over') {
@@ -470,6 +474,7 @@ export class Game implements GameApi, CharHost {
         if (this.state !== 'play') return;
 
         this.time += dt;
+        this.checkPerf(rawDt);
         this.updatePlayer(dt);
         this.rebuildGrid();
         this.updateSpawner(dt);
@@ -516,6 +521,20 @@ export class Game implements GameApi, CharHost {
             this.levelUpDelay -= dt;
             if (this.levelUpDelay <= 0) this.openLevelUp();
         }
+    }
+
+    /** FPS trung bình dưới 40 suốt 3 giây chơi: bật chế độ máy yếu và khoá 30 FPS cho đều nhịp */
+    checkPerf(rawDt: number) {
+        if (Perf.low || rawDt > 0.25) return; // khựng do chuyển tab, không tính
+        this.perfT += rawDt;
+        this.perfN++;
+        if (this.perfT < 3) return;
+        if (this.perfN / this.perfT < 40) {
+            Perf.low = true;
+            ccGame.frameRate = 30;
+        }
+        this.perfT = 0;
+        this.perfN = 0;
     }
 
     destroy() {
@@ -1137,7 +1156,8 @@ export class Game implements GameApi, CharHost {
             e.node.setPosition(e.x, e.y);
             // Yêu Vương: bám hướng đuổi / hướng lao, không bám độ dời thật.
             // Độ dời còn cộng knockback mỗi lần trúng đòn nên hình quay trái/phải liên tục.
-            this.animateEnemy(e, mx, my, dt);
+            // quái ngoài màn hình: bỏ hoạt ảnh, đỡ đổi khung sprite vô ích
+            if (e.boss || this.visible(e)) this.animateEnemy(e, mx, my, dt);
         }
     }
 
