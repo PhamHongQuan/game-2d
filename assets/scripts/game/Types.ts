@@ -111,6 +111,8 @@ export interface GameApi {
     addShield(v: number, dur: number): void;
     /** Ma Tu: tự gây sát thương, không chết (tối thiểu 1 HP) */
     selfDamage(v: number): void;
+    /** sinh lực hiện tại của người chơi */
+    readonly hp: number;
     /** diễn tư thế nhân vật nếu atlas có khung tương ứng; dùng cho Phù Tu */
     castPose?(pose: 'atk' | 'jmp' | 'raise', dur: number): void;
 }

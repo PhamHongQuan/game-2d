@@ -6,10 +6,10 @@ export const BALANCE = {
     // --- người chơi ---
     iframe: 0.5, // giây bất tử sau khi trúng đòn
     contactCd: 0.8, // mỗi con quái chỉ cắn lại sau ngần này giây
-    realmHp: 0.15, // +15% sinh lực mỗi cảnh giới
-    realmDmg: 0.15, // +15% sát thương mỗi cảnh giới
+    realmHp: 0.10, // +10% sinh lực mỗi cảnh giới
+    realmDmg: 0.10, // +10% sát thương mỗi cảnh giới
     // --- quái ---
-    hpPerMin: 0.18, // máu quái tăng tuyến tính theo phút
+    hpPerMin: 0.22, // máu quái tăng tuyến tính theo phút
     hpQuadDiv: 420, // + (t / hpQuadDiv)^2 * hpQuadMul
     hpQuadMul: 1.0,
     dmgPer150s: 0.3, // sát thương quái tăng mỗi 150 giây

@@ -539,7 +539,7 @@ export class Game implements GameApi, CharHost {
             cdMult: b.cdMult,
             areaMult: b.areaMult * (1 + 0.03 * r),
             xpMult: b.xpMult,
-            regen: b.regen + 0.2 * r,
+            regen: b.regen + 0.12 * r,
             pickup: b.pickup,
             crit: b.crit + 0.01 * r,
             projBonus: 0,
@@ -1809,7 +1809,7 @@ export class Game implements GameApi, CharHost {
         const baseGold = this.goldRun + timeGold + killGold + realmGold + bossGold + ascendGold;
         const total = baseGold;
         // chế độ dev: ghi vào bản sao để không làm sai kỷ lục, vàng thật
-        const sd = this.dev ? { ...Save.data, weekly: { ...Save.data.weekly }, ascendedBy: { ...Save.data.ascendedBy } } : Save.data;
+        const sd = this.dev ? { ...Save.data, weekly: { ...Save.data.weekly }, ascendedBy: { ...Save.data.ascendedBy }, bestBy: { ...Save.data.bestBy } } : Save.data;
         sd.gold += total;
         if (ascend) {
             sd.ascended = (sd.ascended || 0) + 1;
@@ -1821,6 +1821,10 @@ export class Game implements GameApi, CharHost {
         let record = false;
         if (this.time > sd.bestTime) { sd.bestTime = this.time; record = true; }
         if (this.level > sd.bestLevel) { sd.bestLevel = this.level; sd.bestRealm = this.realm; sd.bestRealmName = this.realms[this.realm].name; }
+        const cb = sd.bestBy[this.char.id] = { ...(sd.bestBy[this.char.id] || { time: 0, level: 0, realmName: '', runs: 0 }) };
+        cb.runs++;
+        if (this.time > cb.time) cb.time = this.time;
+        if (this.level > cb.level) { cb.level = this.level; cb.realmName = this.realms[this.realm].name; }
         let weeklyRecord = false;
         if (this.weekly) {
             const wk = weekIndex();

@@ -23,7 +23,7 @@ export class HoaPhu extends Skill {
         if (targets.length === 0) { this.timer = 0.12; return; }
         this.timer = this.cd = (0.95 - 0.06 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('atk', 0.14);
-        const dmg = 9 + 4 * (lv - 1);
+        const dmg = 7.6 + 3.4 * (lv - 1);
         const R = (45 + 5 * (lv - 1)) * g.stats.areaMult;
         const burnDmg = 2.5 + 1.1 * (lv - 1);
         const burnDur = lv >= 6 ? 4 : 3;
@@ -154,7 +154,7 @@ export class BatQuaiPhuTran extends Skill {
         g.castPose?.('raise', 0.25);
         const R = (135 + 8 * (lv - 1)) * g.stats.areaMult;
         const dur = 5 + 0.4 * lv;
-        this.field = { left: dur, tick: 0, r: R, dmg: 5 + 1.8 * (lv - 1), heal: 0.25 + 0.1 * lv, lv };
+        this.field = { left: dur, tick: 0, r: R, dmg: 4.2 + 1.5 * (lv - 1), heal: 0.25 + 0.1 * lv, lv };
         if (Sprites.has(RUNES[0])) g.fx.spr(RUNES, g.px, g.py, Math.round(R * 2), 0.7, { tint: this.col, loop: true, fps: 8, spin: 60 });
         g.fx.ring(g.px, g.py, 8, R, this.core, 0.5, 4);
         // tám điểm sáng bám vành trận bát quái
@@ -238,7 +238,7 @@ export class ThoPhuTran extends Skill {
         this.timer = this.cd = (6.4 - 0.45 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('atk', 0.14);
         const R = (78 + 8 * (lv - 1)) * g.stats.areaMult;
-        const dmg = 45 + 18 * (lv - 1);
+        const dmg = 38.2 + 15.3 * (lv - 1);
         const n = lv >= 6 ? 2 : 1;
         let start: Enemy | null = t;
         for (let i = 0; i < n && start; i++) {
@@ -417,7 +417,7 @@ export class VanPhuTePhat extends Skill {
         g.castPose?.('atk', 0.14);
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         const n = 6 + lv;
-        const dmg = 13 + 4.5 * (lv - 1);
+        const dmg = 11 + 3.8 * (lv - 1);
         const R = (30 + 2 * lv) * g.stats.areaMult;
         const dist = Math.max(110, Math.min(360, Math.hypot(t.x - g.px, t.y - g.py)));
         for (let i = 0; i < n; i++) {
@@ -456,7 +456,7 @@ export class ThaiHuPhu extends Skill {
         g.castPose?.('raise', 0.25);
         const R = (110 + 10 * (lv - 1)) * g.stats.areaMult;
         const dur = 2.2 + 0.2 * lv;
-        this.fields.push({ x: t.x, y: t.y, r: R, left: dur, tick: 0, pull: 180 + 25 * lv, dmg: 7 + 2.6 * (lv - 1) });
+        this.fields.push({ x: t.x, y: t.y, r: R, left: dur, tick: 0, pull: 180 + 25 * lv, dmg: 6 + 2.2 * (lv - 1) });
         if (Sprites.has(THAI_HU_FX[0])) g.fx.spr(THAI_HU_FX, t.x, t.y, Math.round(R * 2), dur, { tint: this.col, loop: true, fps: 6 });
         else g.fx.spr(RUNEBURST, t.x, t.y, Math.round(R * 2), 0.6, { tint: this.col });
         g.fx.spr('fx_runes_0', t.x, t.y, Math.round(R * 1.6), dur, { tint: this.col, spin: 120, loop: true, fps: 8 });
@@ -523,7 +523,7 @@ export class BaoPhu extends Skill {
         if (!t) { this.timer = 0.2; return; }
         this.timer = this.cd = (6.5 - 0.45 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('atk', 0.14);
-        const dmg = 36 + 13 * (lv - 1);
+        const dmg = 30.6 + 11 * (lv - 1);
         const r = (78 + 8 * (lv - 1)) * g.stats.areaMult;
         this.marks.push({ e: t, x: t.x, y: t.y, left: 1.2, total: 1.2, dmg, r });
         addPhuMark(t, g, 2, 6);
@@ -598,7 +598,7 @@ export class DietVuongPhu extends Skill {
             const x = e.x, y = e.y;
             // ăn theo sinh lực mục tiêu để không bị lỗi thời khi Yêu Vương lên máu theo thời gian
             const pct = 0.025 + 0.005 * (lv - 1);
-            const flat = 22 + 10 * (lv - 1);
+            const flat = 18.7 + 8.5 * (lv - 1);
             g.damageEnemy(e, e.maxHp * pct + flat, 0, 0, e.boss ? 0.05 : e.elite ? 0.3 : 0);
             addPhuMark(e, g, 2, 6);
             if (Sprites.has('proj_bigphu')) g.fx.spr('proj_bigphu', x, y, 96, 0.4, { tint: this.col, rot: Math.random() * 360 - 180 });

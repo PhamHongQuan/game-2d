@@ -258,28 +258,35 @@ export class SelectScreen {
     }
 
     /** bảng thành tích + luân hồi, mở từ nút ở trang chủ */
-    private showRecords() {
+    private showRecords(idx = this.charIdx) {
         const w = this.w, h = this.h, P = this.portrait;
+        const n = CHARACTERS.length;
+        idx = ((idx % n) + n) % n;
+        const ch = CHARACTERS[idx];
         const ov = mkNode('Records', this.root, 0, 0, w, h);
         const dim = ov.addComponent(Graphics);
         dim.fillColor = rgba(5, 8, 15, 205);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(560, w - 32), ph = Math.min(370, h - 40);
+        const pw = Math.min(560, w - 32), ph = Math.min(410, h - 40);
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'THÀNH TÍCH', P ? 24 : 32, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
+        const ny = ph / 2 - (P ? 82 : 88);
+        mkLabel(ov, ch.name, P ? 17 : 21, WHITE, 0, ny, { bold: true });
+        const swap = (d: number) => { ov.destroy(); this.showRecords(idx + d); };
+        mkButton(ov, '<', -pw / 2 + 50, ny, 44, 36, '#2a3448', () => swap(-1), 18);
+        mkButton(ov, '>', pw / 2 - 50, ny, 44, 36, '#2a3448', () => swap(1), 18);
 
-        const sd = Save.data, has = sd.runs > 0;
-        const realmName = sd.bestRealmName || REALMS[Math.min(REALMS.length - 1, Math.max(0, sd.bestRealm))].name;
+        const cb = Save.data.bestBy[ch.id], has = !!cb && cb.runs > 0;
         const rows: [string, string][] = [
-            ['Sống lâu nhất', has ? fmtTime(sd.bestTime) : '—'],
-            ['Cảnh giới cao nhất', has ? realmName : '—'],
-            ['Số ván đã tu', '' + sd.runs],
+            ['Sống lâu nhất', has ? fmtTime(cb.time) : '—'],
+            ['Cảnh giới cao nhất', has ? cb.realmName : '—'],
+            ['Số ván đã tu', '' + (cb ? cb.runs : 0)],
         ];
         const rowH = P ? 38 : 42;
-        let y = ph / 2 - (P ? 88 : 90);
+        let y = ph / 2 - (P ? 126 : 134);
         const colW = (pw - 60) * 0.58;
         for (const [name, val] of rows) {
             mkLabel(ov, name, P ? 14 : 18, rgba(200, 205, 220), -pw / 2 + 30, y, { anchorX: 0, width: colW });
@@ -294,7 +301,7 @@ export class SelectScreen {
         dg.moveTo(-pw / 2 + 30, dy); dg.lineTo(pw / 2 - 30, dy);
         dg.stroke();
 
-        const tier = tierOf(CHARACTERS[this.charIdx].id);
+        const tier = tierOf(ch.id);
         if (tier > 0) {
             mkLabel(ov, 'LUÂN HỒI BẬC ' + tier, P ? 14 : 17, hex('#ff9ad5'), 0, dy - 26, { bold: true });
             const pct = ascendPct(tier);

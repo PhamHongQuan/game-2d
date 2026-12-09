@@ -717,6 +717,7 @@ export class PreviewScreen implements GameApi {
     heal(_v: number) { } // sân tập không có người chơi thật để hồi máu
     addShield(_v: number, _dur: number) { } // sân tập không có người chơi thật để che chắn
     selfDamage(_v: number) { } // Ma Tu hiến sinh lực: sân tập không có máu thật để trừ
+    get hp() { return this.stats.maxHp; } // sân tập luôn đầy máu để chiêu hiến máu vẫn diễn
     castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
 
     shake(a: number) {

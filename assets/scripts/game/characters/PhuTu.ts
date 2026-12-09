@@ -22,11 +22,11 @@ const BLACK = new Color(0, 0, 0, 255);
 const AN_AT = [20, 60, 120, 200, 320];
 const AN_NAMES = ['Hoả Ấn', 'Thuỷ Ấn', 'Lôi Ấn', 'Thổ Ấn', 'Mộc Ấn'];
 const AN_DESC = [
-    '+8% sát thương, +0.5 hồi máu mỗi giây.',
+    '+5% sát thương, +0.3 hồi máu mỗi giây.',
     '+8% phạm vi phù thuật.',
     '-8% hồi chiêu, +2 phòng ngự.',
-    '+12% sát thương phù thuật.',
-    '+12% phạm vi, -8% hồi chiêu, +5% bạo kích, +8% sinh lực.',
+    '+8% sát thương phù thuật.',
+    '+8% phạm vi, -5% hồi chiêu, +3% bạo kích, +5% sinh lực.',
 ];
 const AN_COL = ULT_GOLD;
 const AN_PIPS = [HOA, THUY, hex('#ffe27a'), THO, MOC];
@@ -83,7 +83,7 @@ export class PhuTu extends Character {
     readonly hair = '#2b2238';
     readonly accent = '#fff2b8';
     readonly weapon = 'talisman';
-    readonly base: PlayerStats = { maxHp: 105, speed: 205, armor: 1, dmgMult: 1.35, cdMult: 1, areaMult: 1.15, xpMult: 1, regen: 0.5, pickup: 80, crit: 0.05, projBonus: 0 };
+    readonly base: PlayerStats = { maxHp: 95, speed: 195, armor: 1, dmgMult: 1.05, cdMult: 1, areaMult: 1.05, xpMult: 1, regen: 0.3, pickup: 80, crit: 0.05, projBonus: 0 };
     readonly bars = [0.5, 0.72, 0.92, 0.28];
     readonly startSkills = ['hoa_phu'];
     readonly basicName = 'Hoả Phù';
@@ -116,11 +116,11 @@ export class PhuTu extends Character {
 
     modifyStats(s: PlayerStats) {
         const t = this.anTier;
-        if (t >= 1) { s.dmgMult *= 1.08; s.regen += 0.5; }
+        if (t >= 1) { s.dmgMult *= 1.05; s.regen += 0.3; }
         if (t >= 2) s.areaMult *= 1.08;
         if (t >= 3) { s.cdMult *= 0.92; s.armor += 2; }
-        if (t >= 4) s.dmgMult *= 1.12;
-        if (t >= 5) { s.areaMult *= 1.12; s.cdMult *= 0.92; s.crit += 0.05; s.maxHp *= 1.08; }
+        if (t >= 4) s.dmgMult *= 1.08;
+        if (t >= 5) { s.areaMult *= 1.08; s.cdMult *= 0.95; s.crit += 0.03; s.maxHp *= 1.05; }
     }
 
     onEnemyKilled(e: Enemy) {
@@ -266,11 +266,11 @@ export class PhuTu extends Character {
         this.drawAnBadge();
         if (!this.anStatsL) return;
         const lines: string[] = [];
-        if (this.anTier >= 1) lines.push('• +8% sát thương, +0.5 hồi máu/giây');
+        if (this.anTier >= 1) lines.push('• +5% sát thương, +0.3 hồi máu/giây');
         if (this.anTier >= 2) lines.push('• +8% phạm vi');
         if (this.anTier >= 3) lines.push('• -8% hồi chiêu, +2 phòng ngự');
-        if (this.anTier >= 4) lines.push('• +12% sát thương');
-        if (this.anTier >= 5) lines.push('• +12% phạm vi, -8% hồi chiêu, +5% bạo kích, +8% sinh lực');
+        if (this.anTier >= 4) lines.push('• +8% sát thương');
+        if (this.anTier >= 5) lines.push('• +8% phạm vi, -5% hồi chiêu, +3% bạo kích, +5% sinh lực');
         setText(this.anStatsL, lines.join('\n'));
     }
 

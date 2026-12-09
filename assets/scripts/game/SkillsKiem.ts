@@ -20,7 +20,7 @@ export class PhiKiem extends Skill {
         this.timer = this.cd = (0.95 - 0.08 * (lv - 1)) * g.stats.cdMult;
         const n = 1 + (lv >= 3 ? 1 : 0) + (lv >= 5 ? 1 : 0) + g.stats.projBonus;
         const base = Math.atan2(t.y - g.py, t.x - g.px);
-        const dmg = 10 + 4 * (lv - 1);
+        const dmg = 9.2 + 3.7 * (lv - 1);
         const pierce = (lv >= 4 ? 1 : 0) + (lv >= 6 ? 1 : 0);
         for (let i = 0; i < n; i++) {
             const a = base + (i - (n - 1) / 2) * 0.16;
@@ -53,7 +53,7 @@ export class KiemKhi extends Skill {
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         const dirs = lv >= 6 ? 3 : lv >= 4 ? 2 : 1;
         const half = 0.95;
-        const dmg = 18 + 7 * (lv - 1);
+        const dmg = 16.6 + 6.4 * (lv - 1);
         const cx = g.px, cy = g.py + 4;
         const fx = g.fx;
         const list = g.enemiesInRadius(cx, cy, R);
@@ -154,7 +154,7 @@ export class HoThe extends Skill {
         }
         this.angle += dt * (2.6 + 0.2 * lv);
         const R = (70 + 4 * lv) * g.stats.areaMult;
-        const dmg = 7 + 3 * (lv - 1);
+        const dmg = 6.4 + 2.8 * (lv - 1);
         const cx = g.px, cy = g.py + 6;
         const gr = this.gfx;
         gr.clear();
@@ -221,7 +221,7 @@ export class VanKiem extends Skill {
         const lv = this.level;
         this.timer = this.cd = (4.6 - 0.35 * (lv - 1)) * g.stats.cdMult;
         const n = 2 + lv + g.stats.projBonus;
-        const dmg = 32 + 11 * (lv - 1);
+        const dmg = 29.4 + 10.1 * (lv - 1);
         const R = (62 + 4 * lv) * g.stats.areaMult;
         for (let i = 0; i < n; i++) {
             const e = g.randomEnemyNear(g.px, g.py, 450);
@@ -364,7 +364,7 @@ export class LoiKiem extends Skill {
         this.timer = this.cd = (2.0 - 0.15 * (lv - 1)) * g.stats.cdMult;
         const heads = lv >= 6 ? 3 : lv >= 4 ? 2 : 1;
         const hops = 1 + lv; // số lần lan sau mục tiêu đầu (cấp 1: trúng 3 kẻ địch)
-        const dmg = 14 + 5 * (lv - 1);
+        const dmg = 12.9 + 4.6 * (lv - 1);
         const range = (190 + 15 * lv) * g.stats.areaMult;
         const hit: { [id: number]: boolean } = {};
         // tụ lôi trên đầu kiếm
@@ -469,7 +469,7 @@ export class KiemVuc extends Skill {
         this.tick -= dt;
         if (this.tick > 0) return;
         this.tick = 0.5;
-        const dmg = 5 + 3 * (lv - 1);
+        const dmg = 4.6 + 2.8 * (lv - 1);
         let cuts = 0;
         for (const e of g.enemiesInRadius(g.px, g.py, R)) {
             e.slowT = 0.6;
@@ -590,7 +590,7 @@ export class KiemHa extends Skill {
         const half = 26 + 3 * (lv - 1);
         const a = Math.atan2(t.y - g.py, t.x - g.px);
         const ux = Math.cos(a), uy = Math.sin(a);
-        const dmg = 26 + 9 * (lv - 1) + (lv >= 6 ? 14 : 0);
+        const dmg = 23.9 + 8.3 * (lv - 1) + (lv >= 6 ? 14 : 0);
         for (const e of g.enemiesInRadius(g.px, g.py, len + 40)) {
             const vx = e.x - g.px, vy = e.y - g.py;
             const along = vx * ux + vy * uy;
@@ -644,7 +644,7 @@ export class HuyetKiem extends Skill {
             }
             if (this.tick <= 0) {
                 this.tick = 0.5;
-                g.damageEnemy(e, 8 + 3 * (this.level - 1));
+                g.damageEnemy(e, 7.4 + 2.8 * (this.level - 1));
                 g.heal(1 + 0.5 * this.level);
                 Audio.play('heal', 0.3); // nhịp hút máu, nhỏ vì lặp lại
                 // giọt máu bay từ quái về người chơi
@@ -692,7 +692,7 @@ export class DoanHon extends Skill {
             if (this.wait > 0) return;
             const lv = this.level;
             // % sinh lực tối đa + lượng cố định; Yêu Vương chịu thêm hệ số giảm, elite có trần để không bị hạ trong một đòn
-            const pct = 0.12 + 0.035 * (lv - 1), flat = 30 + 20 * (lv - 1);
+            const pct = 0.12 + 0.035 * (lv - 1), flat = 27.6 + 18.4 * (lv - 1);
             const mult = e.boss ? (lv >= 6 ? 0.7 : 0.45) : 1;
             g.damageEnemy(e, (e.maxHp * pct + flat) * mult, 0, 0, e.boss ? 0.18 : e.elite ? 0.4 : 0);
             Audio.play('impact', 2); // tiếng nổ mạnh khi chém
@@ -752,7 +752,7 @@ export class ThoiKhong extends Skill {
             e.slowT = dur;
             e.slowMul = 0;
             this.frozen.push({ e, life: dur, sfx: 0 });
-            g.damageEnemy(e, 6 + 2 * (lv - 1));
+            g.damageEnemy(e, 5.5 + 1.8 * (lv - 1));
             g.fx.particle(e.x, e.y, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.4, 3, this.col, 2);
         }
         // phát chiêu: sóng thời gian nở từ người chơi

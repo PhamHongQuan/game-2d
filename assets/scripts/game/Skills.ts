@@ -140,7 +140,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'huyet_bao', name: 'Huyết Bạo', short: 'HB', kind: 'active', maxLevel: 6, color: '#cc3355', chars: MT,
-        desc: ['Hiến 10% sinh lực, nổ AoE quanh thân.', '+Sát thương, +phạm vi.', '+Sát thương, hồi chiêu nhanh hơn.', '+Phạm vi lớn, sát thương mạnh.', '+Sát thương, hồi chiêu nhanh hơn.', 'Sát thương cực mạnh, phạm vi rộng.'],
+        desc: ['Hiến 10% sinh lực, nổ AoE quanh thân. Chỉ thi triển khi sinh lực trên 60%.', '+Sát thương, +phạm vi.', '+Sát thương, hồi chiêu nhanh hơn.', '+Phạm vi lớn, sát thương mạnh.', '+Sát thương, hồi chiêu nhanh hơn.', 'Sát thương cực mạnh, phạm vi rộng.'],
         make: (d) => new HuyetBao(d),
     },
     {

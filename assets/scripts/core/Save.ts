@@ -18,14 +18,18 @@ export interface SaveData {
     weekly: { week: number; time: number }; // kỷ lục thử thách tuần (week: số tuần, time: giây sống)
     kiemDaoBest: number; // không còn dùng (bonus vĩnh viễn Kiếm Đạo đã bỏ); giữ để đọc save cũ
     dex: { [id: string]: { seen: boolean; kills: number } }; // Yêu Quái Đồ Giám: đã gặp chưa, số lần diệt
+    /** kỷ lục riêng từng nhân vật */
+    bestBy: { [id: string]: CharBest };
 }
+
+export interface CharBest { time: number; level: number; realmName: string; runs: number }
 
 const KEY = 'tutien_vanyeu_save_v1';
 /** ván đang chơi dở (lưu riêng để đóng trình duyệt mở lại vẫn chơi tiếp) */
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {} };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {} };
 }
 
 /**

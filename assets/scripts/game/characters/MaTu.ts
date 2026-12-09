@@ -20,7 +20,7 @@ const MA_DAO_DESC = [
     '',
     '+10% sát thương, Huyết Trảo hút máu +50%',
     '+10% phạm vi chiêu, Huyết Trảo trúng thêm mục tiêu',
-    'Hạ quái hồi thêm 1% sinh lực tối đa',
+    'Hạ quái hồi thêm 0,5% sinh lực tối đa',
     'Hồi chiêu -15%, Huyết Bạo sát thương tăng 30%',
     'Huyết Trảo kết liễu tạo oán hồn, Tuyệt Kỹ hồi nhanh hơn 15%',
 ];
@@ -47,12 +47,12 @@ export class MaTu extends Character {
         def: {
             id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
             desc: [
-                'Tuyệt Kỹ riêng của Ma Tu. Nhập ma hồi đầy sinh lực rồi hóa ma: sóng ma khí đẩy lùi và gây sát thương quanh thân, giữ chân thân ma 14 giây, sát thương +40%, tốc độ +18%, tầm đánh +30%, giáp +2, hồi 0.8 sinh lực mỗi giây. Bất tử khi biến hình.',
-                'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +50%, tốc độ +21%, tầm đánh +35%, giáp +3, hồi 1.2 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +60%, tốc độ +23%, tầm đánh +40%, giáp +4, hồi 1.6 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +70%, tốc độ +26%, tầm đánh +45%, giáp +5, hồi 2.0 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +80%, tốc độ +28%, tầm đánh +50%, giáp +6, hồi 2.4 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +90%, tốc độ +31%, tầm đánh +55%, giáp +7, hồi 2.8 sinh lực mỗi giây, thân ma lớn nhất.',
+                'Tuyệt Kỹ riêng của Ma Tu. Nhập ma hồi đầy sinh lực rồi hóa ma: sóng ma khí đẩy lùi và gây sát thương quanh thân, giữ chân thân ma 14 giây, sát thương +25%, tốc độ +18%, tầm đánh +30%, giáp +1, hồi 0.5 sinh lực mỗi giây. Bất tử khi biến hình.',
+                'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +32%, tốc độ +21%, tầm đánh +35%, giáp +2, hồi 0.8 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +39%, tốc độ +23%, tầm đánh +40%, giáp +3, hồi 1.1 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +46%, tốc độ +26%, tầm đánh +45%, giáp +4, hồi 1.4 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +53%, tốc độ +28%, tầm đánh +50%, giáp +5, hồi 1.7 sinh lực mỗi giây, thân ma lớn hơn.',
+                'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +60%, tốc độ +31%, tầm đánh +55%, giáp +6, hồi 2.0 sinh lực mỗi giây, thân ma lớn nhất.',
             ],
         },
         loop: 7.0,
@@ -75,7 +75,7 @@ export class MaTu extends Character {
     readonly hair = '#1a0a1e';
     readonly accent = '#cc3355';
     readonly weapon = 'talisman' as const;
-    readonly base: PlayerStats = { maxHp: 150, speed: 185, armor: 3, dmgMult: 1.0, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.5, pickup: 70, crit: 0.08, projBonus: 0 };
+    readonly base: PlayerStats = { maxHp: 125, speed: 185, armor: 2, dmgMult: 0.95, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.3, pickup: 70, crit: 0.05, projBonus: 0 };
     readonly bars = [0.82, 0.55, 0.7, 0.62];
     readonly startSkills = ['huyet_trao'];
     readonly basicName = 'Huyết Trảo';
@@ -120,17 +120,16 @@ export class MaTu extends Character {
 
     /** Hóa Ma mạnh dần theo tầng Ma Đạo: giữ hình lâu hơn, đánh mạnh hơn, thân ma lớn hơn */
     formTime(): number { return 14 + 2 * this.tier; }
-    formPower(): number { return 0.40 + 0.10 * this.tier; }
+    formPower(): number { return 0.25 + 0.07 * this.tier; }
     formSpeed(): number { return 0.18 + 0.025 * this.tier; }
     formArea(): number { return 0.30 + 0.05 * this.tier; }
-    formArmor(): number { return 2 + this.tier; }
-    formRegen(): number { return 0.8 + 0.4 * this.tier; }
+    formArmor(): number { return 1 + this.tier; }
+    formRegen(): number { return 0.5 + 0.3 * this.tier; }
     formScale(): number { return 1.5 + 0.1 * this.tier; }
 
     damageMult(): number {
         let m = 1;
-        if (this.tier >= 1) m *= 1.1;
-        if (this.g.hp / this.g.stats.maxHp < 0.5) m *= 1 + 0.06 * this.tier;
+        if (this.g.hp / this.g.stats.maxHp < 0.5) m *= 1 + 0.04 * this.tier;
         return m;
     }
 
@@ -138,7 +137,7 @@ export class MaTu extends Character {
         if (this.g && this.g.dying) return;
         super.onEnemyKilled(e);
         maDeathQueue.push({ x: e.x, y: e.y });
-        if (this.tier >= 3) this.g.heal(this.g.stats.maxHp * 0.01, true);
+        if (this.tier >= 3) this.g.heal(this.g.stats.maxHp * 0.005, true);
         if (this.tier >= 5) maDeathQueue.push({ x: e.x, y: e.y });
         // Ma Đạo: hạ quái là tích điểm; sinh lực dưới 50% nhận gấp đôi để giữ lối chơi liều
         const gain = e.boss ? 15 : e.elite ? 3 : 1;
@@ -147,7 +146,7 @@ export class MaTu extends Character {
 
     onDamageDealt(e: Enemy) {
         if (e.curseT && e.curseT > 0) {
-            this.g.heal(e.curseMul || 2, true);
+            this.g.heal(e.curseMul || 0.5, true);
         }
     }
 
@@ -301,14 +300,13 @@ export class MaTu extends Character {
         if (!this.maStatsL) return;
         const lines: string[] = [];
         if (this.formOn) lines.push('• HÓA MA còn ' + Math.ceil(this.formT) + ' giây');
-        const total = Math.round((this.damageMult() - 1) * 100);
-        if (t >= 1) lines.push('• +' + total + '% sát thương');
+        if (t >= 1) lines.push('• +10% sát thương');
         if (t >= 2) lines.push('• +10% phạm vi chiêu');
-        if (t >= 3) lines.push('• Hạ quái hồi 1% sinh lực');
+        if (t >= 3) lines.push('• Hạ quái hồi 0,5% sinh lực');
         if (t >= 4) lines.push('• Hồi chiêu -15%');
         if (t >= 5) lines.push('• Kết liễu tạo oán hồn', '• Tuyệt Kỹ hồi nhanh hơn 15%');
         const lowHp = G.hp / G.stats.maxHp < 0.5;
-        if (lowHp && t > 0) lines.push('• MA HUYẾT: +' + Math.round(0.06 * t * 100) + '% sát thương');
+        if (lowHp && t > 0) lines.push('• MA HUYẾT: +' + Math.round(0.04 * t * 100) + '% sát thương');
         if (this.formOn) {
             lines.push('• Hóa ma: +' + Math.round(this.formPower() * 100) + '% sát thương, +' + this.formArmor() + ' giáp');
             lines.push('• +' + Math.round(this.formSpeed() * 100) + '% tốc độ, +' + Math.round(this.formArea() * 100) + '% tầm đánh');

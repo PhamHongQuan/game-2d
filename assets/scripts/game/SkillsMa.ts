@@ -47,8 +47,8 @@ export class HuyetTrao extends Skill {
         g.castPose?.('atk', 0.14);
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         const half = 0.7;
-        const dmg = 12 + 5 * (lv - 1);
-        const heal = 0.6 + 0.2 * lv;
+        const dmg = 10.2 + 4.2 * (lv - 1);
+        const heal = 0.3 + 0.1 * lv;
         const dirs = lv >= 5 ? 2 : 1;
         const cx = g.px, cy = g.py + 4;
         for (let d = 0; d < dirs; d++) {
@@ -70,7 +70,7 @@ export class HuyetTrao extends Skill {
                 hits++;
             }
             if (hits > 0) {
-                g.heal(heal * Math.min(hits, 5), true);
+                g.heal(heal * Math.min(hits, 3), true);
                 // máu bắn ra và vệt khói đỏ theo hướng vuốt
                 const bx = cx + Math.cos(a) * R * 0.7, by = cy + Math.sin(a) * R * 0.5;
                 g.fx.burst(bx, by, this.col, 6 + hits * 2, 170, 3, 0.35);
@@ -94,8 +94,8 @@ export class MaViem extends Skill {
         const lv = this.level;
         this.timer = this.cd = (2.8 - 0.2 * (lv - 1)) * g.stats.cdMult;
         const n = 1 + (lv >= 3 ? 1 : 0) + (lv >= 5 ? 1 : 0);
-        const dmg = 16 + 6 * (lv - 1);
-        const zoneDmg = 5 + 2 * lv;
+        const dmg = 13.6 + 5.1 * (lv - 1);
+        const zoneDmg = 4.2 + 1.7 * lv;
         const zoneR = (50 + 4 * lv) * g.stats.areaMult;
         const zoneDur = 2.5 + 0.3 * lv;
         for (let i = 0; i < n; i++) {
@@ -137,7 +137,7 @@ export class MaViem extends Skill {
     }
 }
 
-/** Huyết Bạo — hiến 10% sinh lực, AoE nổ quanh thân */
+/** Huyết Bạo — hiến 10% sinh lực, AoE nổ quanh thân; chỉ dùng khi sinh lực trên 60% */
 export class HuyetBao extends Skill {
     private col = MA_BLOOD;
     private core = hex('#ff6688');
@@ -145,12 +145,13 @@ export class HuyetBao extends Skill {
         this.timer -= dt;
         if (this.timer > 0) return;
         if (!g.nearestEnemy(g.px, g.py, 400)) { this.timer = 0.2; return; }
+        if (g.hp <= g.stats.maxHp * 0.6) { this.timer = 0.2; return; }
         const lv = this.level;
         this.timer = this.cd = (5.5 - 0.4 * (lv - 1)) * g.stats.cdMult;
         const cost = g.stats.maxHp * 0.10;
         g.selfDamage(cost);
         const R = (110 + 10 * lv) * g.stats.areaMult;
-        const dmg = 40 + 15 * (lv - 1);
+        const dmg = 34 + 12.8 * (lv - 1);
         for (const e of g.enemiesInRadius(g.px, g.py, R)) {
             const a = Math.atan2(e.y - g.py, e.x - g.px);
             g.damageEnemy(e, dmg, Math.cos(a) * 250, Math.sin(a) * 250);
@@ -175,7 +176,7 @@ export class OanHon extends Skill {
     private spirits: { x: number; y: number; tx: number; ty: number; t: number; life: number; fxT: number }[] = [];
     update(dt: number, g: GameApi) {
         const lv = this.level;
-        const dmg = 8 + 4 * (lv - 1);
+        const dmg = 6.8 + 3.4 * (lv - 1);
         const spd = 220 + 20 * lv;
         const maxSpirits = 3 + lv * 2;
         // spawn từ maDeathQueue
@@ -242,7 +243,7 @@ export class HuyetNoAn extends Skill {
             Audio.play('rune', 0.5);
         }
         // kiểm tra nổ: quái mang dấu chết -> nổ dây chuyền
-        const dmg = 22 + 8 * (lv - 1);
+        const dmg = 18.7 + 6.8 * (lv - 1);
         const blastR = (55 + 5 * lv) * g.stats.areaMult;
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
@@ -264,7 +265,7 @@ export class HuyetNoAn extends Skill {
     /** Luyện Công Trường: tượng đá không chết thật nên cho dấu nổ ngay khi hết nhịp chờ */
     previewKill(g: GameApi) {
         const lv = this.level;
-        const dmg = 22 + 8 * (lv - 1);
+        const dmg = 18.7 + 6.8 * (lv - 1);
         const blastR = (55 + 5 * lv) * g.stats.areaMult;
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
@@ -303,7 +304,7 @@ export class HuyetTran extends Skill {
             this.elapsed += dt;
             if (this.elapsed >= this.dur) { this.active = false; return; }
             const R = (90 + 8 * lv) * g.stats.areaMult;
-            const dmg = 4 + 2 * lv;
+            const dmg = 3.4 + 1.7 * lv;
             // root quái trong trận
             for (const e of g.enemiesInRadius(this.cx, this.cy, R)) {
                 slowEnemy(e, 0.15, 0.3);
@@ -313,7 +314,7 @@ export class HuyetTran extends Skill {
             }
             // hồi máu nếu Ma Tu trong trận
             const dx = g.px - this.cx, dy = g.py - this.cy;
-            if (dx * dx + dy * dy < R * R) g.heal(0.8 + 0.3 * lv, true);
+            if (dx * dx + dy * dy < R * R) g.heal((2 + 0.5 * lv) * dt, true);
             // vòng trận fx: hình riêng đã tự nhấp nháy thì chỉ rắc thêm ít hạt
             const hasField = Sprites.has('skill_huyet_tran_0') || Sprites.has('skill_huyet_tran');
             if (!hasField || Math.random() < 0.15) {
@@ -369,7 +370,7 @@ export class TaAnh extends Skill {
         this.shadowY = g.py + (Math.random() - 0.5) * off;
         const sx = this.shadowX, sy = this.shadowY;
         const a = Math.atan2(t.y - sy, t.x - sx);
-        const dmg = (8 + 3 * (lv - 1)) * 0.6;
+        const dmg = (6.8 + 2.5 * (lv - 1)) * 0.6;
         const n = 1 + (lv >= 4 ? 1 : 0);
         for (let i = 0; i < n; i++) {
             const aa = a + (i - (n - 1) / 2) * 0.2;
@@ -397,16 +398,16 @@ export class MaHuyetPhun extends Skill {
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         const half = 0.55 + 0.05 * lv;
         const R = (130 + 10 * lv) * g.stats.areaMult;
-        const dmg = 15 + 6 * (lv - 1);
+        const dmg = 12.8 + 5.1 * (lv - 1);
         const curseDur = 3 + 0.3 * lv;
-        const curseMul = 2 + 0.5 * lv;
+        const curseMul = 0.4 + 0.1 * lv;
         const cx = g.px, cy = g.py + 4;
         for (const e of g.enemiesInRadius(cx, cy, R)) {
             if (!e.alive) continue;
             const ang = Math.atan2(e.y - cy, e.x - cx);
             if (Math.abs(angDiff(ang, base)) > half) continue;
             g.damageEnemy(e, dmg, Math.cos(ang) * 80, Math.sin(ang) * 80);
-            e.curseT = Math.max(e.curseT || 0, g.time + curseDur);
+            e.curseT = Math.max(e.curseT || 0, curseDur);
             e.curseMul = Math.max(e.curseMul || 0, curseMul);
         }
         // spray fx: hình nón mở từ người chơi ra, nên dời tâm hình nửa tầm về phía mục tiêu
@@ -441,7 +442,7 @@ export class MaHoa extends Skill {
                 this.transforming = false;
                 // explosion on end
                 const R = (120 + 10 * lv) * g.stats.areaMult;
-                const dmg = 50 + 18 * (lv - 1);
+                const dmg = 42.5 + 15.3 * (lv - 1);
                 for (const e of g.enemiesInRadius(g.px, g.py, R)) {
                     const a = Math.atan2(e.y - g.py, e.x - g.px);
                     g.damageEnemy(e, dmg, Math.cos(a) * 300, Math.sin(a) * 300);
@@ -533,6 +534,6 @@ export class HonDoat extends Skill {
         Audio.play('impact', 0.7);
         const wasAlive = e.alive;
         g.damageEnemy(e, dmg, 0, 0, e.boss ? 0.08 : e.elite ? 0.25 : 0);
-        if (wasAlive && !e.alive) g.heal(4 + 2 * lv, true);
+        if (wasAlive && !e.alive) g.heal(2 + 1 * lv, true);
     }
 }
