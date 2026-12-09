@@ -142,7 +142,7 @@ export class HanBangPhu extends Skill {
 /** Bát Quái Phù Trận — mở trận pháp bám theo thân: theo nhịp gây sát thương, gắn Phù Ấn, hồi máu và làm chậm; tan thì nổ tung. */
 export class BatQuaiPhuTran extends Skill {
     private col = hex('#ffd76a');
-    private core = hex('#b8f0c8');
+    private core = hex('#fff2b8');
     private field: { left: number; tick: number; r: number; dmg: number; heal: number; lv: number } | null = null;
 
     update(dt: number, g: GameApi) {

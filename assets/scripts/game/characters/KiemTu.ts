@@ -75,7 +75,7 @@ export class KiemTu extends Character {
     readonly accent = '#f0c75e';
     readonly weapon = 'sword';
     readonly base: PlayerStats = { maxHp: 110, speed: 190, armor: 1, dmgMult: 0.92, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.2, pickup: 70, crit: 0.05, projBonus: 0 };
-    readonly bars = [0.65, 0.6, 0.7, 0.5];
+    readonly bars = [66, 61, 72, 51].map(v => v / 100); // tổng 250 điểm, bằng các nhân vật khác
     readonly startSkills = ['phi_kiem'];
     readonly basicName = 'Phi Kiếm';
     readonly skillName = 'Kiếm Khí Trảm';

@@ -21,7 +21,7 @@ import { setWorldSeed, inDeepWater } from './World';
 import { SKILLS, Skill, getSkillDef, rollDamage } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
-import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_GOLD, KIEP_COL, KIEP_HOT, ASCEND_COL, RUNEBURST, CIRCLE, SPARK } from './GameShared';
+import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_GOLD, KIEP_COL, KIEP_HOT, ASCEND_COL, RUNEBURST, CIRCLE, SPARK, DMG_TEXT_GAP, BASIC_FX_DIM } from './GameShared';
 import { BossMethods } from './GameBoss';
 import { DeathMethods } from './GameDeath';
 import { WorldMethods } from './GameWorld';
@@ -475,7 +475,12 @@ export class Game implements GameApi, CharHost {
         this.updateSpawner(dt);
         this.updateEnemies(dt);
         if (this.arena) this.updateArena(dt);
-        for (const s of this.actives) s.update(dt, this);
+        const basic = this.char.startSkills[0];
+        for (const s of this.actives) {
+            this.fx.dim = s.def.id === basic ? BASIC_FX_DIM : 1;
+            s.update(dt, this);
+        }
+        this.fx.dim = 1;
         this.updateProjectiles(dt);
         this.updatePickups(dt);
         this.compactEnemies();
@@ -1328,13 +1333,23 @@ export class Game implements GameApi, CharHost {
         Audio.play('hit');
         e.flash.active = true;
         if (e.sprite) e.sprite.color = HIT_TINT;
+        const minor = !crit && !e.elite && !e.boss;
         // tia sáng pixel lúc trúng đòn
-        this.fx.spr(SPARK, e.x + (Math.random() - 0.5) * e.radius, e.y + (Math.random() - 0.5) * e.radius,
+        if (!(minor && this.fx.busy())) this.fx.spr(SPARK, e.x + (Math.random() - 0.5) * e.radius, e.y + (Math.random() - 0.5) * e.radius,
             crit ? 64 : 32, 0.2, crit ? { tint: CRIT_TINT } : undefined);
         const kb = e.boss ? 0.05 : e.elite ? 0.35 : 1;
         e.kx += kx * kb;
         e.ky += ky * kb;
-        this.floatText(e.x, e.y + e.radius + 6, '' + dmg, crit ? CRIT_TEXT : WHITE, crit ? 24 : 17);
+        if (!minor || dmg >= e.maxHp * 0.25) this.floatText(e.x, e.y + e.radius + 6, '' + dmg, crit ? CRIT_TEXT : WHITE, crit ? 24 : 17);
+        else {
+            // đòn nhỏ: cộng dồn, mỗi quái hiện tối đa một số mỗi DMG_TEXT_GAP giây
+            e.dmgAcc = (e.dmgAcc || 0) + dmg;
+            if (e.hp <= 0 || this.time - (e.dmgAt || -1) >= DMG_TEXT_GAP) {
+                this.floatText(e.x, e.y + e.radius + 6, '' + e.dmgAcc, WHITE, 17);
+                e.dmgAcc = 0;
+                e.dmgAt = this.time;
+            }
+        }
         if (e.elite || e.boss) this.drawBar(e);
         if (e.hp <= 0) this.killEnemy(e);
     }

@@ -76,7 +76,7 @@ export class MaTu extends Character {
     readonly accent = '#cc3355';
     readonly weapon = 'talisman' as const;
     readonly base: PlayerStats = { maxHp: 125, speed: 185, armor: 2, dmgMult: 0.95, cdMult: 1, areaMult: 1, xpMult: 1, regen: 0.3, pickup: 70, crit: 0.05, projBonus: 0 };
-    readonly bars = [0.82, 0.55, 0.7, 0.62];
+    readonly bars = [76, 51, 65, 58].map(v => v / 100); // tổng 250 điểm, bằng các nhân vật khác
     readonly startSkills = ['huyet_trao'];
     readonly basicName = 'Huyết Trảo';
     readonly skillName = 'Ma Viêm';

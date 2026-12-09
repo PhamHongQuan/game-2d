@@ -84,7 +84,7 @@ export class PhuTu extends Character {
     readonly accent = '#fff2b8';
     readonly weapon = 'talisman';
     readonly base: PlayerStats = { maxHp: 95, speed: 195, armor: 1, dmgMult: 1.05, cdMult: 1, areaMult: 1.05, xpMult: 1, regen: 0.3, pickup: 80, crit: 0.05, projBonus: 0 };
-    readonly bars = [0.5, 0.72, 0.92, 0.28];
+    readonly bars = [52, 74, 95, 29].map(v => v / 100); // tổng 250 điểm, bằng các nhân vật khác
     readonly startSkills = ['hoa_phu'];
     readonly basicName = 'Hoả Phù';
     readonly skillName = 'Hàn Băng Phù';

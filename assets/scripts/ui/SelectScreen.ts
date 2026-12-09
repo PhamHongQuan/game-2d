@@ -3,7 +3,8 @@ import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, l
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
-import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM, auraStyleOf } from '../data/Realms';
+import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM, auraStyleOf, maxLevelOf } from '../data/Realms';
+import { BALANCE } from '../data/Balance';
 import { Art, makePalette } from '../game/Art';
 import { Aura } from '../game/Aura';
 import { Sprites } from '../game/Sprites';
@@ -269,32 +270,64 @@ export class SelectScreen {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(560, w - 32), ph = Math.min(410, h - 40);
+        const pw = Math.min(560, w - 32), ph = Math.min(450, h - 40);
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'THÀNH TÍCH', P ? 24 : 32, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
         const ny = ph / 2 - (P ? 82 : 88);
-        mkLabel(ov, ch.name, P ? 17 : 21, WHITE, 0, ny, { bold: true });
+        const unlocked = isCharacterUnlocked(ch);
+        if (Sprites.has('char_' + ch.id)) {
+            Sprites.make(ov, 'fx_shadow', 40, 40, 0, ny - 32).color = new Color(0, 0, 0, 110);
+            const sp = Sprites.make(ov, 'char_' + ch.id, 68, 68, 0, ny - 6);
+            if (!unlocked) sp.color = new Color(45, 45, 55, 255);
+        } else {
+            const art = mkNode('Art', ov, 0, ny - 10);
+            const pal = unlocked
+                ? makePalette(ch.robe, ch.robe2, ch.hair, ch.accent, ch.weapon)
+                : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', ch.weapon);
+            Art.cultivator(art.addComponent(Graphics), pal);
+        }
         const swap = (d: number) => { ov.destroy(); this.showRecords(idx + d); };
         mkButton(ov, '<', -pw / 2 + 50, ny, 44, 36, '#2a3448', () => swap(-1), 18);
         mkButton(ov, '>', pw / 2 - 50, ny, 44, 36, '#2a3448', () => swap(1), 18);
 
         const cb = Save.data.bestBy[ch.id], has = !!cb && cb.runs > 0;
-        const rows: [string, string][] = [
-            ['Sống lâu nhất', has ? fmtTime(cb.time) : '—'],
-            ['Cảnh giới cao nhất', has ? cb.realmName : '—'],
-            ['Số ván đã tu', '' + (cb ? cb.runs : 0)],
+        const maxLv = maxLevelOf(ch.realms);
+        let maxRuns = 1;
+        for (const c of CHARACTERS) { const b = Save.data.bestBy[c.id]; if (b && b.runs > maxRuns) maxRuns = b.runs; }
+        // thanh đầy = chạm Thiên Kiếp / đỉnh cảnh giới / nhân vật tu nhiều ván nhất
+        const rows: [string, string, number, string][] = [
+            ['Sống lâu nhất', has ? fmtTime(cb.time) : '—', has ? cb.time / BALANCE.tribulationAt : 0, '#7fc8ff'],
+            ['Cảnh giới cao nhất', has ? cb.realmName : '—', has ? cb.level / maxLv : 0, '#ffd76a'],
+            ['Số ván đã tu', '' + (cb ? cb.runs : 0), cb ? cb.runs / maxRuns : 0, '#ff9ad5'],
         ];
-        const rowH = P ? 38 : 42;
-        let y = ph / 2 - (P ? 126 : 134);
-        const colW = (pw - 60) * 0.58;
-        for (const [name, val] of rows) {
-            mkLabel(ov, name, P ? 14 : 18, rgba(200, 205, 220), -pw / 2 + 30, y, { anchorX: 0, width: colW });
+        const rowH = P ? 48 : 52;
+        let y = ph / 2 - (P ? 132 : 140);
+        const colW = (pw - 60) * 0.58, bx = -pw / 2 + 30, bw = pw - 60, bh = P ? 8 : 10;
+        const bars = mkGfx('Bars', ov);
+        rows.forEach(([name, val, frac, col], ri) => {
+            mkLabel(ov, name, P ? 14 : 18, rgba(200, 205, 220), bx, y, { anchorX: 0, width: colW });
             mkLabel(ov, val, P ? 15 : 19, WHITE, pw / 2 - 30, y, { anchorX: 1, width: (pw - 60) * 0.4, align: 'right' });
+            const by = y - (P ? 20 : 22) - bh / 2;
+            bars.fillColor = rgba(255, 255, 255, 18);
+            bars.roundRect(bx, by, bw, bh, bh / 2);
+            bars.fill();
+            const f = Math.max(0, Math.min(1, frac));
+            if (f > 0) {
+                bars.fillColor = hex(col);
+                bars.roundRect(bx, by, Math.max(bh, bw * f), bh, bh / 2);
+                bars.fill();
+            }
+            if (ri === 1) {
+                // vạch chia giữa các đại cảnh giới
+                bars.fillColor = rgba(20, 24, 38, 255);
+                for (let k = 1; k < ch.realms.length; k++) bars.rect(bx + bw * k / ch.realms.length - 1, by, 2, bh);
+                bars.fill();
+            }
             y -= rowH;
-        }
+        });
 
-        const dy = y + rowH - 20;
+        const dy = y + rowH - (P ? 40 : 44);
         const dg = mkGfx('Divider', ov);
         dg.strokeColor = rgba(255, 215, 106, 70);
         dg.lineWidth = 1;

@@ -53,6 +53,8 @@ export interface Enemy {
     dashX: number;
     dashY: number;
     hitT: { [key: string]: number };
+    dmgAcc?: number;
+    dmgAt?: number;
     noLoot?: boolean; // quái do Tâm Ma gọi ra / bị tiên quang quét: chết không rớt gì
     phuAn?: number; // số Phù Ấn đang mang
     phuT?: number; // thời điểm hết hạn Phù Ấn

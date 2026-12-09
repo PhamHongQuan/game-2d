@@ -30,12 +30,13 @@ interface SprFx {
     sp: Sprite; frames: string[]; x: number; y: number; size: number;
     t: number; life: number; rot: number; spin: number; s1: number;
     vx: number; vy: number; r: number; g: number; b: number;
-    fadeIn: number; loop: boolean; fps: number; fi: number;
+    fadeIn: number; loop: boolean; fps: number; fi: number; dim: number;
 }
 
 export interface FxEffect {
     t: number;
     life: number;
+    dim?: number;
     draw: (g: Graphics, k: number, e: FxEffect) => void;
     onEnd?: () => void;
 }
@@ -44,10 +45,12 @@ interface Particle {
     x: number; y: number; vx: number; vy: number;
     life: number; max: number; size: number;
     r: number; g: number; b: number;
-    drag: number; grav: number;
+    drag: number; grav: number; a: number;
 }
 
 const MAX_PARTICLES = 900;
+const PART_SOFT = MAX_PARTICLES * 0.5;
+const PART_LIFE_MAX = 0.45;
 const MAX_SPR = 260; // Tuyệt Kỹ mưa kiếm cần nhiều sprite cùng lúc
 
 function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
@@ -124,6 +127,9 @@ export class Fx {
     effects: FxEffect[] = [];
     parts: Particle[] = [];
     private tmp = new Color();
+    /** hệ số độ đậm cho hiệu ứng tạo ra lúc này: đòn thường đặt < 1 để nhạt hơn chiêu chính */
+    dim = 1;
+    private curDim = 1;
     private sprLayer: Node;
     /** mặt đất phối cảnh cho hiệu ứng `ground` — Game đặt vào lớp dưới nhân vật nếu muốn (mặc định cùng cha) */
     ground: Node;
@@ -161,7 +167,7 @@ export class Fx {
             rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1,
             vx: o && o.vx || 0, vy: o && o.vy || 0,
             r: c ? c.r : 255, g: c ? c.g : 255, b: c ? c.b : 255,
-            fadeIn: o && o.fadeIn || 0, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1,
+            fadeIn: o && o.fadeIn || 0, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1, dim: this.dim,
         });
         this.sprCount++;
         this.applySpr(this.sprs[this.sprs.length - 1]);
@@ -180,7 +186,7 @@ export class Fx {
         node.angle = f.rot + f.spin * f.t;
         let a = k > 0.6 ? (1 - k) / 0.4 : 1;
         if (f.fadeIn > 0 && k < f.fadeIn) a = Math.min(a, k / f.fadeIn);
-        this.tmp.set(f.r, f.g, f.b, 255 * Math.max(0, Math.min(1, a)));
+        this.tmp.set(f.r, f.g, f.b, 255 * f.dim * Math.max(0, Math.min(1, a)));
         f.sp.color = this.tmp;
     }
 
@@ -203,21 +209,30 @@ export class Fx {
         }
     }
 
+    /** màn hình đang nhiều hiệu ứng: bỏ qua hiệu ứng phụ */
+    busy(): boolean {
+        return this.parts.length > PART_SOFT || this.sprCount > MAX_SPR * 0.5;
+    }
+
     add(life: number, draw: (g: Graphics, k: number, e: FxEffect) => void, onEnd?: () => void): FxEffect {
-        const e: FxEffect = { t: 0, life, draw, onEnd };
+        const e: FxEffect = { t: 0, life, draw, onEnd, dim: this.dim };
         this.effects.push(e);
         return e;
     }
 
     /** màu tạm với alpha (đừng giữ tham chiếu) */
     col(c: Color, a: number): Color {
-        this.tmp.set(c.r, c.g, c.b, Math.max(0, Math.min(255, a)));
+        this.tmp.set(c.r, c.g, c.b, Math.max(0, Math.min(255, a * this.curDim)));
         return this.tmp;
     }
 
     particle(x: number, y: number, vx: number, vy: number, life: number, size: number, c: Color, drag = 2, grav = 0) {
-        if (this.parts.length >= MAX_PARTICLES) return;
-        this.parts.push({ x, y, vx, vy, life, max: life, size, r: c.r, g: c.g, b: c.b, drag, grav });
+        const n = this.parts.length;
+        if (n >= MAX_PARTICLES) return;
+        // đông hạt thì bỏ bớt dần, tránh màn hình bị phủ kín
+        if (n > PART_SOFT && Math.random() < (n - PART_SOFT) / (MAX_PARTICLES - PART_SOFT)) return;
+        life = Math.min(life, PART_LIFE_MAX);
+        this.parts.push({ x, y, vx, vy, life, max: life, size, r: c.r, g: c.g, b: c.b, drag, grav, a: this.dim });
     }
 
     burst(x: number, y: number, c: Color, n: number, speed: number, size: number, life: number) {
@@ -320,7 +335,7 @@ export class Fx {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             const k = p.life / p.max;
-            this.tmp.set(p.r, p.g, p.b, 255 * k);
+            this.tmp.set(p.r, p.g, p.b, 255 * k * k * p.a);
             g.fillColor = this.tmp;
             g.circle(p.x, p.y, p.size * (0.4 + 0.6 * k));
             g.fill();
@@ -334,7 +349,9 @@ export class Fx {
                 if (e.onEnd) e.onEnd();
                 continue;
             }
+            this.curDim = e.dim ?? 1;
             e.draw(g, e.t / e.life, e);
+            this.curDim = 1;
         }
     }
 
