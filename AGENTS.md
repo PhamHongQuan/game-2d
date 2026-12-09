@@ -126,7 +126,10 @@ Just add a `SKILLS` entry with `kind: 'passive'` and `apply: (s, lv) => { s.crit
 1. `game/characters/Name.ts`: subclass of `Character`, copy the skeleton from `PhuTu.ts`. Characters only use `this.g` typed `CharHost`, never import `Game`.
 2. Add the class to `CLASSES` in `data/Characters.ts`.
 3. Own skills: file `game/SkillsName.ts` + `SKILLS` entries with `chars` = character id.
-4. Ult (Tuyệt Kỹ): enable `hasUlt`, implement `beginUlt`/`updateUlt`/`stopUlt`, declare `ultPreview`, `setPreviewTier`.
+4. Ult (Tuyệt Kỹ): enable `hasUlt`, implement `beginUlt`/`updateUlt`/`stopUlt`, declare `ultPreview`.
+   Use the shared cinematic helpers in `Character`: `openCine` / `cineDark` / `cineBars` / `cineTitle` / `closeCine`.
+   Tier track (like Kiếm Đạo): declare `tierTrack` + `tierStyle`, call `addTierPts(n)`, override `tierStats()` and `tierNeed()`;
+   the HUD badge, tier-up story, save/load and `setPreviewTier` come from `Character`. Story preview: `previewBase` + `previewFoes`.
 5. Own aura: add the style to `AuraStyle` and `auraStyleOf` in `data/Realms.ts`, and in `Avatar.ts`.
 6. Character sprite in atlas is named `char_<id>`; if missing, `Avatar.create` returns null and the game draws with `Art.cultivator`.
 

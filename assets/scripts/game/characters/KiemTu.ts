@@ -1,13 +1,13 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { TAU, mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
+import { TAU, mkGfx, mkLabel, rgba, setText, arcPath, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { REALMS } from '../../data/Realms';
 import { Sprites } from '../Sprites';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK } from '../Fx';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
-import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
-import type { UltPreviewInfo, TierTrack } from './Character';
+import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 // Kiếm Đạo: điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
@@ -35,9 +35,9 @@ const ULT_CD_MIN = 50;
 const ULT_DARK = new Color(8, 12, 28, 255);
 const ease01 = (k: number) => k * k * (3 - 2 * k);
 
-interface UltCast {
-    t: number; g: Graphics; drops: number[]; spawned: number; total: number;
-    held: Sprite | null; title: Label; sub: Label; tx: number; ty: number;
+interface UltCast extends UltCine {
+    drops: number[]; spawned: number; total: number;
+    held: Sprite | null; tx: number; ty: number;
 }
 
 export class KiemTu extends Character {
@@ -81,21 +81,12 @@ export class KiemTu extends Character {
     readonly skillName = 'Kiếm Khí Trảm';
     readonly realms = REALMS;
 
-    private kiemDao = 0; // điểm Kiếm Đạo trong ván
-    private tier = 0; // tầng Kiếm Đạo hiện tại 0..5
+    protected readonly tierStyle: TierStyle = { at: KIEM_DAO_AT, col: KIEM_COL, edge: KIEM_COL, soft: new Color(200, 230, 255, 255), none: 'Chưa lĩnh ngộ', saveKey: 'kiemDao' };
     private streak = 0; // số cú trúng liên tiếp, reset khi bị đánh
-    private kiemLabel: Label | null = null;
-    private statsL: Label | null = null; // bảng chỉ số Kiếm Đạo trên HUD
-    /** huy hiệu Kiếm Đạo: 5 chấm tầng + thanh tiến trình hạ quái lên tầng kế */
-    private kiemG: Graphics | null = null;
-    private kiemProg: Label | null = null;
-    private kiemBox = { x: 0, y: 0, w: 0, h: 0, pad: 0, pipR: 0, pipStep: 0, nameX: 0 };
-    private kiemNameW = 0; private kiemNameTier = -1;
     private streakL: Label | null = null; // số chuỗi trúng trên đầu nhân vật
     private ring: Graphics | null = null; // vòng kiếm khí quanh người
     private heartSword: Sprite | null = null; // bóng kiếm vàng sau vai
     private cast: UltCast | null = null;
-    private playerLayerIdx = 0; // thứ tự lớp nhân vật trước khi Tuyệt Kỹ đưa lên trên cùng
     private tmpSword = new Color();
     private tmpC = new Color();
 
@@ -140,14 +131,8 @@ export class KiemTu extends Character {
 
     onProjectileKill(e: Enemy, p: Projectile) {
         if (p.kind !== 'sword') return;
-        this.addKiemDao(1);
+        this.addTierPts(1);
         if (this.tier >= 5 && !p.child) this.splitSword(e, p);
-    }
-
-    private tierOf(pts: number): number {
-        let t = 0;
-        for (const a of KIEM_DAO_AT) if (pts >= a) t++;
-        return t;
     }
 
     /** màu Phi Kiếm hiện tại: theo tầng; tầng Kiếm Thế thì càng nhiều chuỗi trúng càng ngả vàng rực */
@@ -158,22 +143,6 @@ export class KiemTu extends Character {
         const a = SWORD_TINT[2], b = SWORD_TINT[Math.min(t, 5)];
         this.tmpSword.set(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 255);
         return this.tmpSword;
-    }
-
-    private addKiemDao(n: number) {
-        const G = this.g;
-        this.kiemDao += n;
-        const t = this.tierOf(this.kiemDao);
-        if (t <= this.tier) return;
-        this.tier = t;
-        G.recalcStats();
-        G.screenFlash(0.5, 159, 216, 255);
-        Audio.play('breakthrough');
-        G.fx.ring(G.px, G.py, 20, 260, KIEM_COL, 0.7, 8);
-        G.fx.burst(G.px, G.py, KIEM_COL, 40, 300, 4, 0.8);
-        G.fx.spr(FX_RUNEBURST, G.px, G.py, 192, 0.8, { s1: 1.6, tint: KIEM_COL });
-        G.floatText(G.px, G.py + 80, 'KIẾM ĐẠO TẦNG ' + t + ': ' + KIEM_DAO_NAMES[t].toUpperCase(), KIEM_COL, 26);
-        G.openStory('hero'); // dừng trận để người chơi đọc rõ tầng mới và lợi ích
     }
 
     /** Nhân Kiếm Hợp Nhất: Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh nửa sát thương bay sang 2 quái gần nhất */
@@ -193,82 +162,6 @@ export class KiemTu extends Character {
     // =====================================================================
     // HUD & hiệu ứng quanh người
     // =====================================================================
-    buildHud(L: number, T: number) {
-        const P = this.g.portrait;
-        const pad = P ? 6 : 7, rowH = P ? 14 : 16, barH = P ? 4 : 5;
-        const h = pad * 2 + rowH + (P ? 2 : 3) + barH;
-        const x = L + (P ? 24 : 16), y = P ? T - 130 : T - 112;
-        const pipR = P ? 3.2 : 3.8, pipStep = P ? 9 : 11;
-        this.kiemBox = { x, y, w: 0, h, pad, pipR, pipStep, nameX: x + pad + pipR * 2 + pipStep * 4 + 7 };
-        this.kiemG = mkGfx('KiemBadge', this.g.hud);
-        this.kiemLabel = mkLabel(this.g.hud, '', P ? 12 : 16, hex('#9fd8ff'), this.kiemBox.nameX, y + (P ? 4 : 6), { anchorX: 0, outline: true, bold: true });
-        this.kiemProg = mkLabel(this.g.hud, '', P ? 10 : 11, rgba(200, 230, 255, 210), 0, 0, { anchorX: 1, outline: true });
-        // bảng chỉ số ngay dưới huy hiệu, neo mép trên, thêm dòng thì mọc xuống
-        this.statsL = mkLabel(this.g.hud, '', P ? 11 : 14, rgba(200, 230, 255), L + (P ? 24 : 16), P ? T - 152 : T - 138, { anchorX: 0, anchorY: 1, outline: true });
-    }
-
-    updateHud() {
-        const label = this.kiemLabel;
-        if (!label || !this.kiemG) return;
-        if (this.tier !== this.kiemNameTier) {
-            this.kiemNameTier = this.tier;
-            setText(label, this.tier ? KIEM_DAO_NAMES[this.tier] : 'Chưa lĩnh ngộ');
-            this.kiemNameW = labelWidth(label);
-        }
-        this.drawKiemBadge();
-    }
-
-    /** huy hiệu Kiếm Đạo: 5 chấm tầng + thanh tiến trình lên tầng kế, thay dòng chữ "hạ X/Y quái" */
-    private drawKiemBadge() {
-        const g = this.kiemG!;
-        const b = this.kiemBox, tier = this.tier, P = this.g.portrait;
-        const pad = b.pad, top = b.y + b.h / 2;
-        const rowH = P ? 14 : 16, barH = P ? 4 : 5, gap = P ? 2 : 3;
-        const rowY = top - pad - rowH / 2;
-        const barY = top - pad - rowH - gap - barH / 2;
-        const w = pad * 2 + b.pipR * 2 + b.pipStep * 4 + 7 + this.kiemNameW;
-        b.w = w;
-        g.clear();
-        panel(g, b.x, b.y - b.h / 2, w, b.h, 8, rgba(8, 10, 18, 205), rgba(159, 216, 255, 130), 1.2);
-        // 5 chấm tầng: tầng đã đạt tô sáng, tầng hiện tại nhấp nháy
-        for (let i = 0; i < 5; i++) {
-            const cx = b.x + pad + b.pipR + i * b.pipStep;
-            const got = i < tier, cur = i === tier - 1;
-            const r = cur ? b.pipR * (1 + 0.12 * Math.sin(this.g.time * 6)) : b.pipR;
-            const path = () => {
-                g.moveTo(cx, rowY + r); g.lineTo(cx + r, rowY); g.lineTo(cx, rowY - r); g.lineTo(cx - r, rowY); g.close();
-            };
-            path();
-            g.fillColor = got ? (cur ? lighten(KIEM_COL, 0.35) : rgba(KIEM_COL.r, KIEM_COL.g, KIEM_COL.b, 190)) : rgba(255, 255, 255, 18);
-            g.fill();
-            if (cur) {
-                path();
-                g.strokeColor = WHITE;
-                g.lineWidth = 1.4;
-                g.stroke();
-            } else if (!got) {
-                path();
-                g.strokeColor = rgba(255, 255, 255, 60);
-                g.lineWidth = 1;
-                g.stroke();
-            }
-        }
-        // thanh tiến trình: hạ bao nhiêu quái bằng Phi Kiếm để lên tầng kế
-        const nxt = KIEM_DAO_AT[tier];
-        const numW = P ? 38 : 50;
-        const bx = b.x + pad, bw = w - pad * 2 - numW - 6;
-        g.fillColor = rgba(255, 255, 255, 30);
-        g.roundRect(bx, barY - barH / 2, bw, barH, barH / 2); g.fill();
-        const frac = nxt === undefined ? 1 : Math.max(0, Math.min(1, this.kiemDao / nxt));
-        if (frac > 0.001) {
-            g.fillColor = nxt === undefined ? hex('#ffd76a') : KIEM_COL;
-            g.roundRect(bx, barY - barH / 2, Math.max(barH, bw * frac), barH, barH / 2);
-            g.fill();
-        }
-        setText(this.kiemProg!, nxt === undefined ? 'MAX' : this.kiemDao + '/' + nxt);
-        this.kiemProg!.node.setPosition(b.x + w - pad, barY + (P ? 1 : 2), 0);
-    }
-
     /**
      * Mỗi khung hình: tầng 3 hiện chuỗi trúng trên đầu, tầng 4 vòng kiếm khí, tầng 5 bóng cự kiếm sau vai,
      * và bảng chỉ số Kiếm Đạo trên HUD.
@@ -320,54 +213,34 @@ export class KiemTu extends Character {
             this.tmpC.set(255, 220, 120, 150 + 50 * Math.sin(G.time * 3));
             hs.color = this.tmpC;
         } else if (this.heartSword) this.heartSword.node.active = false;
-        if (!this.statsL) return;
-        const lines: string[] = [];
+    }
+
+    protected tierStats(): string[] {
+        const t = this.tier, lines: string[] = [];
         const total = Math.round((this.damageMult() - 1) * 100);
         if (t >= 1) lines.push('• Chiêu kiếm +' + total + '% sát thương');
         if (t >= 2) lines.push('• Chiêu kiếm +10% phạm vi', '• Phi Kiếm xuyên thêm 1 mục tiêu');
         if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.streak, STREAK_MAX) + '/' + STREAK_MAX + ' (+' + Math.round(Math.min(0.15, 0.03 * this.streak) * 100) + '%)');
         if (t >= 4) lines.push('• Hồi chiêu -15%');
         if (t >= 5) lines.push('• Kết liễu tách 2 kiếm ảnh', '• Tuyệt Kỹ hồi nhanh hơn 15%');
-        setText(this.statsL, lines.join('\n'));
+        return lines;
     }
 
     // =====================================================================
     // Bảng thông báo lên tầng & lưu ván
     // =====================================================================
-    storyText(): HeroStory {
-        const t = this.tier, nxt = KIEM_DAO_AT[t];
-        return {
-            title: 'KIẾM ĐẠO TẦNG ' + t + ': ' + KIEM_DAO_NAMES[t].toUpperCase(), color: hex('#9fd8ff'), btn: 'Tiếp tục tu luyện',
-            lines: [
-                'Tầng ' + t + ': ' + KIEM_DAO_DESC[t] + '.',
-                nxt === undefined ? 'Kiếm đạo đã đạt tầng tối đa.' : 'Đã hạ ' + this.kiemDao + ' quái bằng Phi Kiếm. Hạ đủ ' + nxt + ' quái để lên tầng ' + (t + 1) + ': ' + KIEM_DAO_NAMES[t + 1] + '.',
-            ],
-        };
-    }
-
-    storyPreviewHeight(portrait: boolean): number {
-        return this.tier > 0 ? (portrait ? 130 : 150) : 0;
+    protected tierNeed(nxt: number): string {
+        return 'Đã hạ ' + this.tierPts + ' quái bằng Phi Kiếm. Hạ đủ ' + nxt + ' quái';
     }
 
     makeStoryPreview(box: Node, w: number, h: number): StoryPreview {
         return new KiemPreview(box, this.tier, this.g.realm, w, h);
     }
 
-    saveState() {
-        return { ...super.saveState(), kiemDao: this.kiemDao };
-    }
-
-    restoreState(d: any) {
-        super.restoreState(d);
-        this.kiemDao = typeof d.kiemDao === 'number' && isFinite(d.kiemDao) ? d.kiemDao : 0;
-        this.tier = this.tierOf(this.kiemDao);
-    }
-
     // =====================================================================
     // Tuyệt Kỹ: Thiên Kiếm Phá Không
     // =====================================================================
     get hasUlt() { return true; }
-    setPreviewTier(t: number) { this.tier = t; }
     get casting() { return this.cast !== null; }
     get ultColor() { return KIEM_COL; }
 
@@ -402,17 +275,9 @@ export class KiemTu extends Character {
      * Bất tử suốt lúc thi triển.
      */
     protected beginUlt() {
-        const G = this.g, P = G.portrait;
-        const g = mkGfx('UltCinematic', G.hud);
-        g.node.setSiblingIndex(0); // dưới lớp chớp màn hình và chữ HUD
-        const title = mkLabel(G.hud, 'THIÊN KIẾM PHÁ KHÔNG', P ? 30 : 52, ULT_GOLD, 0, G.h * (P ? 0.2 : 0.22), { bold: true, outline: true, width: P ? G.w - 30 : 0 });
-        const sub = mkLabel(G.hud, 'Tuyệt kỹ của Kiếm Tu', P ? 15 : 20, KIEM_COL, 0, G.h * (P ? 0.2 : 0.22) - (P ? 34 : 50), { outline: true });
-        title.node.active = sub.node.active = false;
-        this.playerLayerIdx = G.playerLayer.getSiblingIndex();
-        this.cast = { t: 0, g, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, title, sub, tx: G.px, ty: G.py };
-        G.playerDir = 0; // quay mặt ra màn hình
-        G.clearForCinematic();
-        Audio.play('breakthrough');
+        const G = this.g;
+        const c = this.openCine('THIÊN KIẾM PHÁ KHÔNG', 30, 52, 'Tuyệt kỹ của Kiếm Tu', KIEM_COL, 15, 20, 34, 50);
+        this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, tx: G.px, ty: G.py };
         G.fx.ring(G.px, G.py, 10, 120, KIEM_COL, 0.4, 5);
     }
 
@@ -568,50 +433,24 @@ export class KiemTu extends Character {
 
     /** trời tối sầm + khung điện ảnh + chữ tên chiêu, toạ độ màn hình */
     private drawCinematic(U: UltCast) {
-        const G = this.g, g = U.g, w = G.w, h = G.h, T = U.t;
+        const g = U.g, T = U.t;
         g.clear();
         const inK = Math.min(1, T / 0.5), outK = T > ULT_IMPACT ? Math.max(0, 1 - (T - ULT_IMPACT) / (ULT_END - ULT_IMPACT)) : 1;
-        const k = inK * outK;
-        // trời tối sầm nhưng chừa vùng sáng quanh nhân vật, vòng đen dày dần ra ngoài
-        const z = G.zoom, sc = G.playerNode.scale.x, cy = (8 + (G.avatar ? G.avatar.lift : 0)) * z * sc;
-        const R = Math.hypot(w, h) / 2 + 60, r0 = 105 * z * sc, N = 12, step = (R - r0) / N;
-        for (let i = 0; i < N; i++) {
-            g.lineWidth = step + 1;
-            g.strokeColor = G.fx.col(ULT_DARK, 170 * k * Math.min(1, (i + 1) / 5));
-            g.circle(0, cy, r0 + step * (i + 0.5));
-            g.stroke();
-        }
-        // khung điện ảnh
-        const bar = h * (G.portrait ? 0.06 : 0.09) * ease01(Math.min(1, T / 0.35)) * outK;
-        g.fillColor = rgba(0, 0, 0, 255);
-        g.rect(-w / 2, h / 2 - bar, w, bar); g.fill();
-        g.rect(-w / 2, -h / 2, w, bar); g.fill();
+        this.cineDark(g, inK * outK, ULT_DARK);
+        this.cineBars(g, T, outK);
         // chữ: phóng to rồi thu về, mờ dần trước cú giáng
         if (U.title.node.active) {
             const tk = T - (ULT_RAISE + 0.25);
-            const s = 1 + 0.6 * Math.max(0, 1 - tk / 0.18);
-            U.title.node.setScale(s, s, 1);
-            const a = 255 * Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.4));
-            this.tmpC.set(ULT_GOLD.r, ULT_GOLD.g, ULT_GOLD.b, a);
-            U.title.color = this.tmpC;
-            this.tmpC.set(KIEM_COL.r, KIEM_COL.g, KIEM_COL.b, a);
-            U.sub.color = this.tmpC;
+            this.cineTitle(U, 1 + 0.6 * Math.max(0, 1 - tk / 0.18), 255 * Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.4)), KIEM_COL);
         }
     }
 
     stopUlt() {
         const U = this.cast;
         if (!U) return;
-        const G = this.g;
-        U.g.node.destroy();
-        U.title.node.destroy();
-        U.sub.node.destroy();
         if (U.held) U.held.node.destroy();
-        if (G.avatar) G.avatar.lift = 0;
-        G.playerNode.setScale(1, 1, 1);
-        G.playerLayer.setSiblingIndex(this.playerLayerIdx); // trả lớp nhân vật về dưới lớp cây
+        this.closeCine(U);
         this.cast = null;
-        G.iframe = Math.max(G.iframe, 0.8); // vừa đáp đất: bất tử thêm chốc lát
     }
 }
 
@@ -642,13 +481,9 @@ class KiemPreview implements StoryPreview {
     private readonly px: number;
     private readonly y0 = -8;
 
-    constructor(parent: Node, private tier: number, realm: number, private W: number, private H: number) {
-        const bg = mkGfx('Bg', parent);
-        panel(bg, -W / 2, -H / 2, W, H, 12, rgba(8, 12, 22, 235), KIEM_COL, 1);
-        this.px = -W / 2 + Math.min(110, W * 0.18);
-        const base = 'char_kiem_tu', skin = realm > 0 && Sprites.has(base + '_cg' + realm + '_r0') ? base + '_cg' + realm : base;
-        this.idle = skin + '_r0';
-        this.atk = Sprites.has(skin + '_atk_r') ? skin + '_atk_r' : base + '_atk_r';
+    constructor(parent: Node, private tier: number, realm: number, private W: number, H: number) {
+        const b = previewBase(parent, 'kiem_tu', realm, W, H, rgba(8, 12, 22, 235), KIEM_COL);
+        this.px = b.px; this.idle = b.idle; this.atk = b.atk;
         this.ring = mkGfx('Ring', parent);
         if (tier >= 5 && Sprites.has('proj_bigsword')) {
             const bs = Sprites.make(parent, 'proj_bigsword', 72, 72, this.px - 14, this.y0 + 40);
@@ -656,13 +491,9 @@ class KiemPreview implements StoryPreview {
             bs.color = new Color(255, 214, 110, 200);
         }
         this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
-        const n = 3, x0 = this.px + Math.max(150, W * 0.28), span = Math.min(W / 2 - 50 - x0, 190);
-        for (let i = 0; i < n; i++) {
-            const x = x0 + span * i / (n - 1);
-            this.ex.push(x);
-            this.foes.push(Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, x, this.y0 - 4));
-            this.flash.push(0); this.dead.push(0);
-        }
+        const x0 = this.px + Math.max(150, W * 0.28);
+        previewFoes(parent, x0, Math.min(W / 2 - 50 - x0, 190), this.y0 - 4, this.ex, this.foes);
+        this.flash = [0, 0, 0]; this.dead = [0, 0, 0];
         const trail = SWORD_TRAIL[Math.min(tier, SWORD_TRAIL.length - 1)];
         if (trail > 0) for (let i = 0; i < 4; i++) this.ghosts.push(Sprites.make(parent, 'proj_sword', 40, 40));
         this.sword = Sprites.make(parent, 'proj_sword', 40, 40);

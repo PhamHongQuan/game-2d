@@ -1,17 +1,16 @@
-import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { TAU, mkGfx, mkLabel, hex, rgba, panel, setText, arcPath, lighten, labelWidth, WHITE } from '../../core/UI';
+import { Node, Graphics, Color, Sprite } from 'cc';
+import { TAU, mkGfx, hex, rgba, setText, arcPath } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { MA_REALMS } from '../../data/Realms';
 import { Sprites } from '../Sprites';
 import { FX_RUNEBURST, drawQiGather } from '../Fx';
 import { maDeathQueue, maSkillFx } from '../Skills';
 import type { Enemy, PlayerStats } from '../Types';
-import { Character, HeroStory, StoryPreview, ULT_GOLD } from './Character';
-import type { UltPreviewInfo, TierTrack } from './Character';
+import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 const MA_COL = hex('#cc3355');
 const MA_LIGHT = hex('#e0a0c0');
-const BLACK = new Color(0, 0, 0, 255);
 const DARK = hex('#1a0a12');
 
 const MA_DAO_AT = [25, 70, 150, 280, 480];
@@ -30,11 +29,7 @@ const ULT_SWITCH = 0.9;
 const ULT_BURST = 1.5;
 const ULT_END = 1.8;
 
-interface UltCast {
-    t: number;
-    g: Graphics;
-    title: Label;
-    sub: Label;
+interface UltCast extends UltCine {
     switched: boolean;
     burst: boolean;
 }
@@ -82,23 +77,13 @@ export class MaTu extends Character {
     readonly skillName = 'Ma Viêm';
     readonly realms = MA_REALMS;
 
-    private maDao = 0;
-    private tier = 0;
+    protected readonly tierStyle: TierStyle = { at: MA_DAO_AT, col: MA_COL, edge: MA_COL, soft: new Color(230, 180, 200, 255), none: 'Chưa nhập ma', saveKey: 'maDao' };
     private cast: UltCast | null = null;
     private formOn = false;
     private formT = 0;
     private formAtkT = 0;
     private formAuraG: Graphics | null = null;
-    private playerLayerIdx = 0;
-    private tmpC = new Color();
 
-    private maG: Graphics | null = null;
-    private maLabel: Label | null = null;
-    private maProg: Label | null = null;
-    private maStatsL: Label | null = null;
-    private maBox = { x: 0, y: 0, w: 0, h: 0, pad: 0, pipR: 0, pipStep: 0, nameX: 0 };
-    private maNameW = 0;
-    private maNameTier = -1;
     private auraG: Graphics | null = null;
 
     // =====================================================================
@@ -141,111 +126,13 @@ export class MaTu extends Character {
         if (this.tier >= 5) maDeathQueue.push({ x: e.x, y: e.y });
         // Ma Đạo: hạ quái là tích điểm; sinh lực dưới 50% nhận gấp đôi để giữ lối chơi liều
         const gain = e.boss ? 15 : e.elite ? 3 : 1;
-        this.addMaDao(this.g.hp / this.g.stats.maxHp < 0.5 ? gain * 2 : gain);
+        this.addTierPts(this.g.hp / this.g.stats.maxHp < 0.5 ? gain * 2 : gain);
     }
 
     onDamageDealt(e: Enemy) {
         if (e.curseT && e.curseT > 0) {
             this.g.heal(e.curseMul || 0.5, true);
         }
-    }
-
-    private tierOf(pts: number): number {
-        let t = 0;
-        for (const a of MA_DAO_AT) if (pts >= a) t++;
-        return t;
-    }
-
-    private addMaDao(n: number) {
-        this.maDao += n;
-        const t = this.tierOf(this.maDao);
-        if (t <= this.tier) return;
-        this.tier = t;
-        const G = this.g;
-        G.recalcStats();
-        G.screenFlash(0.5, 204, 51, 85);
-        Audio.play('breakthrough');
-        G.fx.ring(G.px, G.py, 20, 260, MA_COL, 0.7, 8);
-        G.fx.burst(G.px, G.py, MA_COL, 40, 300, 4, 0.8);
-        G.fx.spr(FX_RUNEBURST, G.px, G.py, 192, 0.8, { s1: 1.6, tint: MA_COL });
-        G.floatText(G.px, G.py + 80, 'MA ĐẠO TẦNG ' + t + ': ' + MA_DAO_NAMES[t].toUpperCase(), MA_COL, 26);
-        if (this.casting) return;
-        G.openStory('hero');
-    }
-
-    // =====================================================================
-    // HUD
-    // =====================================================================
-    buildHud(L: number, T: number) {
-        const P = this.g.portrait;
-        const pad = P ? 6 : 7, rowH = P ? 14 : 16, barH = P ? 4 : 5;
-        const h = pad * 2 + rowH + (P ? 2 : 3) + barH;
-        const x = L + (P ? 24 : 16), y = P ? T - 130 : T - 112;
-        const pipR = P ? 3.2 : 3.8, pipStep = P ? 9 : 11;
-        this.maBox = { x, y, w: 0, h, pad, pipR, pipStep, nameX: x + pad + pipR * 2 + pipStep * 4 + 7 };
-        this.maG = mkGfx('MaDaoBadge', this.g.hud);
-        this.maLabel = mkLabel(this.g.hud, '', P ? 12 : 16, MA_COL, this.maBox.nameX, y + (P ? 4 : 6), { anchorX: 0, outline: true, bold: true });
-        this.maProg = mkLabel(this.g.hud, '', P ? 10 : 11, rgba(230, 180, 200, 210), 0, 0, { anchorX: 1, outline: true });
-        this.maStatsL = mkLabel(this.g.hud, '', P ? 11 : 14, rgba(230, 180, 200), L + (P ? 24 : 16), P ? T - 152 : T - 138, { anchorX: 0, anchorY: 1, outline: true });
-    }
-
-    updateHud() {
-        const label = this.maLabel;
-        if (!label || !this.maG) return;
-        if (this.tier !== this.maNameTier) {
-            this.maNameTier = this.tier;
-            setText(label, this.tier ? MA_DAO_NAMES[this.tier] : 'Chưa nhập ma');
-            this.maNameW = labelWidth(label);
-        }
-        this.drawMaBadge();
-    }
-
-    private drawMaBadge() {
-        const g = this.maG!;
-        const b = this.maBox, tier = this.tier, P = this.g.portrait;
-        const pad = b.pad, top = b.y + b.h / 2;
-        const rowH = P ? 14 : 16, barH = P ? 4 : 5, gap = P ? 2 : 3;
-        const rowY = top - pad - rowH / 2;
-        const barY = top - pad - rowH - gap - barH / 2;
-        const w = pad * 2 + b.pipR * 2 + b.pipStep * 4 + 7 + this.maNameW;
-        b.w = w;
-        g.clear();
-        panel(g, b.x, b.y - b.h / 2, w, b.h, 8, rgba(8, 10, 18, 205), rgba(204, 51, 85, 130), 1.2);
-        for (let i = 0; i < 5; i++) {
-            const cx = b.x + pad + b.pipR + i * b.pipStep;
-            const got = i < tier, cur = i === tier - 1;
-            const r = cur ? b.pipR * (1 + 0.12 * Math.sin(this.g.time * 6)) : b.pipR;
-            const path = () => {
-                g.moveTo(cx, rowY + r); g.lineTo(cx + r, rowY); g.lineTo(cx, rowY - r); g.lineTo(cx - r, rowY); g.close();
-            };
-            path();
-            g.fillColor = got ? (cur ? lighten(MA_COL, 0.35) : rgba(MA_COL.r, MA_COL.g, MA_COL.b, 190)) : rgba(255, 255, 255, 18);
-            g.fill();
-            if (cur) {
-                path();
-                g.strokeColor = WHITE;
-                g.lineWidth = 1.4;
-                g.stroke();
-            } else if (!got) {
-                path();
-                g.strokeColor = rgba(255, 255, 255, 60);
-                g.lineWidth = 1;
-                g.stroke();
-            }
-        }
-        const nxt = MA_DAO_AT[tier];
-        const numW = P ? 38 : 50;
-        const bx = b.x + pad, bw = w - pad * 2 - numW - 6;
-        g.fillColor = rgba(255, 255, 255, 30);
-        g.roundRect(bx, barY - barH / 2, bw, barH, barH / 2); g.fill();
-        const frac = nxt === undefined ? 1 : Math.max(0, Math.min(1, this.maDao / nxt));
-        if (frac > 0.001) {
-            g.fillColor = nxt === undefined ? hex('#ffd76a') : MA_COL;
-            g.roundRect(bx, barY - barH / 2, Math.max(barH, bw * frac), barH, barH / 2);
-            g.fill();
-        }
-        setText(this.maProg!, nxt === undefined ? 'MAX' : this.maDao + '/' + nxt);
-        this.maProg!.node.setPosition(b.x + w - pad, barY + (P ? 1 : 2), 0);
     }
 
     update(dt: number) {
@@ -296,9 +183,10 @@ export class MaTu extends Character {
                 }
             }
         } else if (this.auraG) this.auraG.clear();
+    }
 
-        if (!this.maStatsL) return;
-        const lines: string[] = [];
+    protected tierStats(): string[] {
+        const G = this.g, t = this.tier, lines: string[] = [];
         if (this.formOn) lines.push('• HÓA MA còn ' + Math.ceil(this.formT) + ' giây');
         if (t >= 1) lines.push('• +10% sát thương');
         if (t >= 2) lines.push('• +10% phạm vi chiêu');
@@ -312,7 +200,7 @@ export class MaTu extends Character {
             lines.push('• +' + Math.round(this.formSpeed() * 100) + '% tốc độ, +' + Math.round(this.formArea() * 100) + '% tầm đánh');
             lines.push('• Hồi ' + this.formRegen().toFixed(1) + ' sinh lực mỗi giây');
         }
-        setText(this.maStatsL, lines.join('\n'));
+        return lines;
     }
 
     private drawFormAura() {
@@ -340,33 +228,16 @@ export class MaTu extends Character {
     // =====================================================================
     // Story
     // =====================================================================
-    storyText(): HeroStory {
-        const t = this.tier, nxt = MA_DAO_AT[t];
-        return {
-            title: 'MA ĐẠO TẦNG ' + t + ': ' + MA_DAO_NAMES[t].toUpperCase(), color: MA_COL, btn: 'Tiếp tục tu luyện',
-            lines: [
-                'Tầng ' + t + ': ' + MA_DAO_DESC[t] + '.',
-                nxt === undefined ? 'Ma đạo đã đạt tầng tối đa.' : 'Ma Đạo ' + this.maDao + ' điểm. Hạ quái tích điểm, dưới 50% sinh lực nhận gấp đôi. Cần ' + nxt + ' để lên tầng ' + (t + 1) + ': ' + MA_DAO_NAMES[t + 1] + '.',
-            ],
-        };
-    }
-
-    storyPreviewHeight(portrait: boolean): number {
-        return this.tier > 0 ? (portrait ? 130 : 150) : 0;
+    protected tierNeed(nxt: number): string {
+        return 'Ma Đạo ' + this.tierPts + ' điểm. Hạ quái tích điểm, dưới 50% sinh lực nhận gấp đôi. Cần ' + nxt;
     }
 
     makeStoryPreview(box: Node, w: number, h: number): StoryPreview {
         return new MaPreview(box, this.tier, this.g.realm, w, h);
     }
 
-    saveState() {
-        return { ...super.saveState(), maDao: this.maDao };
-    }
-
     restoreState(d: any) {
         super.restoreState(d);
-        this.maDao = typeof d.maDao === 'number' && isFinite(d.maDao) ? d.maDao : 0;
-        this.tier = this.tierOf(this.maDao);
         // trạng thái hóa ma không lưu vào bản lưu: nạp lại thì trở về hình thường
         this.formOn = false;
         this.formT = 0;
@@ -383,7 +254,6 @@ export class MaTu extends Character {
     // Tuyệt Kỹ: Nhập Ma -> Hóa Ma -> giữ chân thân ma, mạnh dần theo tầng
     // =====================================================================
     get hasUlt() { return true; }
-    setPreviewTier(t: number) { this.tier = t; }
     resetPreview() {
         this.stopUlt();
         this.endForm();
@@ -418,20 +288,11 @@ export class MaTu extends Character {
     }
 
     protected beginUlt() {
-        const G = this.g, P = G.portrait;
-        const g = mkGfx('UltCinematic', G.hud);
-        g.node.setSiblingIndex(0);
-        const title = mkLabel(G.hud, 'NHẬP MA', P ? 28 : 50, ULT_GOLD, 0, G.h * (P ? 0.2 : 0.22), { bold: true, outline: true, width: P ? G.w - 30 : 0 });
-        const sub = mkLabel(G.hud, 'Ma khí xâm thể', P ? 14 : 19, MA_COL, 0, G.h * (P ? 0.2 : 0.22) - (P ? 32 : 48), { outline: true });
-        title.node.active = sub.node.active = false;
-        this.playerLayerIdx = G.playerLayer.getSiblingIndex();
-        this.cast = { t: 0, g, title, sub, switched: false, burst: false };
-        G.playerDir = 0;
-        G.clearForCinematic();
+        const G = this.g;
+        this.cast = { ...this.openCine('NHẬP MA', 28, 50, 'Ma khí xâm thể', MA_COL), switched: false, burst: false };
         maSkillFx(G, 'skill_ma_ult', null, G.px, G.py, 340, ULT_END,
             { loop: true, fps: 9, ground: true, fadeIn: 0.15 });
         G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5);
-        Audio.play('breakthrough');
         // Tuyệt Kỹ hồi đầy sinh lực ngay khi nhập ma
         G.heal(G.stats.maxHp, true);
         G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5);
@@ -536,35 +397,19 @@ export class MaTu extends Character {
         g.rect(-w / 2, -h / 2, w, h);
         g.fill();
         drawQiGather(g, 0, cy, T, k, zs, MA_COL, MA_LIGHT, w / 2, h / 2, this.qiStreams());
-        const bar = h * (G.portrait ? 0.06 : 0.09) * ease01(Math.min(1, T / 0.35)) * outK;
-        g.fillColor = BLACK;
-        g.rect(-w / 2, h / 2 - bar, w, bar); g.fill();
-        g.rect(-w / 2, -h / 2, w, bar); g.fill();
+        this.cineBars(g, T, outK);
         if (U.title.node.active) {
             const tk = T < ULT_SWITCH ? T - ULT_RAISE : T - ULT_SWITCH;
-            const s = 1 + 0.5 * Math.max(0, 1 - Math.max(0, tk) / 0.2);
-            U.title.node.setScale(s, s, 1);
             const fade = T < ULT_SWITCH ? Math.min(1, (T - 0.3) / 0.2) : Math.min(1, Math.max(0, (ULT_BURST - T) / 0.25));
-            const a = 255 * Math.max(0, Math.min(1, fade));
-            this.tmpC.set(ULT_GOLD.r, ULT_GOLD.g, ULT_GOLD.b, a);
-            U.title.color = this.tmpC;
-            this.tmpC.set(MA_COL.r, MA_COL.g, MA_COL.b, a);
-            U.sub.color = this.tmpC;
+            this.cineTitle(U, 1 + 0.5 * Math.max(0, 1 - Math.max(0, tk) / 0.2), 255 * Math.max(0, Math.min(1, fade)), MA_COL);
         }
     }
 
     stopUlt() {
         const U = this.cast;
         if (!U) return;
-        const G = this.g;
-        U.g.node.destroy();
-        U.title.node.destroy();
-        U.sub.node.destroy();
-        if (G.avatar) G.avatar.lift = 0;
-        G.playerNode.setScale(1, 1, 1);
-        G.playerLayer.setSiblingIndex(this.playerLayerIdx);
+        this.closeCine(U);
         this.cast = null;
-        G.iframe = Math.max(G.iframe, 0.8);
     }
 
     /** bắt đầu giữ hình hóa ma: đổi sprite, bật buff, dựng hào quang */
@@ -649,22 +494,14 @@ class MaPreview implements StoryPreview {
     private readonly px: number;
     private readonly y0 = -8;
 
-    constructor(parent: Node, private tier: number, realm: number, private W: number, private H: number) {
-        const bg = mkGfx('Bg', parent);
-        panel(bg, -W / 2, -H / 2, W, H, 12, rgba(12, 6, 14, 235), MA_COL, 1);
-        this.px = -W / 2 + Math.min(110, W * 0.18);
-        const base = 'char_ma_tu', skin = realm > 0 && Sprites.has(base + '_cg' + realm + '_r0') ? base + '_cg' + realm : base;
-        this.idle = skin + '_r0';
-        this.atk = Sprites.has(skin + '_atk_r') ? skin + '_atk_r' : base + '_atk_r';
+    constructor(parent: Node, private tier: number, realm: number, W: number, H: number) {
+        const b = previewBase(parent, 'ma_tu', realm, W, H, rgba(12, 6, 14, 235), MA_COL);
+        this.px = b.px; this.idle = b.idle; this.atk = b.atk;
         this.ring = mkGfx('Ring', parent);
         this.player = Sprites.has(this.idle) ? Sprites.make(parent, this.idle, 64, 64, this.px, this.y0) : Sprites.make(parent, 'char_kiem_tu_r0', 64, 64, this.px, this.y0);
-        const n = 3, x0 = this.px + Math.max(60, W * 0.14), span = Math.min(W / 2 - 40 - x0, 60);
-        for (let i = 0; i < n; i++) {
-            const x = x0 + span * i / (n - 1);
-            this.ex.push(x);
-            this.foes.push(Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, x, this.y0 - 4));
-            this.flash.push(0);
-        }
+        const x0 = this.px + Math.max(60, W * 0.14);
+        previewFoes(parent, x0, Math.min(W / 2 - 40 - x0, 60), this.y0 - 4, this.ex, this.foes);
+        this.flash = [0, 0, 0];
         // nhát vuốt cận chiến tại mục tiêu
         this.slash = Sprites.make(parent, Sprites.has('skill_huyet_trao_1') ? 'skill_huyet_trao_1' : 'skill_huyet_trao_0', 130, 130);
         this.slash.node.active = false;
