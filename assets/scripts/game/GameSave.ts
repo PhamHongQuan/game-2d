@@ -40,7 +40,7 @@ export const SaveMethods = {
             v: 1, char: this.char.id, seed: this.seed, weekly: this.weekly, ...this.char.saveState(), life: this.extraLife,
             time: this.time, px: r(this.px), py: r(this.py), hp: r(this.hp),
             level: this.level, xp: this.xp, xpNeed: this.xpNeed, realm: this.realm,
-            kills: this.kills, bossKills: this.bossKills, bossSpawns: this.bossSpawns, goldRun: this.goldRun,
+            kills: this.kills, bossKills: this.bossKills, bossSpawns: this.bossSpawns, goldRun: this.goldRun, dmg: this.dmgBy,
             pendingLevels: this.pendingLevels, bonusHp: this.bonusHp, dexKills: this.dexKills,
             spawnT: this.spawnT, nextElite: this.nextElite, nextTide: this.nextTide, nextBoss: this.nextBoss, bossQueue: this.bossQueue.slice(), bossRealmDone: this.bossRealmDone, tribulation: this.tribulation,
             arc: this.arc, kiepWave: this.kiepWave, kiepT: this.kiepT, kiepPending: this.kiepPending,
@@ -65,6 +65,7 @@ export const SaveMethods = {
         this.bossKills = num(d.bossKills, 0);
         this.bossSpawns = num(d.bossSpawns, this.bossKills);
         this.goldRun = num(d.goldRun, 0);
+        this.dmgBy = d.dmg && typeof d.dmg === 'object' ? d.dmg : {};
         this.pendingLevels = num(d.pendingLevels, 0);
         this.bonusHp = num(d.bonusHp, 0);
         this.dexKills = {};

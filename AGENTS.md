@@ -21,12 +21,13 @@ assets/scripts/
   data/AtlasData.ts     auto-generated atlas data, DO NOT read
   game/Types.ts         Enemy, Projectile, PlayerStats, GameApi
   game/Game.ts          run core: fields, constructor, update, player, enemy spawn,
-                        enemy movement, damage, projectiles, pickups, input, pause, game over
+                        enemy movement, damage (+ per-source tally dmgBy), projectiles, pickups
+  game/GameFlow.ts      Hồi Sinh Đan offer, input, pause, codex, game over + damage stats panel
   game/GameShared.ts    constants + types shared by Game*.ts
   game/GameBoss.ts      Yêu Vương, Tâm Ma, Thiên Kiếp, arena, story, Thú Triều
   game/GameDeath.ts     enemy death, Tâm Ma dissolve scene, boss HP bar
   game/GameWorld.ts     camera, ground, trees, decoration
-  game/GameHud.ts       HUD, skill bar, cooldowns, joystick
+  game/GameHud.ts       HUD, skill bar, cooldowns, joystick, floating texts
   game/GameCards.ts     level-up cards, skill swap
   game/GameSave.ts      save / load run
   game/Skills.ts        ★ SKILLS table: name, desc, max level, which character owns it

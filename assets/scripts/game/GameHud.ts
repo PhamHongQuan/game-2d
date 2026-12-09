@@ -1,9 +1,10 @@
-import { Node, Graphics, Color } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE } from '../core/UI';
+import { Node, Graphics, Color, Label } from 'cc';
+import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Skill, skillGlyph } from './Skills';
-import { TAU, MAX_ACTIVE, MAX_PASSIVE } from './GameShared';
+import { TAU, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS } from './GameShared';
+import type { FloatText } from './GameShared';
 import type { Game } from './Game';
 
 declare module './Game' {
@@ -19,6 +20,8 @@ declare module './Game' {
         updateCooldowns(): void;
         squareSweep(h: number, k: number): number[];
         updateJoystickGfx(): void;
+        floatText(x: number, y: number, s: string, color: Color, size: number): void;
+        updateTexts(dt: number): void;
     }
 }
 
@@ -394,5 +397,49 @@ export const HudMethods = {
         g.circle(ox, oy, 60); g.stroke();
         g.fillColor = rgba(255, 255, 255, 120);
         g.circle(ox + this.joyX * 60, oy + this.joyY * 60, 24); g.fill();
+    },
+
+    // =====================================================================
+    // Chữ nổi (sát thương)
+    // =====================================================================
+    floatText(this: Game, x: number, y: number, s: string, color: Color, size: number): void {
+        let t: FloatText;
+        if (this.texts.length >= MAX_TEXTS) {
+            t = this.texts.shift()!;
+        } else if (this.textPool.length > 0) {
+            t = this.textPool.pop()!;
+        } else {
+            const l = mkLabel(this.textLayer, '', size, WHITE, 0, 0, { bold: true });
+            l.cacheMode = Label.CacheMode.CHAR;
+            t = { node: l.node, label: l, color: new Color(), life: 0, x: 0, y: 0 };
+        }
+        t.label.string = s;
+        applyFontSize(t.label, size);
+        t.color.set(color);
+        t.label.color = t.color;
+        t.life = 0.65;
+        t.x = x + (Math.random() - 0.5) * 16;
+        t.y = y;
+        t.node.active = true;
+        t.node.setPosition(t.x, t.y);
+        this.texts.push(t);
+    },
+
+    updateTexts(this: Game, dt: number): void {
+        const arr = this.texts;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const t = arr[i];
+            t.life -= dt;
+            if (t.life <= 0) {
+                t.node.active = false;
+                arr.splice(i, 1);
+                this.textPool.push(t);
+                continue;
+            }
+            t.y += 45 * dt;
+            t.node.setPosition(t.x, t.y);
+            this.tmpC.set(t.color.r, t.color.g, t.color.b, 255 * Math.min(1, t.life / 0.3));
+            t.label.color = this.tmpC;
+        }
     },
 };

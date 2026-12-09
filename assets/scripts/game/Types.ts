@@ -70,6 +70,7 @@ export interface Projectile {
     hostile: boolean; hit: Set<number>; alive: boolean;
     trailT?: number; // Phi Kiếm: hẹn giờ thả bóng vệt sáng
     child?: boolean; // kiếm ảnh tách ra, không tách tiếp
+    src?: string; // kỹ năng bắn ra, để thống kê sát thương
 }
 
 export interface ProjectileSpec {
