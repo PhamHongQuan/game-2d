@@ -343,6 +343,16 @@ const PROD_API = 'https://api.example.com';
 
 ### 8.2. Build game trong Cocos
 
+**Cách nhanh, máy Linux chạy Cocos qua Wine:** một lệnh build rồi đẩy lên luôn, bỏ qua 8.2 và 8.3:
+
+```
+sh tools/deploy-web.sh --build
+```
+
+Script gọi Cocos ở chế độ dòng lệnh, mất khoảng 1 phút, chạy được cả khi Cocos đang mở. Log build nằm ở `build/cocos-build.log`. Cocos để ở chỗ khác thì đặt biến `COCOS_EXE` trỏ tới `CocosCreator.exe` theo đường dẫn Windows trong Wine.
+
+**Cách bấm tay:**
+
 1. Cocos Creator: bấm **Ctrl+Shift+B** để mở bảng **Build**.
 
 > ⚠️ **Dễ vướng:**
@@ -482,7 +492,8 @@ Tài khoản Google và tài khoản tạo bằng mật khẩu là **hai tài kh
 
 | Muốn làm | Cách làm |
 |---|---|
-| Ra bản game mới | Build trong Cocos (Phần 8.2), chạy `sh tools/deploy-web.sh`. Coolify tự deploy app web, khoảng 1 phút sau là có. |
+| Ra bản game mới | `sh tools/deploy-web.sh --build`. Hoặc build tay trong Cocos rồi chạy `sh tools/deploy-web.sh`. Coolify tự deploy app web, khoảng 1–2 phút sau là có. |
+| Thử game khi đang sửa | Dùng Preview của Cocos `localhost:7456`, không cần build. Preview vẫn gọi server thật. Tab Preview luôn hiện tên và logo Cocos, title và favicon thật chỉ có trên bản build. |
 | Sửa code server | Commit và push lên `main`. Coolify tự deploy app server. Không thấy chạy thì vào app server bấm **Redeploy**. |
 | Push `main` mà game trên web không đổi | Bình thường: game web lấy từ nhánh `web-dist`. Phải build Cocos và chạy `deploy-web.sh`. |
 | Xem server có lỗi gì | Coolify → app server → **Runtime Logs** |
@@ -506,6 +517,7 @@ Tài khoản Google và tài khoản tạo bằng mật khẩu là **hai tài kh
 | `/health` không ra `{"ok":true}` | Sai `DATABASE_URL` hoặc database chưa chạy | Copy lại Postgres URL **internal**, kiểm tra database chấm xanh |
 | Game báo **Không kết nối được máy chủ** | `PROD_API` trong `Net.ts` sai, hoặc `CORS_ORIGINS` thiếu domain game | Sửa cả hai, build và deploy lại |
 | Ra bản mới mà người chơi vẫn thấy bản cũ | Quên tick MD5 Cache | Build lại có tick |
+| Vừa deploy xong, một file báo 404 dù trong container có | Gọi thử đúng lúc đang đổi container, Cloudflare lưu tạm kết quả 404 | Chờ khoảng 3 phút, hoặc Cloudflare → Caching → Purge Cache → Custom purge đúng URL đó |
 | `deploy-web.sh` báo chưa có bản build | Bấm nhầm Build Bundle | Build bằng Ctrl+Shift+B (Phần 8.2) |
 | Push mà Coolify không tự deploy | Webhook chưa tới | GitHub App → Advanced → Recent Deliveries, xem dòng mới nhất có tick xanh không. Đỏ thì kiểm tra lại Phần 9 |
 | GitHub chuyển về trang treo mãi | Link trỏ về IP nhà cổng 8000 | Đổi IP thành `localhost` (Phần 5) |

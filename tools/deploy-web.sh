@@ -4,6 +4,27 @@
 # Nhánh web-dist chỉ chứa Dockerfile, nginx.conf và dist/, không lẫn vào lịch sử nhánh main.
 set -e
 cd "$(dirname "$0")/.."
+
+# sh tools/deploy-web.sh --build: build Web Desktop bằng dòng lệnh Cocos chạy qua Wine rồi deploy luôn
+if [ "$1" = "--build" ]; then
+    export WINEPREFIX="${WINEPREFIX:-$HOME/.wine-cocos}" WINEDEBUG=-all
+    EXE="${COCOS_EXE:-C:\\ProgramData\\cocos\\editors\\Creator\\3.8.8\\CocosCreator.exe}"
+    LOG=build/cocos-build.log
+    mkdir -p build
+    echo "Đang build Web Desktop bằng Cocos, mất khoảng 1 phút..."
+    code=0
+    wine "$EXE" --project "$(winepath -w "$PWD")" \
+        --build "platform=web-desktop;debug=false;md5Cache=true;sourceMaps=false" > "$LOG" 2>&1 || code=$?
+    # Cocos trả 36 khi build thành công
+    if [ "$code" != 36 ]; then
+        echo "Build lỗi, mã $code. 30 dòng cuối của $LOG:"
+        tail -30 "$LOG"
+        exit 1
+    fi
+    echo "Build xong."
+    rm -rf build/web-mobile
+fi
+
 SRC=build/web-mobile
 # Cocos chạy qua Wine không hiện Web Mobile; build Web Desktop dùng build-templates/web-desktop (bản sao template mobile)
 [ -f "$SRC/index.html" ] || SRC=build/web-desktop
