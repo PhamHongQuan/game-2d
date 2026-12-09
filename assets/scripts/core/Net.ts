@@ -51,6 +51,8 @@ export class Net {
     static syncing = false;
     /** lỗi đăng nhập Google mang về qua địa chỉ trang, bảng tài khoản hiện ra rồi xoá */
     static googleError = '';
+    /** đang đổi mã Google lấy token sau khi Google chuyển về trang */
+    static googlePending = false;
 
     private static sync: SyncState = { uid: 0, version: 0, dirty: false };
     private static pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -118,7 +120,13 @@ export class Net {
         // xoá mã khỏi địa chỉ để tải lại trang hay chia sẻ link không dùng lại được
         history.replaceState(null, '', location.pathname + location.search);
         if (err) { Net.googleError = err; return false; }
-        Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', '/auth/google/redeem', { code })).then((e) => { Net.googleError = e; });
+        Net.googlePending = true;
+        Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', '/auth/google/redeem', { code })).then((e) => {
+            Net.googlePending = false;
+            Net.googleError = e;
+            // báo cả khi lỗi để màn đăng nhập đang chờ hiện lỗi
+            if (e) Net.emit('auth');
+        });
         return true;
     }
 

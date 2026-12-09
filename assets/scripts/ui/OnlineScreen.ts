@@ -1,10 +1,11 @@
-import { Node, Graphics, Label, EditBox, Color } from 'cc';
+import { Node, Graphics, Label, EditBox, Color, UITransform } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, fontPx, uiFont, WHITE } from '../core/UI';
 import { Net } from '../core/Net';
 import type { Board } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
 import type { SaveData } from '../core/Save';
 import { getCharacter } from '../data/Characters';
+import { Sprites } from '../game/Sprites';
 
 const ERRORS: { [code: string]: string } = {
     offline: 'Không kết nối được máy chủ',
@@ -38,12 +39,15 @@ function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint:
     const holder = mkNode('Input', parent, x, y, w, h);
     panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, 8, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
     const n = mkNode('EditBox', holder, 0, 0, w - 20, h);
+    // EditBox chọn thẻ input hay textarea lúc node bật: cấu hình khi node còn tắt để ra ô một dòng
+    n.active = false;
     const eb = n.addComponent(EditBox);
     eb.inputMode = EditBox.InputMode.SINGLE_LINE;
     if (password) eb.inputFlag = EditBox.InputFlag.PASSWORD;
     eb.returnType = EditBox.KeyboardReturnType.DONE;
     eb.maxLength = password ? 72 : 20;
     eb.placeholder = hint;
+    n.active = true;
     const style = (l: Label | null, c: Color) => {
         if (!l) return;
         const f = uiFont();
@@ -53,6 +57,11 @@ function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint:
         l.color = c;
         l.horizontalAlign = Label.HorizontalAlign.LEFT;
         l.verticalAlign = Label.VerticalAlign.CENTER;
+        // EditBox tự đặt chữ theo góc trên trái nên lệch khỏi khung: ép chữ nằm giữa ô theo chiều dọc
+        l.overflow = Label.Overflow.CLAMP;
+        const t = l.node.getComponent(UITransform);
+        if (t) { t.setAnchorPoint(0, 0.5); t.setContentSize(w - 36, h); }
+        l.node.setPosition(-(w - 20) / 2 + 8, 0);
     };
     style(eb.textLabel, WHITE);
     style(eb.placeholderLabel, rgba(130, 140, 165));
@@ -77,6 +86,40 @@ export function showAccount(parent: Node, w: number, h: number) {
     mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, '#3a4466', () => { off(); ov.destroy(); }, P ? 16 : 18);
 }
 
+/** màn đăng nhập sau màn loading khi chưa có tài khoản; đăng nhập xong hoặc chọn chơi khách thì gọi onDone */
+export function showLoginGate(parent: Node, w: number, h: number, onDone: () => void) {
+    const P = h > w;
+    const root = mkNode('LoginGate', parent, 0, 0, w, h);
+    const img = P ? 'bg_home_port' : 'bg_home_land';
+    if (Sprites.frames[img]) Sprites.make(root, img, w, h, 0, 0);
+    const dim = mkGfx('Dim', root);
+    dim.fillColor = rgba(3, 5, 12, Sprites.frames[img] ? 150 : 255);
+    dim.rect(-w / 2, -h / 2, w, h);
+    dim.fill();
+    const pw = Math.min(480, w - 24), ph = 480, cy = P ? -20 : -40;
+    mkLabel(root, 'TU TIÊN · VẠN YÊU SINH TỒN', P ? 22 : 34, hex('#ffd76a'), 0, cy + ph / 2 + (P ? 34 : 44), { bold: true, outline: true, width: w - 30 });
+    const box = mkNode('Box', root, 0, cy);
+    panel(mkGfx('Panel', box), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 245), hex('#ffd76a'), 3);
+    mkLabel(box, 'ĐĂNG NHẬP', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
+    const body = mkNode('Body', box);
+    let closed = false;
+    const done = () => {
+        if (closed) return;
+        closed = true;
+        off();
+        root.destroy();
+        onDone();
+    };
+    const rebuild = () => {
+        if (Net.user) { done(); return; }
+        body.destroyAllChildren();
+        loginForm(body, pw, P, rebuild);
+    };
+    const off = Net.on('auth', rebuild);
+    rebuild();
+    mkButton(box, 'Chơi không cần đăng nhập', 0, -ph / 2 + 44, pw - 60, 44, '#3a4466', done, P ? 15 : 17);
+}
+
 function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
     mkLabel(body, 'Đạo hiệu: ' + (Net.user ? Net.user.name : ''), P ? 18 : 22, WHITE, 0, 100, { bold: true });
     const st = mkLabel(body, '', P ? 13 : 16, rgba(180, 200, 230), 0, 62, { width: pw - 40, align: 'center' });
@@ -96,6 +139,7 @@ function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
     const user = mkInput(body, 0, 70, iw, 44, 'Đạo hiệu', false, sz);
     const pass = mkInput(body, 0, 16, iw, 44, 'Mật khẩu', true, sz);
     const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', P ? 13 : 15, hex('#ff8a7a'), 0, -24, { width: pw - 40, align: 'center' });
+    if (!Net.googleError && Net.googlePending) { msg.color = rgba(180, 200, 230); setText(msg, 'Đang đăng nhập Google...'); }
     Net.googleError = '';
     let busy = false;
     const go = (register: boolean) => {

@@ -9,6 +9,7 @@ import { Audio } from './core/Audio';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { createCharacter } from './data/Characters';
 import { setUiPortrait } from './core/UI';
+import { showLoginGate } from './ui/OnlineScreen';
 
 const { ccclass } = _decorator;
 
@@ -61,7 +62,8 @@ export class GameRoot extends Component {
                 ld.finish(() => {
                     ld.destroy();
                     this.loading = null;
-                    this.showSelect();
+                    if (Net.user) this.showSelect();
+                    else showLoginGate(this.node, this.w, this.h, () => this.scheduleOnce(() => this.showSelect(), 0));
                 });
             });
         });
