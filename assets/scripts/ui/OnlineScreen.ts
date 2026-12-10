@@ -13,6 +13,7 @@ const ERRORS: { [code: string]: string } = {
     bad_username: 'Đạo hiệu dài 3 đến 20 ký tự, chỉ gồm chữ, số và dấu gạch dưới',
     bad_password: 'Mật khẩu dài 6 đến 72 ký tự',
     bad_login: 'Sai đạo hiệu hoặc mật khẩu',
+    pass_mismatch: 'Mật khẩu nhập lại không khớp',
     rate_limited: 'Thử quá nhiều lần, đợi một lát rồi thử lại',
     cancelled: 'Đã huỷ đăng nhập Google',
     google_failed: 'Đăng nhập Google không thành công, thử lại sau',
@@ -77,7 +78,7 @@ export function showAccount(parent: Node, w: number, h: number) {
     // đăng nhập hay đăng xuất đổi chiều cao khung: dựng lại cả khung, không chỉ phần ruột
     const rebuild = () => {
         frame.destroyAllChildren();
-        const ph = Net.user ? 380 : 440;
+        const ph = Net.user ? 380 : regMode ? 494 : 440;
         panel(mkGfx('Panel', frame), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(frame, 'TÀI KHOẢN', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
         const body = mkNode('Body', frame);
@@ -99,12 +100,8 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
     dim.fillColor = rgba(3, 5, 12, Sprites.frames[img] ? 150 : 255);
     dim.rect(-w / 2, -h / 2, w, h);
     dim.fill();
-    const pw = Math.min(480, w - 24), ph = 480, cy = P ? -20 : -40;
-    mkLabel(root, 'TU TIÊN · VẠN YÊU SINH TỒN', P ? 22 : 34, hex('#ffd76a'), 0, cy + ph / 2 + (P ? 34 : 44), { bold: true, outline: true, width: w - 30 });
+    const pw = Math.min(480, w - 24), cy = P ? -20 : -40;
     const box = mkNode('Box', root, 0, cy);
-    panel(mkGfx('Panel', box), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 245), hex('#ffd76a'), 3);
-    mkLabel(box, 'ĐĂNG NHẬP', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
-    const body = mkNode('Body', box);
     let closed = false;
     const done = () => {
         if (closed) return;
@@ -115,12 +112,16 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
     };
     const rebuild = () => {
         if (Net.user) { done(); return; }
-        body.destroyAllChildren();
-        loginForm(body, pw, P, rebuild);
+        box.destroyAllChildren();
+        const ph = regMode ? 534 : 480;
+        mkLabel(box, 'TU TIÊN · VẠN YÊU SINH TỒN', P ? 22 : 34, hex('#ffd76a'), 0, ph / 2 + (P ? 34 : 44), { bold: true, outline: true, width: w - 30 });
+        panel(mkGfx('Panel', box), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 245), hex('#ffd76a'), 3);
+        mkLabel(box, regMode ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
+        loginForm(mkNode('Body', box), pw, P, rebuild);
+        mkButton(box, 'Chơi không cần đăng nhập', 0, -ph / 2 + 44, pw - 60, 44, '#3a4466', done, P ? 15 : 17);
     };
     const off = Net.on('auth', rebuild);
     rebuild();
-    mkButton(box, 'Chơi không cần đăng nhập', 0, -ph / 2 + 44, pw - 60, 44, '#3a4466', done, P ? 15 : 17);
 }
 
 function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
@@ -136,30 +137,49 @@ function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
     mkButton(body, 'Đăng xuất', 0, -56, 220, 46, '#6a2f2f', () => { Net.logout(); rebuild(); }, P ? 15 : 17);
 }
 
+/** form đang ở chế độ đăng ký; chữ đã gõ được giữ lại khi chuyển chế độ */
+let regMode = false;
+let keep = { user: '', pass: '' };
+
 function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
-    const iw = pw - 60, sz = P ? 16 : 18;
-    mkLabel(body, 'Đăng nhập để lưu tiến trình lên máy chủ và ghi danh Thiên Bảng', P ? 13 : 15, rgba(190, 200, 225), 0, 120, { width: pw - 40, align: 'center' });
-    const user = mkInput(body, 0, 70, iw, 44, 'Đạo hiệu', false, sz);
-    const pass = mkInput(body, 0, 16, iw, 44, 'Mật khẩu', true, sz);
-    const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', P ? 13 : 15, hex('#ff8a7a'), 0, -24, { width: pw - 40, align: 'center' });
+    const iw = pw - 60, sz = P ? 16 : 18, reg = regMode;
+    // chế độ đăng ký có thêm ô nhập lại mật khẩu, khung cao thêm 54: phần trên dời lên 27, phần dưới dời xuống 27
+    const up = reg ? 27 : 0, dn = reg ? -27 : 0;
+    mkLabel(body, (reg ? 'Tạo tài khoản' : 'Đăng nhập') + ' để lưu tiến trình lên máy chủ và ghi danh Thiên Bảng', P ? 13 : 15, rgba(190, 200, 225), 0, 120 + up, { width: pw - 40, align: 'center' });
+    const user = mkInput(body, 0, 70 + up, iw, 44, 'Đạo hiệu', false, sz);
+    const pass = mkInput(body, 0, 16 + up, iw, 44, 'Mật khẩu', true, sz);
+    user.string = keep.user;
+    pass.string = keep.pass;
+    keep = { user: '', pass: '' };
+    const pass2 = reg ? mkInput(body, 0, -11, iw, 44, 'Nhập lại mật khẩu', true, sz) : null;
+    const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', P ? 13 : 15, hex('#ff8a7a'), 0, -24 + dn, { width: pw - 40, align: 'center' });
     if (!Net.googleError && Net.googlePending) { msg.color = rgba(180, 200, 230); setText(msg, 'Đang đăng nhập Google...'); }
     Net.googleError = '';
     let busy = false;
-    const go = (register: boolean) => {
+    const go = () => {
         if (busy) return;
+        if (pass2 && pass2.string !== pass.string) { msg.color = hex('#ff8a7a'); setText(msg, errText('pass_mismatch')); return; }
         busy = true;
         msg.color = rgba(180, 200, 230);
         setText(msg, 'Đang kết nối...');
-        Net.login(user.string.trim(), pass.string, register).then((err) => {
+        Net.login(user.string.trim(), pass.string, reg).then((err) => {
             busy = false;
+            if (!err) regMode = false;
             if (!msg.isValid) return;
             if (err) { msg.color = hex('#ff8a7a'); setText(msg, errText(err)); } else rebuild();
         });
     };
-    const bw = (iw - 16) / 2;
-    mkButton(body, 'Đăng nhập', -(bw / 2 + 8), -76, bw, 46, '#2f6b4a', () => go(false), P ? 15 : 17);
-    mkButton(body, 'Đăng ký', bw / 2 + 8, -76, bw, 46, '#3a4a78', () => go(true), P ? 15 : 17);
-    mkButton(body, 'Đăng nhập bằng Google', 0, -132, iw, 46, '#a8483a', () => {
+    const mode = (r: boolean) => {
+        if (busy) return;
+        keep = { user: user.string, pass: pass.string };
+        regMode = r;
+        rebuild();
+    };
+    const bw = (iw - 16) / 2, by = -76 + dn;
+    if (reg) mkButton(body, 'Quay lại', -(bw / 2 + 8), by, bw, 46, '#3a4466', () => mode(false), P ? 15 : 17);
+    else mkButton(body, 'Đăng nhập', -(bw / 2 + 8), by, bw, 46, '#2f6b4a', go, P ? 15 : 17);
+    mkButton(body, 'Đăng ký', bw / 2 + 8, by, bw, 46, '#3a4a78', () => (reg ? go() : mode(true)), P ? 15 : 17);
+    mkButton(body, 'Đăng nhập bằng Google', 0, -132 + dn, iw, 46, '#a8483a', () => {
         msg.color = rgba(180, 200, 230);
         setText(msg, 'Đang chuyển sang Google...');
         Net.loginGoogle();

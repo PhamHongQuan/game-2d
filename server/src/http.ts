@@ -78,18 +78,18 @@ export function requireAuth(req: IncomingMessage): TokenPayload {
     return u;
 }
 
-/** giới hạn tần suất trong bộ nhớ: tối đa max lần mỗi windowSec giây cho mỗi key */
-export function limiter(max: number, windowSec: number): (key: string) => void {
+/** giới hạn tần suất trong bộ nhớ: tối đa max lần mỗi windowSec giây cho mỗi key. peek: chỉ kiểm, không đếm */
+export function limiter(max: number, windowSec: number): (key: string, peek?: boolean) => void {
     const hits = new Map<string, { n: number; reset: number }>();
     setInterval(() => {
         const now = Date.now();
         for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
     }, 60_000).unref();
-    return (key: string) => {
+    return (key: string, peek = false) => {
         const now = Date.now();
         const h = hits.get(key);
-        if (!h || h.reset < now) { hits.set(key, { n: 1, reset: now + windowSec * 1000 }); return; }
-        if (++h.n > max) throw new HttpError(429, 'rate_limited');
+        if (!h || h.reset < now) { if (!peek) hits.set(key, { n: 1, reset: now + windowSec * 1000 }); return; }
+        if (peek ? h.n >= max : ++h.n > max) throw new HttpError(429, 'rate_limited');
     };
 }
 

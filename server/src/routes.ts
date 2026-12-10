@@ -13,12 +13,19 @@ const USERNAME = /^[\p{L}\p{N}_]{3,20}$/u;
 
 const registerLimit = limiter(5, 600);
 const loginLimit = limiter(10, 60);
+// theo tên đăng nhập chỉ đếm lần sai, ngưỡng cao hơn: khó khoá tài khoản người khác, chủ tài khoản đăng nhập đúng không bị tính
+const loginFailLimit = limiter(20, 900);
 const saveLimit = limiter(30, 60);
 const runLimit = limiter(6, 60);
 
 /** cùng công thức với weekIndex() trong game (tuần bắt đầu thứ Hai) */
 function weekNow(): number {
     return Math.floor((Math.floor(Date.now() / 86400000) + 3) / 7);
+}
+
+/** `is not distinct from` không dùng được index runs_board, tách = / is null để Postgres quét theo index */
+function weekIs(week: number | null) {
+    return week === null ? sql`weekly_week is null` : sql`weekly_week = ${week}`;
 }
 
 function userOut(id: number, name: string) {
@@ -43,11 +50,15 @@ const login: Handler = async (req, res) => {
     const b = await readJson(req);
     const name = str(b.username, 1, 40, 'bad_login');
     loginLimit(clientIp(req));
-    loginLimit('u:' + name.toLowerCase());
+    const failKey = 'u:' + name.toLowerCase();
+    loginFailLimit(failKey, true);
     const pass = str(b.password, 1, 200, 'bad_login');
     const rows = await sql<{ id: number; username: string; pass_hash: string | null }[]>`
         select id, username, pass_hash from users where username_lower = ${name.toLowerCase()}`;
-    if (!rows.length || !rows[0].pass_hash || !(await verifyPassword(pass, rows[0].pass_hash))) throw new HttpError(401, 'bad_login');
+    if (!rows.length || !rows[0].pass_hash || !(await verifyPassword(pass, rows[0].pass_hash))) {
+        loginFailLimit(failKey);
+        throw new HttpError(401, 'bad_login');
+    }
     const u = rows[0];
     await sql`update users set last_login = now() where id = ${u.id}`;
     send(res, 200, userOut(Number(u.id), u.username));
@@ -144,7 +155,7 @@ const finishRun: Handler = async (req, res, params) => {
     if (time > r.elapsed + 30) throw new HttpError(400, 'time_mismatch');
     const prev = await sql<{ best: number | null }[]>`
         select max(time_sec) as best from runs
-        where user_id = ${a.sub} and finished_at is not null and weekly_week is not distinct from ${r.weekly_week}`;
+        where user_id = ${a.sub} and finished_at is not null and ${weekIs(r.weekly_week)}`;
     const upd = await sql`
         update runs set finished_at = now(), time_sec = ${time}, level = ${level}, kills = ${kills},
             realm_name = ${realmName}, ascended = ${ascended}
@@ -159,14 +170,12 @@ const finishRun: Handler = async (req, res, params) => {
     send(res, 200, { best, rank });
 };
 
-/** hạng = số người có kỷ lục tốt hơn + 1 */
-async function rankOf(time: number, week: number | null, userId: number): Promise<number> {
+/** hạng = số người có ván sống lâu hơn + 1; chỉ quét các ván > time trên index runs_board */
+async function rankOf(time: number, week: number | null, userId: number, charId = ''): Promise<number> {
     const rows = await sql<{ n: number }[]>`
-        select count(*)::int as n from (
-            select user_id, max(time_sec) as best from runs
-            where finished_at is not null and weekly_week is not distinct from ${week} and user_id <> ${userId}
-            group by user_id
-        ) t where best > ${time}`;
+        select count(distinct user_id)::int as n from runs
+        where finished_at is not null and ${weekIs(week)} and time_sec > ${time} and user_id <> ${userId}
+            ${charId ? sql`and char_id = ${charId}` : sql``}`;
     return rows[0].n + 1;
 }
 
@@ -188,11 +197,13 @@ const leaderboard: Handler = async (req, res) => {
             select * from (
                 select distinct on (r.user_id) r.user_id, u.username, r.char_id, r.time_sec, r.level, r.realm_name, r.kills, r.finished_at
                 from runs r join users u on u.id = r.user_id
-                where r.finished_at is not null and r.weekly_week is not distinct from ${week}
+                where r.finished_at is not null and ${weekIs(week)}
                     ${charId ? sql`and r.char_id = ${charId}` : sql``}
                 order by r.user_id, r.time_sec desc, r.finished_at asc
             ) t order by time_sec desc, finished_at asc limit ${limit}`;
         hit = { at: Date.now(), rows };
+        // week và char do client gửi lên tuỳ ý: chặn cache phình vô hạn
+        if (boardCache.size > 200) boardCache.clear();
         boardCache.set(key, hit);
     }
     const out = hit.rows.map((r, i) => ({
@@ -204,9 +215,9 @@ const leaderboard: Handler = async (req, res) => {
     if (a) {
         const b = await sql<{ best: number | null }[]>`
             select max(time_sec) as best from runs
-            where user_id = ${a.sub} and finished_at is not null and weekly_week is not distinct from ${week}
+            where user_id = ${a.sub} and finished_at is not null and ${weekIs(week)}
                 ${charId ? sql`and char_id = ${charId}` : sql``}`;
-        if (b[0].best !== null) mine = { rank: await rankOf(b[0].best, week, a.sub), time: b[0].best };
+        if (b[0].best !== null) mine = { rank: await rankOf(b[0].best, week, a.sub, charId), time: b[0].best };
     }
     send(res, 200, { board: weekly ? 'weekly' : 'all', week, rows: out, mine });
 };
