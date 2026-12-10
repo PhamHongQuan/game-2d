@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label } from 'cc';
+import { Node, Graphics, Color, Label, Sprite } from 'cc';
 import { mkNode, mkGfx, mkLabel, hex, rgba, setText, PAL } from '../core/UI';
 import { Sprites } from '../game/Sprites';
 
@@ -40,8 +40,9 @@ export class LoadingScreen {
     private tipT = 0;
     private motes: Mote[] = [];
     private tmp = new Color();
-    private bgNode: Node | null = null;
     private bgImage = false;
+    private bgFade: Sprite | null = null; // ảnh nền đang hiện dần
+    private bgA = 0;
 
     constructor(parent: Node, w: number, h: number) {
         this.w = w;
@@ -70,13 +71,16 @@ export class LoadingScreen {
         const img = this.h > this.w ? 'bg_home_port' : 'bg_home_land';
         if (!Sprites.frames[img]) return;
         const sp = Sprites.make(this.root, img, this.w, this.h, 0, 0);
-        sp.node.setSiblingIndex(0);
-        if (this.bgNode) { this.bgNode.active = false; this.bgNode = null; }
+        sp.node.setSiblingIndex(1); // trên nền tối trơn, nền trơn giữ lại làm phông khi ảnh còn mờ
+        this.tmp.set(255, 255, 255, 0);
+        sp.color = this.tmp;
+        this.bgFade = sp;
+        this.bgA = 0;
         const dim = mkGfx('Dim', this.root);
         dim.fillColor = rgba(3, 5, 12, 90);
         dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
         dim.fill();
-        dim.node.setSiblingIndex(1);
+        dim.node.setSiblingIndex(2);
         this.bgImage = true;
     }
 
@@ -93,7 +97,7 @@ export class LoadingScreen {
 
     private drawBackground() {
         const w = this.w, h = this.h;
-        // dùng cùng ảnh nền với trang chủ; chưa có ảnh thì vẽ trời đêm bằng code
+        // dùng cùng ảnh nền với trang chủ
         const img = h > w ? 'bg_home_port' : 'bg_home_land';
         if (Sprites.frames[img]) {
             Sprites.make(this.root, img, w, h, 0, 0);
@@ -104,40 +108,11 @@ export class LoadingScreen {
             this.bgImage = true;
             return;
         }
+        // chưa có ảnh: nền tối trơn, ảnh nạp xong sẽ hiện dần lên trong useImageBg
         const g = mkGfx('Bg', this.root);
-        this.bgNode = g.node;
-        const bands = 24;
-        for (let i = 0; i < bands; i++) {
-            const k = i / (bands - 1);
-            g.fillColor = rgba(10 + 18 * k, 12 + 20 * k, 28 + 28 * k);
-            g.rect(-w / 2, h / 2 - (i + 1) * h / bands, w, h / bands + 1);
-            g.fill();
-        }
-        // trăng
-        g.fillColor = rgba(255, 240, 200, 20);
-        g.circle(w * 0.28, h * 0.26, 120); g.fill();
-        g.fillColor = rgba(255, 240, 200, 40);
-        g.circle(w * 0.28, h * 0.26, 80); g.fill();
-        g.fillColor = rgba(255, 245, 220, 255); // màu riêng: mặt trăng
-        g.circle(w * 0.28, h * 0.26, 46); g.fill();
-        // núi xa
-        const layers = [
-            { c: rgba(34, 40, 66), base: -h * 0.12, amp: 150, seed: 5 },
-            { c: rgba(22, 27, 46), base: -h * 0.3, amp: 110, seed: 7 },
-        ];
-        for (const L of layers) {
-            g.fillColor = L.c;
-            g.moveTo(-w / 2, -h / 2);
-            const steps = 14;
-            for (let i = 0; i <= steps; i++) {
-                const x = -w / 2 + i * w / steps;
-                const n = Math.sin(i * 1.9 + L.seed * 2.3) * 0.5 + Math.sin(i * 0.7 + L.seed) * 0.5;
-                g.lineTo(x, L.base + Math.abs(n) * L.amp * (i % 2 === 0 ? 1 : 0.55));
-            }
-            g.lineTo(w / 2, -h / 2);
-            g.close();
-            g.fill();
-        }
+        g.fillColor = rgba(10, 12, 28);
+        g.rect(-w / 2, -h / 2, w, h);
+        g.fill();
     }
 
     private drawBar() {
@@ -198,6 +173,12 @@ export class LoadingScreen {
 
     update(dt: number) {
         this.t += dt;
+        if (this.bgFade) {
+            this.bgA = Math.min(1, this.bgA + dt / 0.4);
+            this.tmp.set(255, 255, 255, Math.round(255 * this.bgA));
+            this.bgFade.color = this.tmp;
+            if (this.bgA >= 1) this.bgFade = null;
+        }
         // thanh chạy mượt về tiến độ thật; trong lúc chờ vẫn nhích chậm để không có cảm giác treo
         const goal = Math.max(this.target, Math.min(0.9, this.shown + dt * 0.02));
         this.shown += (goal - this.shown) * Math.min(1, dt * (this.done ? 10 : 5));

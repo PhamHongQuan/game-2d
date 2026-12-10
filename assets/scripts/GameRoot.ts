@@ -60,7 +60,7 @@ export class GameRoot extends Component {
             const ld = new LoadingScreen(this.node, this.w, this.h);
             this.loading = ld;
             // nền nạp song song, xong thì thay nền code của màn loading bằng ảnh
-            const bgReady = Sprites.loadHomeBg();
+            const bgReady = Sprites.loadHomeBg(this.h > this.w);
             bgReady.then(() => ld.useImageBg());
             let a = 0, b = 0;
             Promise.all([

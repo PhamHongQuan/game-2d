@@ -70,17 +70,19 @@ export class Sprites {
         Sprites.frames[name] = sf;
     }
 
-    /** nền trang chủ: ảnh tĩnh ngang/dọc, nạp cùng lúc với atlas để màn chọn không bị trống */
-    static loadHomeBg(): Promise<boolean> {
-        const names = ['bg_home_land', 'bg_home_port'];
+    /** nền trang chủ: ảnh tĩnh ngang/dọc, nạp cùng lúc với atlas để màn chọn không bị trống.
+     *  Xong khi ảnh đúng hướng màn hình đã nạp; ảnh hướng còn lại nạp sau để màn loading đổi nền sớm */
+    static loadHomeBg(portrait: boolean): Promise<boolean> {
+        const load = (name: string, done?: () => void) => resources.load('sprites/' + name, ImageAsset, (err, img) => {
+            if (!err && img) Sprites.makeImageFrame(name, img);
+            else console.warn('[Sprites] Không nạp được nền ' + name, err);
+            if (done) done();
+        });
+        const [first, second] = portrait ? ['bg_home_port', 'bg_home_land'] : ['bg_home_land', 'bg_home_port'];
         return new Promise((resolve) => {
-            let left = names.length;
-            names.forEach((name) => {
-                resources.load('sprites/' + name, ImageAsset, (err, img) => {
-                    if (!err && img) Sprites.makeImageFrame(name, img);
-                    else console.warn('[Sprites] Không nạp được nền ' + name, err);
-                    if (--left === 0) resolve(true);
-                });
+            load(first, () => {
+                resolve(true);
+                load(second);
             });
         });
     }
