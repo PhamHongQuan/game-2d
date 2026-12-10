@@ -1,7 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { verifyToken } from './auth.ts';
+import { verifyToken, tokenValid } from './auth.ts';
 import { originAllowed } from './http.ts';
 
 /**
@@ -9,7 +9,7 @@ import { originAllowed } from './http.ts';
  * Server -> client: hello, online (số người đang mở game), lb (vừa có kỷ lục mới), pong.
  * Thêm loại tin mới ở onMessage khi làm tính năng online.
  */
-interface Conn { ws: WebSocket; userId: number | null; name: string | null; alive: boolean; authed: boolean; msgs: number }
+interface Conn { ws: WebSocket; userId: number | null; name: string | null; alive: boolean; authed: boolean; authing: boolean; msgs: number }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 const conns = new Set<Conn>();
@@ -32,19 +32,25 @@ function announceOnline(): void {
     onlineTimer = setTimeout(() => { onlineTimer = null; broadcast({ t: 'online', n: onlineCount() }); }, 2000);
 }
 
+async function auth(c: Conn, token: unknown): Promise<void> {
+    if (typeof token === 'string') {
+        const p = verifyToken(token);
+        if (!p || !(await tokenValid(p))) { c.ws.close(4001, 'bad_token'); return; }
+        c.userId = p.sub;
+        c.name = p.name;
+    }
+    if (c.ws.readyState !== WebSocket.OPEN) return;
+    c.authed = true;
+    c.ws.send(JSON.stringify({ t: 'hello', online: onlineCount(), name: c.name }));
+    announceOnline();
+}
+
 function onMessage(c: Conn, raw: string): void {
     let m: { t?: unknown; token?: unknown };
     try { m = JSON.parse(raw); } catch { return; }
-    if (m.t === 'auth' && !c.authed) {
-        if (typeof m.token === 'string') {
-            const p = verifyToken(m.token);
-            if (!p) { c.ws.close(4001, 'bad_token'); return; }
-            c.userId = p.sub;
-            c.name = p.name;
-        }
-        c.authed = true;
-        c.ws.send(JSON.stringify({ t: 'hello', online: onlineCount(), name: c.name }));
-        announceOnline();
+    if (m.t === 'auth' && !c.authed && !c.authing) {
+        c.authing = true;
+        auth(c, m.token).catch(() => c.ws.close(1011, 'server_error'));
         return;
     }
     if (!c.authed) return;
@@ -55,7 +61,7 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
     const path = (req.url || '').split('?')[0];
     if (path !== '/ws' || !originAllowed(req.headers.origin)) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
-        const c: Conn = { ws, userId: null, name: null, alive: true, authed: false, msgs: 0 };
+        const c: Conn = { ws, userId: null, name: null, alive: true, authed: false, authing: false, msgs: 0 };
         conns.add(c);
         const authTimer = setTimeout(() => { if (!c.authed) ws.close(4000, 'auth_timeout'); }, 5000);
         ws.on('pong', () => { c.alive = true; });

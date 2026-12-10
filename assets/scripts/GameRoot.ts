@@ -34,8 +34,18 @@ export class GameRoot extends Component {
             this.w = window.innerWidth;
             this.h = window.innerHeight;
         } else if (ui && ui.width > 10) {
-            this.w = ui.width;
-            this.h = ui.height;
+            // project giữ ngang 1280: màn rộng hơn 16:9 thì chiều cao còn dưới 720, giao diện chồng lên nhau.
+            // Khi đó giữ cao 720, phần dư dồn sang ngang; 16:9 trở xuống vẫn như cũ
+            const f = view.getFrameSize();
+            if (f.width * 720 > f.height * 1280) {
+                view.setDesignResolutionSize(1280, 720, ResolutionPolicy.FIXED_HEIGHT);
+                const s = view.getVisibleSize();
+                this.w = s.width;
+                this.h = s.height;
+            } else {
+                this.w = ui.width;
+                this.h = ui.height;
+            }
         } else {
             const s = view.getVisibleSize();
             this.w = s.width;

@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { config } from './config.ts';
+import { sql } from './db.ts';
 
 const N = 16384, R = 8, P = 1, KEYLEN = 64;
 
@@ -22,7 +23,7 @@ export async function verifyPassword(pass: string, stored: string): Promise<bool
     return got.length === want.length && timingSafeEqual(got, want);
 }
 
-export interface TokenPayload { sub: number; name: string; exp: number }
+export interface TokenPayload { sub: number; name: string; exp: number; iat?: number }
 
 const HEADER = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
 
@@ -31,7 +32,8 @@ function sign(data: string): string {
 }
 
 export function signToken(userId: number, name: string): string {
-    const payload: TokenPayload = { sub: userId, name, exp: Math.floor(Date.now() / 1000) + config.tokenTtlSec };
+    const now = Math.floor(Date.now() / 1000);
+    const payload: TokenPayload = { sub: userId, name, iat: now, exp: now + config.tokenTtlSec };
     const body = HEADER + '.' + Buffer.from(JSON.stringify(payload)).toString('base64url');
     return body + '.' + sign(body);
 }
@@ -49,4 +51,13 @@ export function verifyToken(token: string): TokenPayload | null {
     } catch {
         return null;
     }
+}
+
+/** token còn hiệu lực: tài khoản còn tồn tại và token cấp sau lần thu hồi gần nhất. Token cũ không có iat coi như cấp lúc 0 */
+// ponytail: một truy vấn theo khoá chính mỗi request có đăng nhập, thêm cache vài giây nếu tải lớn
+export async function tokenValid(p: TokenPayload): Promise<boolean> {
+    const rows = await sql<{ after: Date | null }[]>`select tokens_valid_after as after from users where id = ${p.sub}`;
+    if (!rows.length) return false;
+    const after = rows[0].after;
+    return !after || (p.iat || 0) * 1000 > after.getTime();
 }

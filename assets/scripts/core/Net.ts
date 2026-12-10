@@ -1,4 +1,5 @@
 import { sys } from 'cc';
+import { DEV } from 'cc/env';
 import { Save } from './Save';
 import type { SaveData } from './Save';
 
@@ -24,10 +25,11 @@ interface SyncState { uid: number; version: number; dirty: boolean }
 /**
  * preview Cocos trên máy cũng gọi thẳng server thật, nhớ thêm http://localhost:7456 vào CORS_ORIGINS.
  * Cổng 8080 trên máy đã bị Coolify chiếm nên không chạy server ở localhost.
- * Muốn trỏ sang server khác: localStorage.setItem('tutien_api', 'https://...') trong console trình duyệt
+ * Muốn trỏ sang server khác: localStorage.setItem('tutien_api', 'https://...') trong console trình duyệt.
+ * Chỉ có tác dụng ở preview: bản build bỏ qua để không ai dụ người chơi gửi mật khẩu sang server lạ
  */
 function apiBase(): string {
-    return sys.localStorage.getItem('tutien_api') || PROD_API;
+    return (DEV && sys.localStorage.getItem('tutien_api')) || PROD_API;
 }
 
 function readJson<T>(key: string): T | null {
@@ -245,6 +247,12 @@ export class Net {
             if (id) sys.localStorage.setItem(RUN_ID_KEY, id); else sys.localStorage.removeItem(RUN_ID_KEY);
             return id;
         });
+    }
+
+    /** mốc giữa ván để máy chủ kiểm nhịp chơi; lỗi mạng thì bỏ qua, máy chủ cho lỡ vài mốc */
+    static checkpoint(time: number, kills: number) {
+        const p = Net.runStart;
+        if (p) p.then((id) => { if (id) Net.req('POST', '/runs/' + id + '/cp', { time, kills }); });
     }
 
     static async finishRun(stats: { time: number; level: number; kills: number; realmName: string; ascended: boolean }): Promise<{ best: boolean; rank: number } | null> {

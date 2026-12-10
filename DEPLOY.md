@@ -611,3 +611,20 @@ Luồng cập nhật:
 sửa server → git push main ─► GitHub ─webhook─► coolify.example.com/webhooks/ ─► Coolify build server
 sửa game   → Cocos Build → deploy-web.sh → push web-dist ─webhook─► Coolify build web
 ```
+
+## Xử lý người gian lận
+
+Mở Postgres trong Coolify (tab Terminal của database, gõ `psql -U postgres`), rồi:
+
+```sql
+-- xem top ván đáng ngờ: sống lâu mà ít quái, hoặc quá nhiều quái mỗi giây
+select u.id, u.username, r.time_sec, r.level, r.kills, r.kills / nullif(r.time_sec, 0) as kps
+from runs r join users u on u.id = r.user_id where r.finished_at is not null order by r.time_sec desc limit 30;
+
+update users set banned = true where username_lower = 'ten_nguoi_choi';   -- ẩn khỏi Thiên Bảng
+update users set banned = false where username_lower = 'ten_nguoi_choi';  -- bỏ ban
+delete from runs where user_id = 123;                                      -- xoá hết ván của một người
+update users set tokens_valid_after = now() where username_lower = 'ten_nguoi_choi';  -- đăng xuất mọi máy, khi tài khoản bị lộ
+```
+
+Thiên Bảng cache 15 giây nên sau khi ban có thể phải chờ một chút. Log server có dòng `implausible run` hoặc `run without checkpoints` khi ai đó nộp kết quả không hợp lý.

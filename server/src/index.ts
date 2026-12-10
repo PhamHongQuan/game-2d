@@ -7,6 +7,11 @@ import { handleUpgrade, closeWs } from './ws.ts';
 
 await migrate();
 
+// ván bắt đầu mà không bao giờ nộp: dọn sau 7 ngày, đủ lâu cho ván lưu dở rồi chơi tiếp
+setInterval(() => {
+    sql`delete from runs where finished_at is null and started_at < now() - interval '7 days'`.catch((e) => console.error('cleanup runs', e));
+}, 3600_000).unref();
+
 const server = createServer(async (req, res) => {
     try {
         if (cors(req, res)) return;

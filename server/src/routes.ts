@@ -10,6 +10,10 @@ type Handler = (req: IncomingMessage, res: ServerResponse, params: string[]) => 
 const SAVE_LIMIT = 256 * 1024;
 const MAX_RUN_SEC = 4 * 3600;
 const USERNAME = /^[\p{L}\p{N}_]{3,20}$/u;
+/** trùng REALMS trong game, cảnh giới = floor((cấp - 1) / 5), tối đa Độ Kiếp */
+const REALM_NAMES = ['Luyện Khí', 'Trúc Cơ', 'Kim Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa', 'Độ Kiếp'];
+// ponytail: chặn số liệu sửa tay lộ liễu, chưa chặn được bản game bị sửa; muốn chặn thì gửi mốc định kỳ qua ws
+const MAX_KILLS_PER_SEC = 60;
 
 const registerLimit = limiter(5, 600);
 const loginLimit = limiter(10, 60);
@@ -17,6 +21,9 @@ const loginLimit = limiter(10, 60);
 const loginFailLimit = limiter(20, 900);
 const saveLimit = limiter(30, 60);
 const runLimit = limiter(6, 60);
+const cpLimit = limiter(10, 60);
+/** client gửi mốc mỗi 30 giây trong ván; ván dài hơn mức này phải có mốc gần cuối, cho lỡ 2 lần vì rớt mạng */
+const CP_GAP = 90;
 
 /** cùng công thức với weekIndex() trong game (tuần bắt đầu thứ Hai) */
 function weekNow(): number {
@@ -65,7 +72,7 @@ const login: Handler = async (req, res) => {
 };
 
 const me: Handler = async (req, res) => {
-    const a = requireAuth(req);
+    const a = await requireAuth(req);
     const rows = await sql<{ username: string; created_at: Date }[]>`select username, created_at from users where id = ${a.sub}`;
     if (!rows.length) throw new HttpError(401, 'unauthorized');
     send(res, 200, { id: a.sub, name: rows[0].username, createdAt: rows[0].created_at });
@@ -77,7 +84,7 @@ function saveOut(r: SaveRow | undefined) {
 }
 
 const getSave: Handler = async (req, res) => {
-    const a = requireAuth(req);
+    const a = await requireAuth(req);
     const rows = await sql<SaveRow[]>`select data, version, updated_at from saves where user_id = ${a.sub}`;
     send(res, 200, saveOut(rows[0]));
 };
@@ -88,7 +95,7 @@ const getSave: Handler = async (req, res) => {
  * force: true ghi đè bất kể version, dùng khi người chơi chọn giữ dữ liệu trên máy này.
  */
 const putSave: Handler = async (req, res) => {
-    const a = requireAuth(req);
+    const a = await requireAuth(req);
     saveLimit('s:' + a.sub);
     const b = await readJson(req, SAVE_LIMIT);
     if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) throw new HttpError(400, 'bad_data');
@@ -118,7 +125,7 @@ const putSave: Handler = async (req, res) => {
 };
 
 const startRun: Handler = async (req, res) => {
-    const a = requireAuth(req);
+    const a = await requireAuth(req);
     runLimit('r:' + a.sub);
     const b = await readJson(req);
     const charId = str(b.charId, 1, 40, 'bad_char');
@@ -139,7 +146,7 @@ const startRun: Handler = async (req, res) => {
  * kể từ lúc bắt đầu ván, và mỗi ván chỉ nộp một lần.
  */
 const finishRun: Handler = async (req, res, params) => {
-    const a = requireAuth(req);
+    const a = await requireAuth(req);
     const id = params[0];
     const b = await readJson(req);
     const time = num(b.time, 0, MAX_RUN_SEC, 'bad_time');
@@ -147,12 +154,24 @@ const finishRun: Handler = async (req, res, params) => {
     const kills = Math.floor(num(b.kills, 0, 1e7, 'bad_kills'));
     const realmName = str(b.realmName, 0, 40, 'bad_realm');
     const ascended = b.ascended === true;
-    const rows = await sql<{ weekly_week: number | null; char_id: string; elapsed: number }[]>`
-        select weekly_week, char_id, extract(epoch from now() - started_at)::float8 as elapsed
-        from runs where id = ${id} and user_id = ${a.sub} and finished_at is null`;
+    const realm = Math.min(REALM_NAMES.length - 1, Math.floor((level - 1) / 5));
+    if (realmName !== REALM_NAMES[realm] || kills > 50 + time * MAX_KILLS_PER_SEC || (ascended && realm < REALM_NAMES.length - 1)) {
+        console.warn('implausible run', a.sub, id, { time, level, kills, realmName, ascended });
+        throw new HttpError(400, 'implausible');
+    }
+    const rows = await sql<{ weekly_week: number | null; char_id: string; elapsed: number; banned: boolean; cp_time: number | null; since_cp: number | null }[]>`
+        select r.weekly_week, r.char_id, extract(epoch from now() - r.started_at)::float8 as elapsed, u.banned,
+            r.cp_time, extract(epoch from now() - r.cp_at)::float8 as since_cp
+        from runs r join users u on u.id = r.user_id
+        where r.id = ${id} and r.user_id = ${a.sub} and r.finished_at is null`;
     if (!rows.length) throw new HttpError(404, 'run_not_found');
     const r = rows[0];
     if (time > r.elapsed + 30) throw new HttpError(400, 'time_mismatch');
+    // ván dài phải có mốc gần cuối, và đoạn từ mốc đến lúc nộp không dài hơn thời gian thật đã trôi
+    if (time > CP_GAP && (r.cp_time === null || r.since_cp === null || time - r.cp_time > CP_GAP || time - r.cp_time > r.since_cp + 10)) {
+        console.warn('run without checkpoints', a.sub, id, { time, cp: r.cp_time, since: r.since_cp });
+        throw new HttpError(400, 'checkpoint_missing');
+    }
     const prev = await sql<{ best: number | null }[]>`
         select max(time_sec) as best from runs
         where user_id = ${a.sub} and finished_at is not null and ${weekIs(r.weekly_week)}`;
@@ -163,17 +182,36 @@ const finishRun: Handler = async (req, res, params) => {
     if (!upd.length) throw new HttpError(404, 'run_not_found');
     const best = prev[0].best === null || time > prev[0].best;
     const rank = await rankOf(time, r.weekly_week, a.sub);
-    if (best) {
+    if (best && !r.banned) {
         boardCache.clear();
         broadcast({ t: 'lb', board: r.weekly_week === null ? 'all' : 'weekly', name: a.name, charId: r.char_id, time, rank });
     }
     send(res, 200, { best, rank });
 };
 
+/**
+ * Mốc giữa ván: thời gian trong game giữa hai mốc không được dài hơn thời gian thật, và số quái tăng hợp lý.
+ * Mốc sai bị bỏ qua, không làm hỏng ván: game lưu dở rồi chơi tiếp có thể lùi về trước mốc cũ.
+ */
+const checkpoint: Handler = async (req, res, params) => {
+    const a = await requireAuth(req);
+    cpLimit('c:' + a.sub);
+    const b = await readJson(req);
+    const time = num(b.time, 0, MAX_RUN_SEC, 'bad_time');
+    const kills = Math.floor(num(b.kills, 0, 1e7, 'bad_kills'));
+    const upd = await sql`
+        update runs set cp_time = ${time}, cp_kills = ${kills}, cp_at = now()
+        where id = ${params[0]} and user_id = ${a.sub} and finished_at is null
+            and ${time} - coalesce(cp_time, 0) <= extract(epoch from now() - coalesce(cp_at, started_at)) + 10
+            and ${kills} - coalesce(cp_kills, 0) <= 50 + greatest(0, ${time} - coalesce(cp_time, 0)) * ${MAX_KILLS_PER_SEC}
+        returning id`;
+    send(res, upd.length ? 200 : 409, { ok: upd.length > 0 });
+};
+
 /** hạng = số người có ván sống lâu hơn + 1; chỉ quét các ván > time trên index runs_board */
 async function rankOf(time: number, week: number | null, userId: number, charId = ''): Promise<number> {
     const rows = await sql<{ n: number }[]>`
-        select count(distinct user_id)::int as n from runs
+        select count(distinct user_id)::int as n from runs r join users u on u.id = r.user_id and not u.banned
         where finished_at is not null and ${weekIs(week)} and time_sec > ${time} and user_id <> ${userId}
             ${charId ? sql`and char_id = ${charId}` : sql``}`;
     return rows[0].n + 1;
@@ -196,7 +234,7 @@ const leaderboard: Handler = async (req, res) => {
         const rows = await sql<BoardRow[]>`
             select * from (
                 select distinct on (r.user_id) r.user_id, u.username, r.char_id, r.time_sec, r.level, r.realm_name, r.kills, r.finished_at
-                from runs r join users u on u.id = r.user_id
+                from runs r join users u on u.id = r.user_id and not u.banned
                 where r.finished_at is not null and ${weekIs(week)}
                     ${charId ? sql`and r.char_id = ${charId}` : sql``}
                 order by r.user_id, r.time_sec desc, r.finished_at asc
@@ -211,7 +249,7 @@ const leaderboard: Handler = async (req, res) => {
     }));
     // người đang đăng nhập: kèm hạng của chính mình dù không nằm trong top
     let mine: { rank: number; time: number } | null = null;
-    const a = authOf(req);
+    const a = await authOf(req);
     if (a) {
         const b = await sql<{ best: number | null }[]>`
             select max(time_sec) as best from runs
@@ -239,6 +277,7 @@ const routes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'PUT', path: /^\/save$/, fn: putSave },
     { method: 'POST', path: /^\/runs$/, fn: startRun },
     { method: 'POST', path: /^\/runs\/([0-9a-f-]{36})\/finish$/, fn: finishRun },
+    { method: 'POST', path: /^\/runs\/([0-9a-f-]{36})\/cp$/, fn: checkpoint },
     { method: 'GET', path: /^\/leaderboard$/, fn: leaderboard },
 ];
 

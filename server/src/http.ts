@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
-import { verifyToken } from './auth.ts';
+import { verifyToken, tokenValid } from './auth.ts';
 import type { TokenPayload } from './auth.ts';
 
 export class HttpError extends Error {
@@ -66,14 +66,15 @@ export function cors(req: IncomingMessage, res: ServerResponse): boolean {
     return false;
 }
 
-export function authOf(req: IncomingMessage): TokenPayload | null {
+export async function authOf(req: IncomingMessage): Promise<TokenPayload | null> {
     const h = req.headers.authorization;
     if (!h || !h.startsWith('Bearer ')) return null;
-    return verifyToken(h.slice(7));
+    const p = verifyToken(h.slice(7));
+    return p && (await tokenValid(p)) ? p : null;
 }
 
-export function requireAuth(req: IncomingMessage): TokenPayload {
-    const u = authOf(req);
+export async function requireAuth(req: IncomingMessage): Promise<TokenPayload> {
+    const u = await authOf(req);
     if (!u) throw new HttpError(401, 'unauthorized');
     return u;
 }

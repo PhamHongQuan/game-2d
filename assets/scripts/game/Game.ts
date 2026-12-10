@@ -29,6 +29,7 @@ import { HudMethods } from './GameHud';
 import { CardMethods } from './GameCards';
 import { SaveMethods } from './GameSave';
 import { FlowMethods } from './GameFlow';
+import { Net } from '../core/Net';
 
 export type { StoryId } from './GameShared';
 
@@ -39,6 +40,8 @@ export type ExitAction = 'menu' | 'retry';
 export class Game implements GameApi, CharHost {
     // ---- GameApi ----
     time = 0;
+    /** thời gian trong game của mốc Thiên Bảng kế tiếp; 0 để ván chơi tiếp gửi ngay */
+    cpNext = 0;
     px = 0;
     py = 0;
     stats: PlayerStats = null as any;
@@ -397,6 +400,7 @@ export class Game implements GameApi, CharHost {
         if (this.state !== 'play') return;
 
         this.time += dt;
+        if (this.time >= this.cpNext && !this.dev) { this.cpNext = this.time + 30; Net.checkpoint(this.time, this.kills); }
         this.checkPerf(rawDt);
         this.updatePlayer(dt);
         this.rebuildGrid();
