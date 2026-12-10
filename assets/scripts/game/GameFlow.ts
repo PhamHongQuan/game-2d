@@ -296,6 +296,7 @@ export const FlowMethods = {
         if (this.state === 'over') return;
         const quit = kind === 'quit', ascend = kind === 'ascend';
         this.state = 'over';
+        Net.idle();
         Save.clearRun(); // ván đã kết thúc -> không còn gì để chơi tiếp
         Audio.playMusic('');
         Audio.play(ascend ? 'breakthrough' : 'gameover');

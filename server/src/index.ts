@@ -3,13 +3,15 @@ import { config } from './config.ts';
 import { sql, migrate } from './db.ts';
 import { HttpError, send, cors } from './http.ts';
 import { route } from './routes.ts';
-import { handleUpgrade, closeWs } from './ws.ts';
+import { handleUpgrade, closeWs, loadChat } from './ws.ts';
 
 await migrate();
+await loadChat();
 
-// ván bắt đầu mà không bao giờ nộp: dọn sau 7 ngày, đủ lâu cho ván lưu dở rồi chơi tiếp
+// ván bắt đầu mà không bao giờ nộp: dọn sau 7 ngày, đủ lâu cho ván lưu dở rồi chơi tiếp; chat giữ 30 ngày để kiểm duyệt
 setInterval(() => {
     sql`delete from runs where finished_at is null and started_at < now() - interval '7 days'`.catch((e) => console.error('cleanup runs', e));
+    sql`delete from chat where at < now() - interval '30 days'`.catch((e) => console.error('cleanup chat', e));
 }, 3600_000).unref();
 
 const server = createServer(async (req, res) => {

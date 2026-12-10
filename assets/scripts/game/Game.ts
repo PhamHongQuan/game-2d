@@ -400,7 +400,11 @@ export class Game implements GameApi, CharHost {
         if (this.state !== 'play') return;
 
         this.time += dt;
-        if (this.time >= this.cpNext && !this.dev) { this.cpNext = this.time + 30; Net.checkpoint(this.time, this.kills); }
+        if (this.time >= this.cpNext && !this.dev) {
+            this.cpNext = this.time + 30;
+            Net.checkpoint(this.time, this.kills);
+            Net.setStatus(this.char.id, this.realm, true);
+        }
         this.checkPerf(rawDt);
         this.updatePlayer(dt);
         this.rebuildGrid();

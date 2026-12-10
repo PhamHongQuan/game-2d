@@ -43,7 +43,7 @@ assets/scripts/
   game/World.ts Obstacles.ts Ambient.ts            map gen, obstacles, ambience
   ui/PreviewScreen.ts   Luyện Công Trường (training ground): skill and realm preview
   ui/PreviewUlt.ts      PreviewHost: training ground posing as Game to run real character ults
-  ui/OnlineScreen.ts    account panel, save conflict dialog, Thiên Bảng leaderboard
+  ui/OnlineScreen.ts    account panel, save conflict dialog, Thiên Bảng leaderboard, Đạo Hữu: world chat + online list
   ui/                   SelectScreen, CodexScreen, DexScreen, LoadingScreen
 server/                 backend, Node 24 runs .ts directly, Postgres; own package.json + Dockerfile. See DEPLOY.md
 web/                    Dockerfile + nginx.conf for the Cocos web build; tools/deploy-web.sh pushes to branch web-dist

@@ -625,6 +625,11 @@ update users set banned = true where username_lower = 'ten_nguoi_choi';   -- ẩ
 update users set banned = false where username_lower = 'ten_nguoi_choi';  -- bỏ ban
 delete from runs where user_id = 123;                                      -- xoá hết ván của một người
 update users set tokens_valid_after = now() where username_lower = 'ten_nguoi_choi';  -- đăng xuất mọi máy, khi tài khoản bị lộ
+
+-- chat thế giới: xem tin gần đây, cấm chat 1 ngày, bỏ cấm
+select u.username, c.text, c.at from chat c join users u on u.id = c.user_id order by c.at desc limit 50;
+update users set muted_until = now() + interval '1 day' where username_lower = 'ten_nguoi_choi';
+update users set muted_until = null where username_lower = 'ten_nguoi_choi';
 ```
 
 Thiên Bảng cache 15 giây nên sau khi ban có thể phải chờ một chút. Log server có dòng `implausible run` hoặc `run without checkpoints` khi ai đó nộp kết quả không hợp lý.

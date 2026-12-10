@@ -15,7 +15,7 @@ import { getCharacter, isCharacterUnlocked } from '../data/Characters';
 import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
 import { Net } from '../core/Net';
-import { showAccount, showBoard, showConflict } from './OnlineScreen';
+import { showAccount, showBoard, showConflict, showSocial } from './OnlineScreen';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
 
@@ -135,6 +135,7 @@ export class SelectScreen {
         this.h = h;
         this.portrait = h > w;
         this.root = mkNode('SelectScreen', parent, 0, 0, w, h);
+        Net.idle();
         this.bg = new SceneryBg(this.root, w, h);
         this.motesG = mkGfx('Motes', this.root);
         // dữ liệu vừa tải từ máy chủ thì dựng lại màn hình cho đúng vàng, nhân vật đã mở
@@ -178,6 +179,7 @@ export class SelectScreen {
         const yRow = top - big - gp - u - gp - u / 2;
         this.tileP(cx - (u + gp) / 2, yRow, u, u, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 15, false);
         this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 15, false);
+        this.socialButton(cx, yRow - u / 2 - gp - 22, big, 44, 16);
 
         // có ván đang chơi dở (đóng trình duyệt giữa chừng) -> hỏi chơi tiếp
         const run = Save.loadRun();
@@ -203,7 +205,8 @@ export class SelectScreen {
         mkButton(this.root, '>', cardHalfW + 30, this.cardY, 40, 80, '#2a3448', () => this.showChar(this.charIdx + 1, onStart), 22);
         this.showChar(0, onStart);
         // nút mở bảng thành tích, nằm giữa tiêu đề và thẻ nhân vật
-        mkButton(this.root, 'THÀNH TÍCH', 0, h / 2 - 150, 150, 34, '#3a4466', () => this.showRecords(), 14);
+        mkButton(this.root, 'THÀNH TÍCH', -80, h / 2 - 150, 150, 34, '#3a4466', () => this.showRecords(), 14);
+        this.socialButton(80, h / 2 - 150, 150, 34, 14);
 
         // các ô tính năng: thử thách tuần một hàng lớn, ba ô nhỏ bên dưới
         // ô nằm sát đáy màn hình: hàng nhỏ (bxh, shop, tàng kinh) ở dưới cùng, thử thách tuần ngay trên
@@ -214,6 +217,15 @@ export class SelectScreen {
         this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => showBoard(this.root, this.w, this.h), iconPic('icon_board', drawPodium), 52, 14, false);
         this.tileP(0, y2, sw, sh, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 14, false);
         this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 14, false);
+    }
+
+    /** nút mở chat và danh sách online, kèm số người đang online */
+    private socialButton(x: number, y: number, w: number, h: number, fs: number) {
+        const b = mkButton(this.root, 'ĐẠO HỮU', x, y, w, h, '#2f4a5e', () => showSocial(this.root, this.w, this.h), fs);
+        const l = b.getComponentInChildren(Label);
+        const upd = () => { if (l && l.isValid) setText(l, Net.online > 0 ? 'ĐẠO HỮU · ' + Net.online : 'ĐẠO HỮU'); };
+        upd();
+        this.netOff.push(Net.on('online', upd));
     }
 
     /** ô kiểu Windows Phone: màu đặc, icon góc trên trái, tiêu đề (và dòng phụ) góc dưới trái */

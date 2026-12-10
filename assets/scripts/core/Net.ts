@@ -17,9 +17,22 @@ export interface Res<T> { ok: boolean; status: number; data: T | null; error: st
 /** bản save trên server khác bản trên máy: người chơi chọn giữ bên nào */
 export interface Conflict { server: CloudSave }
 /** load: dữ liệu trên máy vừa bị thay bằng bản từ máy chủ, giao diện nên dựng lại */
-type NetEvent = 'auth' | 'save' | 'load' | 'conflict' | 'online' | 'record';
+type NetEvent = 'auth' | 'save' | 'load' | 'conflict' | 'online' | 'record' | 'chat' | 'who';
 
-interface WsMsg { t?: string; online?: number; n?: number; name?: string; time?: number; rank?: number; board?: string }
+/** một dòng chat; sys là dòng báo của hệ thống như bị cấm chat, gửi quá nhanh */
+export interface ChatLine { name: string; text: string; at: number; sys?: boolean }
+export interface WhoRow { name: string; char: string; realm: number; playing: boolean }
+
+interface WsMsg {
+    t?: string; online?: number; n?: number; name?: string; time?: number; rank?: number; board?: string;
+    text?: string; at?: number; items?: ChatLine[]; code?: string; list?: WhoRow[]; guests?: number;
+}
+
+const CHAT_ERRORS: { [code: string]: string } = {
+    login: 'Đăng nhập để trò chuyện',
+    slow: 'Gửi chậm lại một chút',
+    muted: 'Đạo hữu đang bị cấm trò chuyện',
+};
 interface SyncState { uid: number; version: number; dirty: boolean }
 
 /**
@@ -55,6 +68,11 @@ export class Net {
     static googleError = '';
     /** đang đổi mã Google lấy token sau khi Google chuyển về trang */
     static googlePending = false;
+    /** chat thế giới, tối đa 50 dòng gần nhất */
+    static chatLog: ChatLine[] = [];
+    /** danh sách đạo hữu online lần hỏi gần nhất */
+    static whoList: WhoRow[] = [];
+    static whoGuests = 0;
 
     private static sync: SyncState = { uid: 0, version: 0, dirty: false };
     private static pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,6 +80,9 @@ export class Net {
     private static ws: WebSocket | null = null;
     private static wsRetry = 1;
     private static runStart: Promise<string | null> | null = null;
+    /** trạng thái gửi cho người khác xem; gửi lại mỗi lần kết nối lại */
+    private static myStatus: { char: string; realm: number; playing: boolean } | null = null;
+    private static wsReady = false;
     private static listeners: { ev: NetEvent; fn: () => void }[] = [];
 
     static init() {
@@ -275,6 +296,7 @@ export class Net {
         if (typeof WebSocket === 'undefined') return;
         const ws = new WebSocket(apiBase().replace(/^http/, 'ws') + '/ws');
         Net.ws = ws;
+        Net.wsReady = false;
         ws.onopen = () => {
             Net.wsRetry = 1;
             ws.send(JSON.stringify({ t: 'auth', token: Net.token || null }));
@@ -283,15 +305,56 @@ export class Net {
             let m: WsMsg;
             try { m = JSON.parse(e.data); } catch (err) { return; }
             if (m.t === 'hello' || m.t === 'online') { Net.online = (m.t === 'hello' ? m.online : m.n) || 0; Net.emit('online'); }
+            if (m.t === 'hello') { Net.wsReady = true; if (Net.myStatus) Net.wsSend({ t: 'status', ...Net.myStatus }); }
+            else if (m.t === 'chat_hist') { Net.chatLog = (m.items || []).slice(-50); Net.emit('chat'); }
+            else if (m.t === 'chat') Net.addChat({ name: m.name || '', text: m.text || '', at: m.at || Date.now() });
+            else if (m.t === 'chat_err') Net.addChat({ name: '', text: CHAT_ERRORS[m.code || ''] || 'Không gửi được tin', at: Date.now(), sys: true });
+            else if (m.t === 'who') { Net.whoList = m.list || []; Net.whoGuests = m.guests || 0; Net.emit('who'); }
             else if (m.t === 'lb') { Net.lastRecord = { name: m.name || '', time: m.time || 0, rank: m.rank || 0, board: m.board || '' }; Net.emit('record'); }
         };
         ws.onclose = () => {
             if (Net.ws !== ws) return;
             Net.ws = null;
+            Net.wsReady = false;
             // mất kết nối: thử lại, chờ lâu dần tới tối đa 60 giây
             setTimeout(() => { if (!Net.ws) Net.connectWs(); }, Net.wsRetry * 1000);
             Net.wsRetry = Math.min(60, Net.wsRetry * 2);
         };
+    }
+
+    private static wsSend(msg: object): boolean {
+        if (!Net.ws || !Net.wsReady || Net.ws.readyState !== WebSocket.OPEN) return false;
+        Net.ws.send(JSON.stringify(msg));
+        return true;
+    }
+
+    private static addChat(l: ChatLine) {
+        Net.chatLog.push(l);
+        if (Net.chatLog.length > 50) Net.chatLog.shift();
+        Net.emit('chat');
+    }
+
+    /** gửi chat thế giới; mất kết nối thì báo ngay trong khung chat */
+    static chat(text: string) {
+        if (!Net.wsSend({ t: 'chat', text })) Net.addChat({ name: '', text: 'Mất kết nối máy chủ, thử lại sau', at: Date.now(), sys: true });
+    }
+
+    /** nhân vật, cảnh giới và đang chơi hay ở sảnh, để người khác thấy trong danh sách online. Chỉ gửi khi đổi */
+    static setStatus(char: string, realm: number, playing: boolean) {
+        const st = Net.myStatus;
+        if (st && st.char === char && st.realm === realm && st.playing === playing) return;
+        Net.myStatus = { char, realm, playing };
+        Net.wsSend({ t: 'status', ...Net.myStatus });
+    }
+
+    /** về sảnh hoặc hết ván: giữ nhân vật, cảnh giới cũ, chỉ tắt cờ đang chơi */
+    static idle() {
+        const st = Net.myStatus;
+        if (st && st.playing) Net.setStatus(st.char, st.realm, false);
+    }
+
+    static who() {
+        Net.wsSend({ t: 'who' });
     }
 
     private static reconnectWs() {

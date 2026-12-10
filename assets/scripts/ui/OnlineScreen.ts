@@ -1,10 +1,11 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, fontPx, uiFont, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE } from '../core/UI';
 import { Net } from '../core/Net';
 import type { Board } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
 import type { SaveData } from '../core/Save';
 import { getCharacter } from '../data/Characters';
+import { REALMS } from '../data/Realms';
 import { Sprites } from '../game/Sprites';
 
 const ERRORS: { [code: string]: string } = {
@@ -222,7 +223,8 @@ export function showBoard(parent: Node, w: number, h: number) {
     const offs = [Net.on('online', showOnline)];
 
     const list = mkNode('List', ov);
-    const rowH = P ? 34 : 36, top = ph / 2 - 130, maxRows = Math.max(3, Math.floor((top - (-ph / 2 + 120)) / rowH) + 1);
+    // tiêu đề cột nằm ở top + rowH - 6, phải thấp hơn đáy hai nút tab ở ph / 2 - 105
+    const rowH = P ? 34 : 36, top = ph / 2 - 156, maxRows = Math.max(3, Math.floor((top - (-ph / 2 + 120)) / rowH) + 1);
     let weekly = false;
     const tabs: Node[] = [];
     const load = () => {
@@ -273,4 +275,107 @@ function fill(list: Node, b: Board, pw: number, P: boolean, top: number, rowH: n
     const foot = b.mine ? 'Hạng của đạo hữu: ' + b.mine.rank + ' · ' + fmtTime(b.mine.time)
         : Net.user ? 'Đạo hữu chưa có ván nào trên bảng này' : 'Đăng nhập trong Cài đặt để ghi danh Thiên Bảng';
     mkLabel(list, foot, fs, hex('#8fd0ff'), 0, -ph / 2 + 84, { bold: true, width: pw - 40, align: 'center' });
+}
+
+/** Đạo hữu: chat thế giới và danh sách người đang online */
+export function showSocial(parent: Node, w: number, h: number) {
+    const P = h > w;
+    const ov = overlay(parent, 'Social', w, h);
+    const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
+    panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
+    mkLabel(ov, 'ĐẠO HỮU', P ? 24 : 32, hex('#ffd76a'), 0, ph / 2 - 40, { bold: true, outline: true });
+    const body = mkNode('Body', ov);
+    const offs: (() => void)[] = [];
+    const tabs: Node[] = [];
+    let cur = 0;
+    const open = (i: number) => {
+        cur = i;
+        for (const o of offs) o();
+        offs.length = 0;
+        body.destroyAllChildren();
+        for (const t of tabs) t.destroy();
+        tab(0, 'TRÒ CHUYỆN');
+        tab(1, 'ĐANG ONLINE');
+        if (i === 0) chatTab(body, pw, ph, P, offs);
+        else whoTab(body, pw, ph, P, offs);
+    };
+    const tab = (i: number, text: string) => {
+        const tw = Math.min(200, (pw - 60) / 2);
+        tabs[i] = mkButton(ov, text, (i === 0 ? -1 : 1) * (tw / 2 + 6), ph / 2 - 86, tw, 38, cur === i ? '#3a4a78' : '#232a3c', () => open(i), P ? 14 : 16);
+    };
+    open(0);
+    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, '#3a4466', () => { for (const o of offs) o(); ov.destroy(); }, P ? 16 : 18);
+}
+
+function chatTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => void)[]) {
+    const fs = P ? 13 : 16, x0 = -pw / 2 + 24, lw = pw - 48;
+    const inputY = -ph / 2 + 98, top = ph / 2 - 116, bottom = inputY + 34;
+    const lines = mkNode('Lines', body);
+    // vẽ từ tin mới nhất ở dưới lên, hết chỗ thì dừng
+    const draw = () => {
+        if (!lines.isValid) return;
+        lines.destroyAllChildren();
+        const me = Net.user ? Net.user.name : '';
+        let y = bottom;
+        for (let i = Net.chatLog.length - 1; i >= 0; i--) {
+            const l = Net.chatLog[i];
+            const c = l.sys ? rgba(150, 160, 185) : l.name === me ? hex('#8fd0ff') : WHITE;
+            const lab = mkLabel(lines, l.sys ? l.text : l.name + ': ' + l.text, fs, c, x0, y, { anchorX: 0, anchorY: 0, width: lw });
+            const lh = labelHeight(lab);
+            if (y + lh > top) { lab.node.destroy(); break; }
+            y += lh + 6;
+        }
+        if (!Net.chatLog.length) mkLabel(lines, 'Chưa có ai lên tiếng. Chào các đạo hữu một câu.', fs, rgba(150, 160, 185), 0, (top + bottom) / 2, { width: lw, align: 'center' });
+    };
+    offs.push(Net.on('chat', draw));
+    draw();
+    if (!Net.user) {
+        mkLabel(body, 'Đăng nhập trong Cài đặt để trò chuyện', fs, hex('#8fd0ff'), 0, inputY, { width: lw, align: 'center' });
+        return;
+    }
+    const bw = 100, iw = lw - bw - 10;
+    const eb = mkInput(body, x0 + iw / 2, inputY, iw, 44, 'Nhắn với các đạo hữu', false, P ? 15 : 17);
+    eb.maxLength = 120;
+    const send = () => {
+        const t = eb.string.trim();
+        if (!t) return;
+        Net.chat(t);
+        eb.string = '';
+    };
+    eb.node.on(EditBox.EventType.EDITING_RETURN, send);
+    mkButton(body, 'Gửi', pw / 2 - 24 - bw / 2, inputY, bw, 44, '#2f6b4a', send, P ? 15 : 17);
+}
+
+function whoTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => void)[]) {
+    const fs = P ? 13 : 16, x0 = -pw / 2 + 24, x1 = pw / 2 - 24, rowH = P ? 32 : 36;
+    const top = ph / 2 - 156, minY = -ph / 2 + 120;
+    const maxRows = Math.max(3, Math.floor((top - minY) / rowH) + 1);
+    const cols = P ? [x0, x0 + 180, x1] : [x0, x0 + 250, x0 + 430, x1];
+    const head = P ? ['Đạo hiệu', 'Cảnh giới', 'Đang'] : ['Đạo hiệu', 'Nhân vật', 'Cảnh giới', 'Đang'];
+    head.forEach((t, i) => mkLabel(body, t, fs - 1, rgba(150, 160, 185), cols[i], top + rowH - 6, { anchorX: i === head.length - 1 ? 1 : 0 }));
+    const list = mkNode('List', body);
+    const info = mkLabel(body, Net.online > 0 ? 'Đang tải...' : 'Chưa kết nối được máy chủ', fs, rgba(180, 190, 210), 0, 0);
+    const draw = () => {
+        if (!list.isValid) return;
+        list.destroyAllChildren();
+        info.node.active = false;
+        const me = Net.user ? Net.user.name : '';
+        Net.whoList.slice(0, maxRows).forEach((r, i) => {
+            const y = top - i * rowH;
+            const c = r.name === me ? hex('#8fd0ff') : r.playing ? WHITE : rgba(190, 200, 220);
+            const ch = getCharacter(r.char);
+            const realm = r.char ? REALMS[Math.min(REALMS.length - 1, r.realm)].name : '';
+            const doing = r.playing ? 'Đang luyện' : 'Ở sảnh';
+            const vals = P ? [r.name, realm, doing] : [r.name, ch ? ch.name : '', realm, doing];
+            vals.forEach((t, j) => mkLabel(list, t, fs, c, cols[j], y, { anchorX: j === vals.length - 1 ? 1 : 0 }));
+        });
+        const more = Net.whoList.length - maxRows;
+        const foot = Net.whoList.length + ' đạo hữu' + (Net.whoGuests ? ' và ' + Net.whoGuests + ' khách' : '') + ' đang online'
+            + (more > 0 ? ', ' + more + ' người không hiện hết' : '');
+        mkLabel(list, foot, fs, hex('#8fd0ff'), 0, -ph / 2 + 84, { bold: true, width: pw - 40, align: 'center' });
+    };
+    offs.push(Net.on('who', draw));
+    Net.who();
+    const timer = setInterval(() => { if (list.isValid) Net.who(); else clearInterval(timer); }, 10000);
+    offs.push(() => clearInterval(timer));
 }
