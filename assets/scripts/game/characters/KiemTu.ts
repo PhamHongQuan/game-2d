@@ -12,7 +12,7 @@ import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character'
 // Kiếm Đạo: điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
 const KIEM_DAO_NAMES = ['', 'Kiếm Khí', 'Kiếm Ý', 'Kiếm Thế', 'Kiếm Tâm', 'Nhân Kiếm Hợp Nhất'];
 const KIEM_DAO_AT = [25, 70, 140, 260, 450]; // số quái hạ bằng Phi Kiếm cần để lên tầng 1..5
-const KIEM_DAO_DESC = ['', 'Mọi chiêu kiếm +10% sát thương', 'Mọi chiêu kiếm +10% phạm vi; Phi Kiếm xuyên thêm 1 mục tiêu', 'Trúng liên tiếp tăng sát thương mọi chiêu kiếm, tối đa +15%', 'Hồi chiêu -15%', 'Phi Kiếm kết liễu quái thì tách 2 kiếm ảnh bay sang quái gần đó; Tuyệt Kỹ hồi nhanh hơn 15%'];
+const KIEM_DAO_DESC = ['', 'Mọi chiêu kiếm +10% sát thương', 'Mọi chiêu kiếm +10% phạm vi, Phi Kiếm xuyên thêm 1 mục tiêu', 'Đánh trúng liên tục thì mọi chiêu kiếm mạnh dần, tối đa +15%', 'Hồi chiêu -15%', 'Phi Kiếm giết quái thì tách 2 kiếm ảnh bay sang quái gần đó, Tuyệt Kỹ hồi nhanh hơn 15%'];
 /** màu Phi Kiếm theo tầng Kiếm Đạo: trắng -> lam nhạt -> lam -> kim -> bạch kim rực */
 const SWORD_TINT = [new Color(255, 255, 255, 255), new Color(205, 240, 255, 255), new Color(150, 215, 255, 255), new Color(255, 236, 160, 255), new Color(255, 250, 235, 255), new Color(255, 214, 110, 255)];
 /** độ dài vệt sáng (giây) sau Phi Kiếm theo tầng */
@@ -46,7 +46,7 @@ export class KiemTu extends Character {
         def: {
             id: 'ult_thien_kiem', name: 'Thiên Kiếm Phá Không', short: 'TK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
             desc: [
-                'Tuyệt Kỹ riêng của Kiếm Tu. Thanh Tuyệt Kỹ tự hồi theo thời gian; diệt yêu thú rút ngắn thêm, Yêu Vương góp nhiều hơn nhưng mỗi lượt chỉ giảm tối đa 25%. Đầy thì nhấn Space hoặc nút tròn để thi triển. Vạn kiếm mưa xuống khắp màn hình, rồi cự kiếm giáng vào kẻ địch mạnh nhất, sóng xung kích quét mọi kẻ địch trong tầm nhìn. Bất tử khi đang thi triển.',
+                'Tuyệt Kỹ của Kiếm Tu. Thanh nộ tự đầy theo thời gian, giết yêu thú thì đầy nhanh hơn. Đầy thì nhấn Space hoặc nút tròn. Vạn kiếm mưa xuống khắp màn hình, cự kiếm giáng vào con mạnh nhất, sóng kiếm quét sạch màn hình. Bất tử khi đang thi triển.',
                 'Tầng 1, Kiếm Khí: 90 thanh kiếm rơi',
                 'Tầng 2, Kiếm Ý: 120 thanh kiếm rơi',
                 'Tầng 3, Kiếm Thế: 150 thanh kiếm rơi',
@@ -65,8 +65,8 @@ export class KiemTu extends Character {
     readonly id = 'kiem_tu';
     readonly name = 'Lý Kiếm Phong';
     readonly title = 'Kiếm tu Thanh Vân Kiếm Tông';
-    readonly desc = 'Thiếu niên kiếm tu, thân pháp cân bằng, lấy kiếm ngự địch. Càng tu luyện, kiếm trận càng dày đặc.';
-    readonly build = 'Hướng build: phi kiếm số lượng, kiếm trận cận chiến, lôi kiếm bạo kích';
+    readonly desc = 'Thiếu niên kiếm tu, công thủ cân bằng. Phi kiếm đánh xa, kiếm trận giữ gần.';
+    readonly build = 'Lối chơi: nhiều phi kiếm, kiếm trận cận chiến, lôi kiếm bạo kích';
     readonly price = 0;
     readonly available = true;
     readonly robe = '#e9eef5';
@@ -220,7 +220,7 @@ export class KiemTu extends Character {
         const total = Math.round((this.damageMult() - 1) * 100);
         if (t >= 1) lines.push('• Chiêu kiếm +' + total + '% sát thương');
         if (t >= 2) lines.push('• Chiêu kiếm +10% phạm vi', '• Phi Kiếm xuyên thêm 1 mục tiêu');
-        if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.streak, STREAK_MAX) + '/' + STREAK_MAX + ' (+' + Math.round(Math.min(0.15, 0.03 * this.streak) * 100) + '%)');
+        if (t >= 3) lines.push('• Chuỗi trúng ' + Math.min(this.streak, STREAK_MAX) + '/' + STREAK_MAX + ', +' + Math.round(Math.min(0.15, 0.03 * this.streak) * 100) + '%');
         if (t >= 4) lines.push('• Hồi chiêu -15%');
         if (t >= 5) lines.push('• Kết liễu tách 2 kiếm ảnh', '• Tuyệt Kỹ hồi nhanh hơn 15%');
         return lines;

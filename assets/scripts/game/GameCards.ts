@@ -2,6 +2,7 @@ import { Node, Graphics, Color, Label, UITransform, tween, Vec3 } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
+import { Save } from '../core/Save';
 import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
 import { MAX_ACTIVE, MAX_PASSIVE, Choice, NEW_TAG, SWAP_TAG, CARD_BADGE } from './GameShared';
 import type { Game } from './Game';
@@ -65,7 +66,7 @@ export const CardMethods = {
         const items: Choice[] = [
             { key: 'item:0', title: 'Hồi Nguyên Đan', tag: 'Đan dược', desc: 'Hồi 40% sinh lực.', color: '#ff7a5a', kind: 'item', icon: 'icon_item_heal', apply: () => { this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.4); } },
             { key: 'item:1', title: 'Túi Linh Thạch', tag: 'Tài nguyên', desc: '+15 vàng.', color: '#ffd34d', kind: 'item', icon: 'icon_item_gold', apply: () => { this.goldRun += 15; } },
-            { key: 'item:2', title: 'Tụ Linh Đan', tag: 'Đan dược', desc: 'Tăng vĩnh viễn ' + hpAdd + ' sinh lực tối đa trong ván này.', color: '#6fe39a', kind: 'item', icon: 'icon_item_hp', apply: () => { this.bonusHp += 10; this.recalcStats(); } },
+            { key: 'item:2', title: 'Tụ Linh Đan', tag: 'Đan dược', desc: '+' + hpAdd + ' sinh lực tối đa đến hết ván.', color: '#6fe39a', kind: 'item', icon: 'icon_item_hp', apply: () => { this.bonusHp += 10; this.recalcStats(); } },
         ];
         return items[i] || null;
     },
@@ -203,14 +204,19 @@ export const CardMethods = {
         const hy = P ? cardsTop + 58 : 225, hy2 = P ? cardsTop + 26 : 182, hb = P ? h / 2 - 60 : -300;
         if (this.startPick) {
             mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 (nhấn chuột hoặc phím 1 / 2)', P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 · nhấn chuột hoặc phím 1, 2', P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
         } else if (this.swapMode) {
             mkLabel(ov, 'ĐỔI CHIÊU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Chọn chiêu sẽ bị thay thế', 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'Chọn chiêu muốn bỏ', 18, rgba(220, 225, 240), 0, hy2);
             mkButton(ov, '← Quay lại', 0, hb, 220, 48, '#2a3448', () => this.swapBack(), 18);
         } else {
             mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' (nhấn chuột hoặc phím số · Esc bỏ qua)'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+        }
+        // lần đầu thấy bảng chọn thẻ: nói rõ chiêu tự đánh và thẻ dùng để làm gì
+        if (!this.swapMode && Save.firstTip('cards')) {
+            mkLabel(ov, 'Chiêu tự đánh, chỉ cần chạy né quái. Lên cấp thì chọn 1 thẻ để học chiêu mới hoặc nâng chiêu cũ.',
+                P ? this.fs(12) : 18, hex('#9fe3ff'), 0, P ? hy + 34 : hy + 62, { width: P ? w - 40 : 900, anchorY: 0 });
         }
 
         for (let i = 0; i < n; i++) {
@@ -369,7 +375,7 @@ export const CardMethods = {
 
     replaceOptions(this: Game, def: SkillDef): Choice[] {
         return this.chosenActives().map(sk => ({
-            key: 'repl:' + def.id + ':' + sk.def.id, title: sk.def.name, tag: 'BỊ THAY (cấp ' + sk.level + ')', desc: 'Thay bằng ' + def.name + '.',
+            key: 'repl:' + def.id + ':' + sk.def.id, title: sk.def.name, tag: 'BỊ THAY · cấp ' + sk.level, desc: 'Thay bằng ' + def.name + '.',
             color: sk.def.color, kind: 'active', icon: 'icon_' + sk.def.id,
             apply: () => this.replaceSkill(sk, def.id),
         }));

@@ -41,27 +41,27 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'kiem_vuc', name: 'Kiếm Vực', short: 'KV', kind: 'active', maxLevel: 6, color: '#7fc8ff', chars: KT,
-        desc: ['Mở kiếm vực quanh thân: sát thương liên tục và làm chậm kẻ địch.', '+Phạm vi, +sát thương.', '+Phạm vi, làm chậm mạnh hơn.', '+Phạm vi, +sát thương.', '+Phạm vi, +sát thương.', 'Kiếm vực đại thành: sát thương tăng mạnh.'],
+        desc: ['Mở kiếm vực quanh thân, liên tục gây sát thương và làm chậm kẻ địch.', '+Phạm vi, +sát thương.', '+Phạm vi, làm chậm mạnh hơn.', '+Phạm vi, +sát thương.', '+Phạm vi, +sát thương.', 'Kiếm vực đại thành: sát thương tăng mạnh.'],
         make: (d) => new KiemVuc(d),
     },
     {
         id: 'kiem_ha', name: 'Kiếm Hà Liệt Diễm', short: 'KH', kind: 'active', maxLevel: 6, color: '#ff9a5a', chars: KT,
-        desc: ['Phóng dải kiếm hoả thẳng về phía kẻ địch gần nhất, xuyên qua mọi thứ trên đường.', '+Sát thương, dải kiếm dài hơn.', 'Hồi chiêu nhanh hơn.', '+Sát thương, dải kiếm rộng hơn.', 'Hồi chiêu nhanh hơn, dải kiếm dài hơn.', 'Kiếm hà đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Phóng dải kiếm hoả về phía kẻ địch gần nhất, xuyên qua mọi thứ.', '+Sát thương, dải kiếm dài hơn.', 'Hồi chiêu nhanh hơn.', '+Sát thương, dải kiếm rộng hơn.', 'Hồi chiêu nhanh hơn, dải kiếm dài hơn.', 'Kiếm hà đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new KiemHa(d),
     },
     {
         id: 'huyet_kiem', name: 'Huyết Kiếm Ấn', short: 'HK', kind: 'active', maxLevel: 6, color: '#e0506a', chars: KT,
-        desc: ['Đánh dấu kẻ địch gần nhất: liên tục chịu sát thương và hút máu về người chơi.', '+Sát thương, +hồi máu.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +hồi máu.', 'Thời gian hút máu dài hơn.', 'Huyết kiếm đại thành: hồi máu tăng mạnh.'],
+        desc: ['Đánh dấu kẻ địch gần nhất, liên tục rút máu của nó về mình.', '+Sát thương, +hồi máu.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +hồi máu.', 'Thời gian hút máu dài hơn.', 'Huyết kiếm đại thành: hồi máu tăng mạnh.'],
         make: (d) => new HuyetKiem(d),
     },
     {
         id: 'doan_hon', name: 'Đoạn Hồn Kiếm', short: 'DH', kind: 'active', maxLevel: 6, color: '#c9a0ff', chars: KT,
-        desc: ['Sau 1,2 giây chém kẻ địch có sinh lực cao nhất trong tầm, gây sát thương lớn theo % sinh lực tối đa của nó cộng thêm một lượng cố định. Yêu Vương không chịu quá 18% sinh lực mỗi lần chém.', '+% sát thương.', '+tầm định vị.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Chờ 1,2 giây rồi chém kẻ địch nhiều máu nhất trong tầm. Sát thương tính theo % sinh lực tối đa của nó. Yêu Vương mất tối đa 18% sinh lực mỗi nhát.', '+% sát thương.', '+tầm định vị.', '+% sát thương.', 'Hồi chiêu nhanh hơn.', 'Đoạn hồn đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new DoanHon(d),
     },
     {
         id: 'thoi_khong', name: 'Thời Không Đình Trệ', short: 'TK', kind: 'active', maxLevel: 6, color: '#8fd3ff', chars: KT,
-        desc: ['Khi có từ 3 kẻ địch trở lên quanh người, đóng băng chúng trong thời gian ngắn. Yêu Vương không bị ảnh hưởng.', '+Phạm vi, đóng băng lâu hơn.', 'Hồi chiêu nhanh hơn.', '+Phạm vi, +sát thương.', 'Đóng băng lâu hơn.', 'Thời không đại thành: hồi chiêu nhanh hơn nhiều.'],
+        desc: ['Khi bị 3 kẻ địch trở lên vây quanh, đóng băng chúng một lúc. Không tác dụng lên Yêu Vương.', '+Phạm vi, đóng băng lâu hơn.', 'Hồi chiêu nhanh hơn.', '+Phạm vi, +sát thương.', 'Đóng băng lâu hơn.', 'Thời không đại thành: hồi chiêu nhanh hơn nhiều.'],
         make: (d) => new ThoiKhong(d),
     },
     {
@@ -78,27 +78,27 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'bang_phong_phu', name: 'Hàn Băng Phù', short: 'BP', kind: 'active', maxLevel: 6, color: '#8fd3ff', chars: PT,
-        desc: ['Hàn băng vỡ tại nơi đông kẻ địch, đóng băng quái thường, sát thương tăng theo Phù Ấn và xoá ấn.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, đóng băng lâu hơn.', 'Hàn băng đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Nổ hàn băng giữa đám đông, đóng băng quái thường. Mỗi Phù Ấn trên mục tiêu làm nổ mạnh hơn, nổ xong ấn mất.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, đóng băng lâu hơn.', 'Hàn băng đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new HanBangPhu(d),
     },
     {
         id: 'bat_quai_phu_tran', name: 'Bát Quái Phù Trận', short: 'BQ', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: PT,
-        desc: ['Mở trận bát quái bám theo thân: theo nhịp gây sát thương, gắn Phù Ấn và hồi máu cho bản thân; tan trận thì nổ tung.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn, trận kéo dài lâu hơn.', '+Sát thương, +hồi máu.', '+Bán kính, làm chậm kẻ địch trong trận.', 'Bát quái đại thành: trận kéo dài lâu hơn, nổ tan mạnh hơn.'],
+        desc: ['Mở trận bát quái đi theo người. Mỗi nhịp gây sát thương, gắn Phù Ấn và hồi máu. Tan trận thì nổ.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn, trận kéo dài lâu hơn.', '+Sát thương, +hồi máu.', '+Bán kính, làm chậm kẻ địch trong trận.', 'Bát quái đại thành: trận kéo dài lâu hơn, nổ tan mạnh hơn.'],
         make: (d) => new BatQuaiPhuTran(d),
     },
     {
         id: 'tho_phu_tran', name: 'Thổ Phù Trấn', short: 'TH', kind: 'active', maxLevel: 6, color: '#d8a05a', chars: PT,
-        desc: ['Đặt bẫy phù dưới đất; quái bước vào hoặc hết 4 giây thì đất đá trồi lên, gây sát thương lớn và đẩy lùi.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính.', 'Bẫy gắn thêm Phù Ấn.', 'Thổ phù đại thành: đặt thêm 1 bẫy.'],
+        desc: ['Đặt bẫy phù dưới đất. Quái giẫm vào hoặc sau 4 giây thì đất đá trồi lên, đánh mạnh và hất lùi.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính.', 'Bẫy gắn thêm Phù Ấn.', 'Thổ phù đại thành: đặt thêm 1 bẫy.'],
         make: (d) => new ThoPhuTran(d),
     },
     {
         id: 'moc_phu_hoi_xuan', name: 'Mộc Phù Hồi Xuân', short: 'DP', kind: 'active', maxLevel: 6, color: '#6fe39a', chars: PT,
-        desc: ['Gieo độc hút sinh lực vào mục tiêu; mỗi nhịp độc gây sát thương và hồi máu cho bản thân, độc lan khi nạn nhân chết.', '+Sát thương, +hồi máu, +thời gian độc.', 'Hồi chiêu nhanh hơn.', 'Độc lan sang nhiều mục tiêu hơn.', '+Sát thương, +hồi máu.', 'Mộc phù đại thành: độc lan mạnh hơn, hút sinh lực mạnh hơn.'],
+        desc: ['Gieo độc lên mục tiêu. Mỗi nhịp độc gây sát thương và hồi máu cho mình. Nạn nhân chết thì độc lan sang con khác.', '+Sát thương, +hồi máu, +thời gian độc.', 'Hồi chiêu nhanh hơn.', 'Độc lan sang nhiều mục tiêu hơn.', '+Sát thương, +hồi máu.', 'Mộc phù đại thành: độc lan mạnh hơn, hút sinh lực mạnh hơn.'],
         make: (d) => new DocPhu(d),
     },
     {
         id: 'kim_quang_phu', name: 'Kim Quang Bạo Phù', short: 'KQ', kind: 'active', maxLevel: 6, color: '#ffe28a', chars: PT,
-        desc: ['Kim quang nổ tại cụm quái, kích nổ Phù Ấn để tăng sát thương.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, +sát thương.', 'Kim quang đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Nổ kim quang giữa cụm quái. Kích nổ Phù Ấn để đánh mạnh hơn.', '+Sát thương, +bán kính.', 'Hồi chiêu nhanh hơn.', '+Sát thương theo mỗi Phù Ấn.', '+Bán kính, +sát thương.', 'Kim quang đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new KimQuangBaoPhu(d),
     },
     {
@@ -108,22 +108,22 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'thai_hu_phu', name: 'Thái Hư Phù', short: 'HH', kind: 'active', maxLevel: 6, color: '#c8a0f0', chars: PT,
-        desc: ['Mở vòng xoáy thái hư, hút kẻ địch vào tâm và gây sát thương theo nhịp; kết thúc nổ tan và gắn Phù Ấn.', '+Bán kính, +sát thương.', 'Hồi chiêu nhanh hơn, hút mạnh hơn.', 'Vòng xoáy kéo dài lâu hơn.', '+Bán kính, +sát thương.', 'Thái hư đại thành: nổ tan mạnh hơn nhiều khi kết thúc.'],
+        desc: ['Mở xoáy thái hư hút kẻ địch vào giữa, gây sát thương theo nhịp. Hết giờ thì nổ và gắn Phù Ấn.', '+Bán kính, +sát thương.', 'Hồi chiêu nhanh hơn, hút mạnh hơn.', 'Vòng xoáy kéo dài lâu hơn.', '+Bán kính, +sát thương.', 'Thái hư đại thành: nổ tan mạnh hơn nhiều khi kết thúc.'],
         make: (d) => new ThaiHuPhu(d),
     },
     {
         id: 'bao_phu', name: 'Bạo Phù', short: 'BA', kind: 'active', maxLevel: 6, color: '#ff6a5a', chars: PT,
-        desc: ['Gắn 2 Phù Ấn lên kẻ địch, sau 1,2 giây nổ lan; ấn càng nhiều nổ càng mạnh.', '+Sát thương, +bán kính nổ.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính nổ.', 'Nếu mục tiêu chết trước, phù nổ sớm và mạnh hơn.', 'Bạo phù đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Gắn 2 Phù Ấn lên kẻ địch, 1,2 giây sau thì nổ lan. Nhiều ấn thì nổ mạnh.', '+Sát thương, +bán kính nổ.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +bán kính nổ.', 'Nếu mục tiêu chết trước, phù nổ sớm và mạnh hơn.', 'Bạo phù đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
         make: (d) => new BaoPhu(d),
     },
     {
         id: 'diet_vuong_phu', name: 'Diệt Vương Phù', short: 'DV', kind: 'active', maxLevel: 6, color: '#ff7a3a', chars: PT,
-        desc: ['Dồn linh lực vào một lá phù truy mệnh, phóng thẳng vào mục tiêu ưu tiên Yêu Vương, gây sát thương đơn mục tiêu rất mạnh theo sinh lực mục tiêu.', 'Sát thương tăng, gắn thêm Phù Ấn.', 'Hồi chiêu nhanh hơn, sát thương tăng.', 'Sát thương theo sinh lực mục tiêu tăng.', 'Hồi chiêu nhanh hơn, sát thương tăng.', 'Diệt vương đại thành: một lá phù bóc tối đa 5% sinh lực Yêu Vương.'],
+        desc: ['Phóng một lá phù truy mệnh, nhắm Yêu Vương trước. Đánh một mục tiêu, sát thương tính theo sinh lực của nó.', 'Sát thương tăng, gắn thêm Phù Ấn.', 'Hồi chiêu nhanh hơn, sát thương tăng.', 'Sát thương theo sinh lực mục tiêu tăng.', 'Hồi chiêu nhanh hơn, sát thương tăng.', 'Diệt vương đại thành: một lá phù bóc tối đa 5% sinh lực Yêu Vương.'],
         make: (d) => new DietVuongPhu(d),
     },
     {
         id: 'ngu_hanh_tuong_sinh', name: 'Ngũ Hành Tương Sinh', short: 'NH', kind: 'passive', maxLevel: 5, color: '#8affc8', chars: PT,
-        desc: ['+7% phạm vi chiêu thức, +5% sát thương, +0.35 hồi máu mỗi giây.', '+7% phạm vi, +5% sát thương, +0.35 hồi máu.', '+7% phạm vi, +5% sát thương, +0.35 hồi máu.', '+7% phạm vi, +5% sát thương, +0.35 hồi máu.', '+7% phạm vi, +5% sát thương, +0.35 hồi máu.'],
+        desc: ['+7% phạm vi chiêu, +5% sát thương, hồi 0,35 máu mỗi giây.', '+7% phạm vi, +5% sát thương, +0,35 hồi máu.', '+7% phạm vi, +5% sát thương, +0,35 hồi máu.', '+7% phạm vi, +5% sát thương, +0,35 hồi máu.', '+7% phạm vi, +5% sát thương, +0,35 hồi máu.'],
         apply: (s, lv) => { s.areaMult *= 1 + 0.07 * lv; s.dmgMult *= 1 + 0.05 * lv; s.regen += 0.35 * lv; },
     },
 
@@ -140,42 +140,42 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'huyet_bao', name: 'Huyết Bạo', short: 'HB', kind: 'active', maxLevel: 6, color: '#cc3355', chars: MT,
-        desc: ['Hiến 10% sinh lực, nổ AoE quanh thân. Chỉ thi triển khi sinh lực trên 60%.', '+Sát thương, +phạm vi.', '+Sát thương, hồi chiêu nhanh hơn.', '+Phạm vi lớn, sát thương mạnh.', '+Sát thương, hồi chiêu nhanh hơn.', 'Sát thương cực mạnh, phạm vi rộng.'],
+        desc: ['Đốt 10% sinh lực, nổ quanh người. Chỉ dùng được khi còn trên 60% sinh lực.', '+Sát thương, +phạm vi.', '+Sát thương, hồi chiêu nhanh hơn.', '+Phạm vi lớn, sát thương mạnh.', '+Sát thương, hồi chiêu nhanh hơn.', '+Sát thương lớn, +phạm vi.'],
         make: (d) => new HuyetBao(d),
     },
     {
         id: 'oan_hon', name: 'Oán Hồn', short: 'OH', kind: 'active', maxLevel: 6, color: '#e0a0ff', chars: MT,
-        desc: ['Quái chết sinh oán hồn tấn công kẻ địch khác.', '+Sát thương, +số oán hồn.', '+Sát thương, oán hồn nhanh hơn.', '+Số oán hồn tối đa.', '+Sát thương, oán hồn xa hơn.', 'Oán hồn mạnh, số lượng lớn.'],
+        desc: ['Quái chết sinh oán hồn tấn công kẻ địch khác.', '+Sát thương, +số oán hồn.', '+Sát thương, oán hồn nhanh hơn.', '+Số oán hồn tối đa.', '+Sát thương, oán hồn xa hơn.', '+Sát thương lớn, +số oán hồn.'],
         make: (d) => new OanHon(d),
     },
     {
         id: 'huyet_no_an', name: 'Huyết Nổ Ấn', short: 'HN', kind: 'active', maxLevel: 6, color: '#cc3355', chars: MT,
-        desc: ['Đánh dấu kẻ địch, chết thì nổ dây chuyền.', '+Sát thương nổ, +số dấu.', '+Phạm vi nổ, hồi chiêu nhanh hơn.', '+Sát thương, +số dấu.', '+Phạm vi nổ rộng.', 'Sát thương nổ cực mạnh, dấu nhiều.'],
+        desc: ['Đánh dấu kẻ địch, chết thì nổ dây chuyền.', '+Sát thương nổ, +số dấu.', '+Phạm vi nổ, hồi chiêu nhanh hơn.', '+Sát thương, +số dấu.', '+Phạm vi nổ rộng.', '+Sát thương nổ lớn, +số dấu.'],
         make: (d) => new HuyetNoAn(d),
     },
     {
         id: 'huyet_tran', name: 'Huyết Trận', short: 'HX', kind: 'active', maxLevel: 6, color: '#aa2244', chars: MT,
-        desc: ['Đặt vòng trận huyết, giữ chân quái và hồi máu cho Ma Tu bên trong.', '+Phạm vi, +sát thương.', '+Hồi máu, trận lâu hơn.', '+Phạm vi, sát thương mạnh hơn.', '+Hồi máu, hồi chiêu nhanh hơn.', 'Trận rộng, sát thương mạnh, hồi máu nhiều.'],
+        desc: ['Đặt vòng trận huyết, giữ chân quái và hồi máu cho Ma Tu bên trong.', '+Phạm vi, +sát thương.', '+Hồi máu, trận lâu hơn.', '+Phạm vi, sát thương mạnh hơn.', '+Hồi máu, hồi chiêu nhanh hơn.', '+Phạm vi, +sát thương, +hồi máu.'],
         make: (d) => new HuyetTran(d),
     },
     {
         id: 'ta_anh', name: 'Tà Ảnh', short: 'TA', kind: 'active', maxLevel: 6, color: '#3a1050', chars: MT,
-        desc: ['Phân thân bóng tối lặp đánh cơ bản ở 60% sát thương.', '+Sát thương, bắn nhanh hơn.', '+Sát thương phân thân.', '+1 đạn phân thân.', '+Sát thương, bắn nhanh hơn.', 'Phân thân mạnh, bắn rất nhanh.'],
+        desc: ['Phân thân bóng tối đánh theo đòn thường, bằng 60% sát thương.', '+Sát thương, bắn nhanh hơn.', '+Sát thương phân thân.', '+1 đạn phân thân.', '+Sát thương, bắn nhanh hơn.', '+Sát thương, bắn nhanh hơn nhiều.'],
         make: (d) => new TaAnh(d),
     },
     {
         id: 'ma_huyet_phun', name: 'Ma Huyết Phún', short: 'MP', kind: 'active', maxLevel: 6, color: '#cc3355', chars: MT,
-        desc: ['Phun máu hình nón, nguyền rủa kẻ địch trúng chiêu.', '+Sát thương, +phạm vi.', '+Sát thương, nguyền lâu hơn.', '+Phạm vi, hồi chiêu nhanh hơn.', '+Sát thương, nguyền mạnh hơn.', 'Sát thương cực mạnh, nguyền lây lan.'],
+        desc: ['Phun máu hình nón, nguyền rủa kẻ địch trúng chiêu.', '+Sát thương, +phạm vi.', '+Sát thương, nguyền lâu hơn.', '+Phạm vi, hồi chiêu nhanh hơn.', '+Sát thương, nguyền mạnh hơn.', '+Sát thương lớn, nguyền lây sang quái gần đó.'],
         make: (d) => new MaHuyetPhun(d),
     },
     {
         id: 'ma_hoa', name: 'Ma Hóa', short: 'MH', kind: 'active', maxLevel: 6, color: '#9a40c0', chars: MT,
-        desc: ['Biến thân ma: AoE liên tục quanh người, hiến sinh lực, nổ khi kết thúc.', '+AoE sát thương, biến thân lâu hơn.', '+Sát thương nổ, +phạm vi.', '+AoE mạnh, biến thân lâu hơn.', '+Sát thương nổ, hồi chiêu nhanh hơn.', 'AoE cực mạnh, nổ hủy diệt.'],
+        desc: ['Hoá ma, liên tục đánh quanh người và đốt sinh lực. Hết giờ thì nổ.', '+Sát thương, hoá ma lâu hơn.', '+Sát thương nổ, +phạm vi.', '+Sát thương, hoá ma lâu hơn.', '+Sát thương nổ, hồi chiêu nhanh hơn.', '+Sát thương lớn, nổ mạnh hơn nhiều.'],
         make: (d) => new MaHoa(d),
     },
     {
         id: 'hon_doat', name: 'Hồn Đoạt', short: 'HĐ', kind: 'active', maxLevel: 6, color: '#e0506a', chars: MT,
-        desc: ['Giật hồn mục tiêu mạnh nhất, sát thương lớn theo sinh lực tối đa; hạ gục thì hồi máu.', '+Sát thương, hồi máu nhiều hơn.', 'Hồi chiêu nhanh hơn, +tầm.', '+Sát thương, ngưỡng hồn tàn tăng.', '+Sát thương, hồi chiêu nhanh hơn.', 'Sát thương cực mạnh, hồi máu nhiều, ngưỡng hồn tàn cao.'],
+        desc: ['Giật hồn con mạnh nhất, sát thương tính theo sinh lực tối đa của nó. Giết được thì hồi máu.', '+Sát thương, hồi máu nhiều hơn.', 'Hồi chiêu nhanh hơn, +tầm.', '+Sát thương, ngưỡng hồn tàn tăng.', '+Sát thương, hồi chiêu nhanh hơn.', '+Sát thương lớn, +hồi máu, ngưỡng hồn tàn cao hơn.'],
         make: (d) => new HonDoat(d),
     },
     // --- Bị động: Ma Tu ---
@@ -186,7 +186,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'no_ma', name: 'Nộ Ma', short: 'NM', kind: 'passive', maxLevel: 5, color: '#cc3355', chars: MT,
-        desc: ['+0.5 hồi máu mỗi giây, +3% bạo kích.', '+0.5 hồi máu, +3% bạo kích.', '+0.5 hồi máu, +3% bạo kích.', '+0.5 hồi máu, +3% bạo kích.', '+0.5 hồi máu, +3% bạo kích.'],
+        desc: ['Hồi 0,5 máu mỗi giây, +3% bạo kích.', '+0,5 hồi máu, +3% bạo kích.', '+0,5 hồi máu, +3% bạo kích.', '+0,5 hồi máu, +3% bạo kích.', '+0,5 hồi máu, +3% bạo kích.'],
         apply: (s, lv) => { s.regen += 0.5 * lv; s.crit += 0.03 * lv; },
     },
 
@@ -218,7 +218,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'thanh_moc', name: 'Thanh Mộc Quyết', short: 'TM', kind: 'passive', maxLevel: 5, color: '#6fe39a',
-        desc: ['Hồi 0.5 sinh lực mỗi giây.', '+0.5 hồi máu/giây.', '+0.5 hồi máu/giây.', '+0.5 hồi máu/giây.', '+0.5 hồi máu/giây.'],
+        desc: ['Hồi 0,5 máu mỗi giây.', '+0,5 hồi máu/giây.', '+0,5 hồi máu/giây.', '+0,5 hồi máu/giây.', '+0,5 hồi máu/giây.'],
         apply: (s, lv) => { s.regen += 0.5 * lv; },
     },
     {

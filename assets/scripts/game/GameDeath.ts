@@ -266,7 +266,7 @@ export const DeathMethods = {
         const bw = Math.min(560, this.w - 60), bh = P ? 12 : 14, y = T - (P ? 250 : 132);
         if (!this.bossBarL) this.bossBarL = mkLabel(this.hud, '', this.fs(16), HEART_COL, 0, y + bh + 14, { outline: true, bold: true });
         this.bossBarL.node.active = true;
-        setText(this.bossBarL, 'Tâm Ma ' + FINAL_BOSS.name + ' (giai đoạn ' + (fb.hitT['_ph'] || 1) + '/3)');
+        setText(this.bossBarL, 'Tâm Ma ' + FINAL_BOSS.name + ' · giai đoạn ' + (fb.hitT['_ph'] || 1) + '/3');
         const g = this.hudG;
         g.fillColor = rgba(0, 0, 0, 190);
         g.rect(-bw / 2 - 3, y - 3, bw + 6, bh + 6); g.fill();

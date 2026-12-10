@@ -23,15 +23,15 @@ interface Entry {
 
 /** vật phẩm rơi trên đất */
 const DROPS: Entry[] = [
-    { icon: 'item_xp1', name: 'Linh Thạch Hạ Phẩm', tag: 'Vật phẩm rơi', color: '#6fb6ff', desc: 'Yêu thú thường chết rơi ra. Nhặt để tăng tu vi. Đầy thanh thì lên cấp và được chọn công pháp.', info: ['Tu vi: ít'] },
-    { icon: 'item_xp2', name: 'Linh Thạch Trung Phẩm', tag: 'Vật phẩm rơi', color: '#6fe39a', desc: 'Rơi từ yêu thú mạnh hơn hoặc quái về sau. Tăng nhiều tu vi hơn.', info: ['Tu vi: vừa'] },
-    { icon: 'item_xp3', name: 'Linh Thạch Thượng Phẩm', tag: 'Vật phẩm rơi', color: '#c9a0ff', desc: 'Rơi từ yêu thú tinh anh và Yêu Vương. Một viên bằng cả chục viên thường.', info: ['Tu vi: nhiều'] },
-    { icon: 'item_gold', name: 'Kim Tệ', tag: 'Vật phẩm rơi', color: '#ffd34d', desc: 'Thỉnh thoảng rơi từ yêu thú, rơi nhiều từ tinh anh và Yêu Vương. Cuối ván cộng vào kho vàng để mở khoá nhân vật mới.', info: ['Về sau mỗi đồng giá trị hơn'] },
-    { icon: 'item_heal', name: 'Bình Hồi Huyết', tag: 'Vật phẩm rơi', color: '#ff7a7a', desc: 'Bình máu. Nhặt được hồi ngay 30% sinh lực tối đa. Hiếm khi rơi từ quái thường, hay rơi từ tinh anh, Yêu Vương luôn rơi 1 bình.', info: ['Hồi 30% sinh lực'] },
-    { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Lá bùa tụ linh. Nhặt được thì toàn bộ linh thạch trên bản đồ tự bay về phía người chơi.', info: ['Hút mọi linh thạch'] },
-    { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
-    { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
-    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Tăng vĩnh viễn 10 điểm sinh lực gốc, máu nhận thêm nhân theo cảnh giới.', info: ['+10 sinh lực gốc, nhân theo cảnh giới'] },
+    { icon: 'item_xp1', name: 'Linh Thạch Hạ Phẩm', tag: 'Vật phẩm rơi', color: '#6fb6ff', desc: 'Yêu thú thường rơi ra. Nhặt để tăng tu vi, đầy thanh thì lên cấp.', info: ['Tu vi: ít'] },
+    { icon: 'item_xp2', name: 'Linh Thạch Trung Phẩm', tag: 'Vật phẩm rơi', color: '#6fe39a', desc: 'Rơi từ yêu thú mạnh và quái về sau. Nhiều tu vi hơn.', info: ['Tu vi: vừa'] },
+    { icon: 'item_xp3', name: 'Linh Thạch Thượng Phẩm', tag: 'Vật phẩm rơi', color: '#c9a0ff', desc: 'Rơi từ tinh anh và Yêu Vương. Một viên bằng cả chục viên thường.', info: ['Tu vi: nhiều'] },
+    { icon: 'item_gold', name: 'Kim Tệ', tag: 'Vật phẩm rơi', color: '#ffd34d', desc: 'Yêu thú thỉnh thoảng rơi, tinh anh và Yêu Vương rơi nhiều. Hết ván cộng vào kho vàng.', info: ['Về sau mỗi đồng giá trị hơn'] },
+    { icon: 'item_heal', name: 'Bình Hồi Huyết', tag: 'Vật phẩm rơi', color: '#ff7a7a', desc: 'Nhặt được hồi ngay 30% sinh lực. Quái thường hiếm khi rơi, tinh anh hay rơi, Yêu Vương chắc chắn rơi.', info: ['Hồi 30% sinh lực'] },
+    { icon: 'item_magnet', name: 'Tụ Linh Phù', tag: 'Vật phẩm rơi', color: '#ffe066', desc: 'Bùa tụ linh. Nhặt được thì mọi linh thạch trên bản đồ bay về phía mình.', info: ['Hút mọi linh thạch'] },
+    { icon: 'icon_item_heal', name: 'Hồi Nguyên Đan', tag: 'Phần thưởng lên cấp', color: '#ff7a5a', desc: 'Hiện ở thẻ thứ 3 khi đã đủ ô công pháp. Hồi 40% sinh lực.', info: ['Hồi 40% sinh lực'] },
+    { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Hiện ở thẻ thứ 3 khi đã đủ ô công pháp. Được 15 vàng.', info: ['+15 vàng'] },
+    { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Hiện ở thẻ thứ 3 khi đã đủ ô công pháp. +10 sinh lực gốc đến hết ván, nhân theo cảnh giới.', info: ['+10 sinh lực gốc, nhân theo cảnh giới'] },
 ];
 
 /** mốc lớn nhất của từng chỉ số để vẽ thanh bar tương đối */

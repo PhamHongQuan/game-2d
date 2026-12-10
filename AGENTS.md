@@ -65,6 +65,15 @@ tools/                  build_art.py, generate scripts
 No displayed string in the game (labels, descriptions, tags) may contain parenthetical notes `(...)`.
 Write it as a plain phrase/sentence. Parentheses in code logic are fine.
 
+### UI text — write like a person, not a chatbot
+- Short. One idea per sentence; hints and tooltips fit on one line. Cut explanations the player can see for themselves.
+- No "bạn", no lecturing "Hãy…". Neutral or in-world voice; the player is "người chơi" only in Đồ Giám text.
+- No `;` and no em dash `—` in sentences. Use `.` or `,`.
+- No English jargon: AoE, build, buff → diện rộng, lối chơi, tăng.
+- Decimals use a comma: `0,5 máu mỗi giây`, `1,2 giây`.
+- No closing slogans ("Càng X, càng Y", "vạn giới run sợ"), no stacks of 3+ similes, no echoing the name ("Phù Quân: phù quân xuất thế").
+- Upgrade lines are concrete (`+Sát thương, +phạm vi.`), never hype ("cực mạnh", "hủy diệt").
+
 ### Mobile vs PC — portrait branch
 All phone (portrait) UI changes must live inside the `this.portrait` / `h > w` branch.
 PC web (landscape) layout must stay pixel-identical.

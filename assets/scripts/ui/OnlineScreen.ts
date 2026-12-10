@@ -129,7 +129,7 @@ function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
     mkLabel(body, 'Đạo hiệu: ' + (Net.user ? Net.user.name : ''), P ? 18 : 22, WHITE, 0, 100, { bold: true });
     const st = mkLabel(body, '', P ? 13 : 16, rgba(180, 200, 230), 0, 62, { width: pw - 40, align: 'center' });
     const status = () => setText(st, Net.conflict ? 'Dữ liệu trên máy và máy chủ khác nhau, cần chọn bản giữ lại'
-        : Net.syncing ? 'Đang đồng bộ...' : 'Tiến trình được lưu trên máy chủ, chơi máy khác vẫn còn');
+        : Net.syncing ? 'Đang đồng bộ...' : 'Đã lưu lên máy chủ, đổi máy vẫn chơi tiếp được');
     status();
     mkButton(body, 'Đồng bộ ngay', 0, 4, 220, 46, '#2f6b4a', () => {
         setText(st, 'Đang đồng bộ...');
@@ -201,7 +201,7 @@ export function showConflict(parent: Node, w: number, h: number, onDone: () => v
     const pw = Math.min(540, w - 24), ph = 360;
     panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
     mkLabel(ov, 'CHỌN DỮ LIỆU', P ? 22 : 28, hex('#ffd76a'), 0, ph / 2 - 38, { bold: true, outline: true });
-    mkLabel(ov, 'Tiến trình trên máy này khác với tiến trình đã lưu trên máy chủ. Bản không chọn sẽ mất.', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 84, { width: pw - 40, align: 'center' });
+    mkLabel(ov, 'Dữ liệu trên máy này khác bản trên máy chủ. Bản không chọn sẽ mất.', P ? 13 : 15, rgba(200, 210, 230), 0, ph / 2 - 84, { width: pw - 40, align: 'center' });
     const bw = pw - 60;
     const pick = (server: boolean) => { ov.destroy(); Net.resolve(server).then(onDone); };
     mkLabel(ov, 'Máy chủ: ' + summary(c.server.data), P ? 13 : 15, WHITE, 0, 22, { width: bw, align: 'center' });
@@ -277,7 +277,7 @@ function fill(list: Node, b: Board, pw: number, P: boolean, top: number, rowH: n
     const cols = P ? [x0, x0 + 40, x1 - 150, x1] : [x0, x0 + 56, x0 + 330, x1 - 190, x1];
     const head = P ? ['#', 'Đạo hiệu', 'Cảnh giới', 'Thời gian'] : ['#', 'Đạo hiệu', 'Nhân vật', 'Cảnh giới', 'Thời gian'];
     head.forEach((t, i) => mkLabel(list, t, fs - 1, rgba(150, 160, 185), cols[i], top + rowH - 6, { anchorX: i === head.length - 1 ? 1 : 0 }));
-    if (!b.rows.length) mkLabel(list, 'Chưa có ai ghi danh. Hãy là người đầu tiên.', fs, rgba(200, 210, 230), 0, top - 40);
+    if (!b.rows.length) mkLabel(list, 'Chưa có ai ghi danh.', fs, rgba(200, 210, 230), 0, top - 40);
     const me = Net.user ? Net.user.name : '';
     b.rows.slice(0, maxRows).forEach((r, i) => {
         const y = top - i * rowH;

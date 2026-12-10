@@ -30,28 +30,28 @@ export const REALMS: Realm[] = [
 
 /** Cảnh giới của Phù Tu — cùng 9 bậc chuẩn, danh hiệu phù đạo ghi trong mô tả */
 export const PHU_REALMS: Realm[] = [
-    { name: 'Luyện Khí', c1: '#ffe9b0', c2: '#fff8dd', desc: 'Phù Đồ: nét bút đầu tiên, dẫn linh khí vào giấy phù' },
-    { name: 'Trúc Cơ', c1: '#ffd27a', c2: '#fff0c8', desc: 'Phù Sĩ: phù lục ứng nghiệm, họa bùa trừ tà' },
-    { name: 'Kim Đan', c1: '#ffb050', c2: '#ffe0b0', desc: 'Phù Sư: tinh thông phù pháp, hiệu lệnh ngũ hành' },
-    { name: 'Nguyên Anh', c1: '#8fd3ff', c2: '#dcf3ff', desc: 'Phù Linh: phù sinh linh tính, triệu thần sai quỷ' },
-    { name: 'Hóa Thần', c1: '#6fe39a', c2: '#d8ffe8', desc: 'Phù Tông: một tông phù đạo, trấn giữ một phương' },
-    { name: 'Luyện Hư', c1: '#ff8a4a', c2: '#ffd2b0', desc: 'Phù Quân: phù quân xuất thế, ngũ hành quy nhất' },
-    { name: 'Hợp Thể', c1: '#c98bff', c2: '#f0e0ff', desc: 'Phù Tôn: phù tôn chấn nhiếp, vạn phù triều bái' },
-    { name: 'Đại Thừa', c1: '#fff2b8', c2: '#ffcf4a', desc: 'Phù Đế: phù đế giáng thế, một lá phù định càn khôn' },
-    { name: 'Độ Kiếp', c1: '#fff2b8', c2: '#7ec8f0', desc: 'Phù Tiên: độ kiếp phi thăng, một nét bút mở tiên môn' },
+    { name: 'Luyện Khí', c1: '#ffe9b0', c2: '#fff8dd', desc: 'Phù Đồ: mới học dẫn linh khí vào giấy phù' },
+    { name: 'Trúc Cơ', c1: '#ffd27a', c2: '#fff0c8', desc: 'Phù Sĩ: vẽ được bùa trừ tà' },
+    { name: 'Kim Đan', c1: '#ffb050', c2: '#ffe0b0', desc: 'Phù Sư: thông phù pháp, sai được ngũ hành' },
+    { name: 'Nguyên Anh', c1: '#8fd3ff', c2: '#dcf3ff', desc: 'Phù Linh: lá phù có linh tính, gọi thần sai quỷ' },
+    { name: 'Hóa Thần', c1: '#6fe39a', c2: '#d8ffe8', desc: 'Phù Tông: đủ sức lập tông, trấn giữ một phương' },
+    { name: 'Luyện Hư', c1: '#ff8a4a', c2: '#ffd2b0', desc: 'Phù Quân: ngũ hành quy về một' },
+    { name: 'Hợp Thể', c1: '#c98bff', c2: '#f0e0ff', desc: 'Phù Tôn: vạn phù nghe lệnh' },
+    { name: 'Đại Thừa', c1: '#fff2b8', c2: '#ffcf4a', desc: 'Phù Đế: một lá phù định càn khôn' },
+    { name: 'Độ Kiếp', c1: '#fff2b8', c2: '#7ec8f0', desc: 'Phù Tiên: một nét bút mở cửa tiên giới' },
 ];
 
 /** Cảnh giới của Ma Tu — cùng 9 bậc chuẩn, danh hiệu ma đạo ghi trong mô tả */
 export const MA_REALMS: Realm[] = [
-    { name: 'Luyện Khí', c1: '#a03050', c2: '#e0a0c0', desc: 'Ma Khí: ma khí nhập thể, tâm trí vẩn đục' },
-    { name: 'Trúc Cơ', c1: '#b83a5a', c2: '#f0b8cc', desc: 'Ma Cơ: đắp nền ma cơ, sát niệm hóa thành sức mạnh' },
-    { name: 'Kim Đan', c1: '#cc3355', c2: '#ffc2d0', desc: 'Ma Đan: ma đan kết trong đan điền, huyết khí cuồn cuộn' },
-    { name: 'Nguyên Anh', c1: '#9a40c0', c2: '#e8c8ff', desc: 'Ma Anh: ma anh thành hình, nguyên thần nhiễm ma' },
-    { name: 'Hóa Thần', c1: '#7a2ad0', c2: '#d8b0ff', desc: 'Hóa Ma: thân hóa thành ma, bước sâu vào ma đạo' },
-    { name: 'Luyện Hư', c1: '#cc2244', c2: '#ffb0b8', desc: 'Ma Quân: một phương ma quân, hiệu lệnh oán hồn' },
-    { name: 'Hợp Thể', c1: '#e0392e', c2: '#ffd0a0', desc: 'Ma Tôn: ma tôn chấn động, vạn ma quy phục' },
-    { name: 'Đại Thừa', c1: '#ff4a4a', c2: '#ffe0a0', desc: 'Ma Đế: ma đế giáng thế, thôn phệ thiên địa' },
-    { name: 'Độ Kiếp', c1: '#d8483a', c2: '#c8a0f0', desc: 'Ma Thần: độ kiếp thành ma thần, vạn giới run sợ' },
+    { name: 'Luyện Khí', c1: '#a03050', c2: '#e0a0c0', desc: 'Ma Khí: tà khí nhập thể, tâm trí vẩn đục' },
+    { name: 'Trúc Cơ', c1: '#b83a5a', c2: '#f0b8cc', desc: 'Ma Cơ: lấy sát niệm đắp nền' },
+    { name: 'Kim Đan', c1: '#cc3355', c2: '#ffc2d0', desc: 'Ma Đan: kết đan bằng huyết khí' },
+    { name: 'Nguyên Anh', c1: '#9a40c0', c2: '#e8c8ff', desc: 'Ma Anh: nguyên thần nhiễm ma' },
+    { name: 'Hóa Thần', c1: '#7a2ad0', c2: '#d8b0ff', desc: 'Hóa Ma: thân người hoá ma, hết đường quay lại' },
+    { name: 'Luyện Hư', c1: '#cc2244', c2: '#ffb0b8', desc: 'Ma Quân: sai khiến oán hồn cả một vùng' },
+    { name: 'Hợp Thể', c1: '#e0392e', c2: '#ffd0a0', desc: 'Ma Tôn: vạn ma quy phục' },
+    { name: 'Đại Thừa', c1: '#ff4a4a', c2: '#ffe0a0', desc: 'Ma Đế: nuốt cả linh khí trời đất' },
+    { name: 'Độ Kiếp', c1: '#d8483a', c2: '#c8a0f0', desc: 'Ma Thần: qua kiếp thành thần, vạn giới run sợ' },
 ];
 
 export const STAGES = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đỉnh Phong', 'Đại Viên Mãn'];

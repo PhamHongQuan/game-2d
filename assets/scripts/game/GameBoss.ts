@@ -612,23 +612,23 @@ export const BossMethods = {
         if (id === 'dokiep') return {
             title: 'ĐỘ KIẾP', color: KIEP_COL, btn: 'Nghênh đón thiên kiếp',
             lines: [
-                'Linh khí trong đan điền đã viên mãn. Trời đất bỗng tối sầm, mây kiếp đen kịt cuộn xoáy trên đầu ' + name + '.',
-                'Thiên đạo không dung kẻ nghịch thiên. Cửu Trọng Thiên Kiếp sắp giáng xuống.',
-                'Trụ qua chín đạo lôi kiếp mới có tư cách phi thăng.',
+                'Đan điền đã đầy. Trời tối sầm, mây kiếp cuộn đen trên đầu ' + name + '.',
+                'Cửu Trọng Thiên Kiếp sắp giáng.',
+                'Trụ qua chín đạo lôi thì mới được phi thăng.',
             ],
         };
         if (id === 'tamma') return {
             title: 'TÂM MA HIỆN HÌNH', color: HEART_COL, btn: 'Trảm tâm ma',
             lines: [
-                'Đạo thiên lôi thứ chín tan đi. Trong làn khói kiếp, một quỷ tướng khổng lồ cầm song đao chậm rãi bước ra, đôi mắt giống hệt ' + name + '.',
-                '"Ta là tham niệm, sân hận và sợ hãi của ngươi suốt con đường tu đạo. Muốn phi thăng ư? Trước hết hãy giết chính mình."',
+                'Đạo lôi thứ chín tan. Trong khói kiếp, một quỷ tướng cầm song đao bước ra, đôi mắt giống hệt ' + name + '.',
+                '"Ta là tham, sân, sợ của ngươi suốt bao năm tu đạo. Muốn phi thăng? Giết ta trước đã."',
             ],
         };
         return {
             title: 'PHI THĂNG', color: hex('#ffe9a8'), btn: 'Phi thăng tiên giới',
             lines: [
-                'Tâm Ma gào lên một tiếng rồi tan thành tro bụi. Mây kiếp tách đôi, một cột tiên quang từ Cửu Thiên rọi xuống.',
-                'Thân thể ' + name + ' nhẹ bẫng, phàm cốt hoá thành tiên cốt. Vạn yêu quỳ rạp, không dám ngẩng đầu.',
+                'Tâm Ma gào lên rồi tan thành tro. Mây kiếp tách đôi, tiên quang từ trên cao rọi xuống.',
+                'Thân thể ' + name + ' nhẹ bẫng, phàm cốt hoá tiên cốt.',
                 'Từ hôm nay, nhân gian bớt một tu sĩ, tiên giới thêm một vị tiên nhân.',
             ],
         };

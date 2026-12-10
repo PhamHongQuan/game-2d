@@ -49,11 +49,11 @@ export const FlowMethods = {
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), hex('#ff7a8a'), 3);
         this.drawLifeIcon(mkGfx('LifeIcon', ov, 0, ph / 2 - 46));
         mkLabel(ov, 'HỒI SINH ĐAN', P ? 26 : 32, hex('#ff9aa8'), 0, ph / 2 - 98, { bold: true, outline: true });
-        mkLabel(ov, 'Thêm 1 mạng cho ván này: khi sinh lực về 0, bạn hồi sinh tại chỗ với đầy sinh lực. Chỉ mua được 1 lần, trước khi vào trận.',
+        mkLabel(ov, 'Thêm 1 mạng cho ván này. Hết máu thì sống lại tại chỗ, đầy máu. Chỉ mua được 1 lần trước khi vào trận.',
             P ? 15 : 17, rgba(230, 232, 245), 0, ph / 2 - 150, { width: pw - 48 });
         mkLabel(ov, 'Kho vàng: ' + gold, P ? 15 : 17, hex('#ffd34d'), 0, -ph / 2 + 104, { bold: true });
         const can = gold >= price;
-        mkButton(ov, can ? 'Mua (' + price + ' vàng)' : 'Không đủ vàng (' + price + ')', -bw / 2 - 10, -ph / 2 + 50, bw, 50, can ? '#2f6b4a' : '#444', () => this.closeLifeOffer(true), P ? 15 : 18, can);
+        mkButton(ov, can ? 'Mua · ' + price + ' vàng' : 'Thiếu vàng · cần ' + price, -bw / 2 - 10, -ph / 2 + 50, bw, 50, can ? '#2f6b4a' : '#444', () => this.closeLifeOffer(true), P ? 15 : 18, can);
         mkButton(ov, 'Vào trận luôn', bw / 2 + 10, -ph / 2 + 50, bw, 50, '#3a4466', () => this.closeLifeOffer(false), P ? 15 : 18);
         if (!P) mkLabel(ov, can ? 'Enter: mua.   Esc: vào trận luôn.' : 'Esc hoặc Enter: vào trận.', 13, rgba(150, 150, 170), 0, -ph / 2 - 18);
         this.panelNode = ov;
@@ -112,7 +112,7 @@ export const FlowMethods = {
         this.flashColor.set(255, 200, 210, 255);
         this.shake(10);
         Audio.play('breakthrough');
-        this.showBanner('HỒI SINH', 'Hồi Sinh Đan phát huy dược lực, sinh lực hồi đầy', c);
+        this.showBanner('HỒI SINH', 'Hồi Sinh Đan có tác dụng, máu hồi đầy', c);
         if (this.avatar) this.avatar.lookFlash = 1;
         this.saveRun();
     },
@@ -237,7 +237,7 @@ export const FlowMethods = {
         const pw = Math.min(480, w - 40), ph = 270, bw = Math.min(190, (pw - 60) / 2);
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ff8a7a'), 3);
         mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, hex('#ff8a7a'), 0, ph / 2 - 44, { bold: true, outline: true });
-        mkLabel(st, 'Vàng đã thu được vẫn được cộng, nhưng ván này sẽ không thể tu luyện tiếp.', P ? 15 : 18, WHITE, 0, 10, { width: pw - 48 });
+        mkLabel(st, 'Vẫn nhận vàng đã nhặt, nhưng ván này không chơi tiếp được nữa.', P ? 15 : 18, WHITE, 0, 10, { width: pw - 48 });
         mkButton(st, 'Ở lại', -bw / 2 - 10, -ph / 2 + 48, bw, 50, '#2f6b4a', () => st.destroy(), P ? 16 : 20);
         mkButton(st, 'Kết thúc', bw / 2 + 10, -ph / 2 + 48, bw, 50, '#7a2f2f', () => {
             if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
@@ -373,7 +373,7 @@ export const FlowMethods = {
 
         const rows: [string, string][] = [
             ['Thời gian sống sót', fmtTime(this.time)],
-            ['Cảnh giới đạt được', this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ' (cấp ' + this.level + ')'],
+            ['Cảnh giới đạt được', this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ' · cấp ' + this.level],
             ['Yêu thú đã diệt', '' + this.kills],
             ['Vàng nhặt được', '+' + this.goldRun],
             ['Thưởng thời gian', '+' + timeGold],

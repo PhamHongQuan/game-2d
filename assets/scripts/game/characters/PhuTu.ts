@@ -21,7 +21,7 @@ const DARK = hex('#120a1e');
 const AN_AT = [20, 60, 120, 200, 320];
 const AN_NAMES = ['Hoả Ấn', 'Thuỷ Ấn', 'Lôi Ấn', 'Thổ Ấn', 'Mộc Ấn'];
 const AN_DESC = [
-    '+5% sát thương, +0.3 hồi máu mỗi giây.',
+    '+5% sát thương, hồi 0,3 máu mỗi giây.',
     '+8% phạm vi phù thuật.',
     '-8% hồi chiêu, +2 phòng ngự.',
     '+8% sát thương phù thuật.',
@@ -50,8 +50,8 @@ export class PhuTu extends Character {
         def: {
             id: 'ult_ngu_hanh', name: 'Ngũ Hành Thiên Phù Trận', short: 'NH', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['phu_tu'],
             desc: [
-                'Tuyệt Kỹ riêng của Phù Tu. Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống toàn màn hình rồi kết thúc bằng một vụ nổ lớn. Bất tử khi đang thi triển.',
-                'Tầng 1 Kim Ấn: sát thương và đẩy lùi kẻ địch trong tầm nhìn.',
+                'Tuyệt Kỹ của Phù Tu. Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống khắp màn hình, cuối cùng nổ lớn. Bất tử khi đang thi triển.',
+                'Tầng 1 Kim Ấn: đánh và hất lùi kẻ địch trên màn hình.',
                 'Tầng 2 Mộc Ấn: hồi sinh lực cho bản thân.',
                 'Tầng 3 Thuỷ Ấn: đóng băng kẻ địch thường, Yêu Vương chỉ bị chậm.',
                 'Tầng 4 Hoả Ấn: thiêu đốt kẻ địch trong 4 giây.',
@@ -69,8 +69,8 @@ export class PhuTu extends Character {
     readonly id = 'phu_tu';
     readonly name = 'Tô Linh Nhi';
     readonly title = 'Phù tu Ngũ Hành Phù Tông';
-    readonly desc = 'Thiếu nữ tinh thông phù lục ngũ hành, kích nổ Phù Ấn diện rộng và tự hồi phục.';
-    readonly build = 'Hướng build: gắn Phù Ấn rồi kích nổ, giữ khoảng cách, hồi máu bằng Mộc Phù và dồn sát thương đơn mục tiêu bằng Diệt Vương Phù';
+    readonly desc = 'Thiếu nữ giỏi phù lục ngũ hành. Gắn Phù Ấn rồi kích nổ cả đám, tự hồi máu được.';
+    readonly build = 'Lối chơi: gắn Phù Ấn rồi kích nổ, đứng xa, hồi máu bằng Mộc Phù, dùng Diệt Vương Phù đánh boss';
     readonly price = 0;
     readonly available = true;
     readonly robe = '#f2cc62';
@@ -165,7 +165,7 @@ export class PhuTu extends Character {
         if (t <= 0) {
             return {
                 title: 'NGŨ HÀNH ẤN', color: AN_COL, btn: 'Tiếp tục tu luyện',
-                lines: ['Diệt yêu thú bằng phù thuật để lĩnh ngộ Ngũ Hành Ấn. Mỗi tầng mở thêm một phần sức mạnh của ngũ hành.'],
+                lines: ['Dùng phù thuật diệt yêu thú để ngộ Ngũ Hành Ấn. Mỗi tầng mở thêm một ấn.'],
             };
         }
         return super.storyText()!;
@@ -181,7 +181,7 @@ export class PhuTu extends Character {
 
     protected tierStats(): string[] {
         const t = this.tier, lines: string[] = [];
-        if (t >= 1) lines.push('• +5% sát thương, +0.3 hồi máu/giây');
+        if (t >= 1) lines.push('• +5% sát thương, hồi 0,3 máu mỗi giây');
         if (t >= 2) lines.push('• +8% phạm vi');
         if (t >= 3) lines.push('• -8% hồi chiêu, +2 phòng ngự');
         if (t >= 4) lines.push('• +8% sát thương');
@@ -194,7 +194,7 @@ export class PhuTu extends Character {
     // =====================================================================
     protected beginUlt() {
         const G = this.g;
-        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu - Tầng ' + this.tier, THUY), pulses: 0, final: false };
+        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false };
         G.fx.ring(G.px, G.py, 10, 140, ULT_GOLD, 0.4, 5);
     }
 

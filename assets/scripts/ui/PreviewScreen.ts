@@ -611,7 +611,7 @@ export class PreviewScreen implements GameApi {
         const d = this.defs[this.sel];
         // Tuyệt Kỹ: bỏ hẳn tiêu đề trong khung review, tên đã có trên nút chiêu và hiệu ứng giữa sân
         this.titleL.node.active = !ult;
-        setText(this.titleL, ult ? '' : d.name + ' (cấp ' + this.level + ')');
+        setText(this.titleL, ult ? '' : d.name + ' · cấp ' + this.level);
         // icon chiêu trước tiêu đề; tiêu đề một màu chung cho mọi chiêu
         if (this.titleIcon) { this.titleIcon.destroy(); this.titleIcon = null; }
         if (!ult) {

@@ -59,4 +59,5 @@ export class PreviewHost implements CharHost {
     clearForCinematic() { }
     clearHostileShots() { }
     openStory(_id: string) { }
+    firstTip(_id: string, _title: string, _sub: string) { }
 }

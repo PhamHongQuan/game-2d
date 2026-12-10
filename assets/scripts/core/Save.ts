@@ -24,6 +24,8 @@ export interface SaveData {
     tongMon: { [id: string]: number };
     /** nhiệm vụ hằng ngày: day là số ngày theo giờ máy, prog và claimed theo thứ tự 3 nhiệm vụ của ngày đó */
     daily: { day: number; prog: number[]; claimed: boolean[] };
+    /** id các gợi ý hướng dẫn đã hiện, mỗi gợi ý chỉ hiện một lần */
+    tips: string[];
 }
 
 export interface CharBest { time: number; level: number; realmName: string; runs: number }
@@ -33,7 +35,7 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {}, tongMon: {}, daily: { day: -1, prog: [0, 0, 0], claimed: [false, false, false] } };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {}, tongMon: {}, daily: { day: -1, prog: [0, 0, 0], claimed: [false, false, false] }, tips: [] };
 }
 
 /**
@@ -98,6 +100,14 @@ export class Save {
         try {
             sys.localStorage.setItem(KEY, JSON.stringify(Save.data));
         } catch (e) { /* bỏ qua */ }
+    }
+
+    /** true đúng một lần cho mỗi id gợi ý, rồi ghi nhớ đã xem */
+    static firstTip(id: string): boolean {
+        if (Save.data.tips.indexOf(id) >= 0) return false;
+        Save.data.tips.push(id);
+        Save.save();
+        return true;
     }
 
     static isUnlocked(id: string): boolean {

@@ -158,10 +158,16 @@ def check_ui_copy():
         for i, line in enumerate(read(path).split('\n'), 1):
             if line.strip().startswith('//'):
                 continue
-            for s in re.findall(r"'([^'\n]{4,})'", line):
-                if '(' in s and ')' in s and VIET.search(s):
-                    err('%s:%d chữ hiển thị còn ngoặc đơn: %s'
-                         % (os.path.relpath(path, ROOT), i, s[:70]))
+            lits = re.findall(r"'([^'\n]*)'", line)
+            if not any(VIET.search(s) for s in lits):
+                continue
+            where = '%s:%d' % (os.path.relpath(path, ROOT), i)
+            # ngoặc có thể bị tách giữa các chuỗi ghép: ' (cấp ' + lv + ')'
+            if any('(' in s or ')' in s for s in lits):
+                err('%s chữ hiển thị còn ngoặc đơn' % where)
+            for s in lits:
+                if VIET.search(s) and (';' in s or ' — ' in s or re.search(r'\b(bạn|Hãy|AoE|build)\b', s)):
+                    err('%s chữ hiển thị giọng máy, xem AGENTS.md mục UI text: %s' % (where, s[:70]))
 
 
 ANY_RE = re.compile(r':\s*any\b|\bas any\b|<any>|any\[\]')

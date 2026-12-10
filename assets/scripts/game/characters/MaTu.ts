@@ -42,12 +42,12 @@ export class MaTu extends Character {
         def: {
             id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
             desc: [
-                'Tuyệt Kỹ riêng của Ma Tu. Nhập ma hồi đầy sinh lực rồi hóa ma: sóng ma khí đẩy lùi và gây sát thương quanh thân, giữ chân thân ma 14 giây, sát thương +25%, tốc độ +18%, tầm đánh +30%, giáp +1, hồi 0.5 sinh lực mỗi giây. Bất tử khi biến hình.',
-                'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +32%, tốc độ +21%, tầm đánh +35%, giáp +2, hồi 0.8 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +39%, tốc độ +23%, tầm đánh +40%, giáp +3, hồi 1.1 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +46%, tốc độ +26%, tầm đánh +45%, giáp +4, hồi 1.4 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +53%, tốc độ +28%, tầm đánh +50%, giáp +5, hồi 1.7 sinh lực mỗi giây, thân ma lớn hơn.',
-                'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +60%, tốc độ +31%, tầm đánh +55%, giáp +6, hồi 2.0 sinh lực mỗi giây, thân ma lớn nhất.',
+                'Tuyệt Kỹ của Ma Tu. Hồi đầy sinh lực rồi hóa ma 14 giây. Sóng ma khí hất lùi kẻ địch quanh người. Sát thương +25%, tốc độ +18%, tầm đánh +30%, giáp +1, hồi 0,5 máu mỗi giây. Bất tử lúc biến hình.',
+                'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +32%, tốc độ +21%, tầm đánh +35%, giáp +2, hồi 0,8 máu mỗi giây, thân ma lớn hơn.',
+                'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +39%, tốc độ +23%, tầm đánh +40%, giáp +3, hồi 1,1 máu mỗi giây, thân ma lớn hơn.',
+                'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +46%, tốc độ +26%, tầm đánh +45%, giáp +4, hồi 1,4 máu mỗi giây, thân ma lớn hơn.',
+                'Tầng 4 Ma Vương: hóa ma 22 giây, sát thương +53%, tốc độ +28%, tầm đánh +50%, giáp +5, hồi 1,7 máu mỗi giây, thân ma lớn hơn.',
+                'Tầng 5 Thiên Ma: hóa ma 24 giây, sát thương +60%, tốc độ +31%, tầm đánh +55%, giáp +6, hồi 2,0 máu mỗi giây, thân ma lớn nhất.',
             ],
         },
         loop: 7.0,
@@ -61,8 +61,8 @@ export class MaTu extends Character {
     readonly id = 'ma_tu';
     readonly name = 'Trần Huyết Vô';
     readonly title = 'Ma tu Huyết Hồn Tông';
-    readonly desc = 'Thanh niên ma tu lạnh lùng, hy sinh sinh lực để triệu hồi sức mạnh hắc ám. Càng nguy hiểm, sức mạnh càng bùng nổ.';
-    readonly build = 'Hướng build: cận chiến bằng Huyết Trảo, hy sinh máu bùng sát thương, triệu hồi oán hồn tiêu diệt kẻ địch';
+    readonly desc = 'Ma tu lạnh lùng, đốt máu mình đổi lấy sức mạnh hắc ám.';
+    readonly build = 'Lối chơi: cận chiến bằng Huyết Trảo, đốt máu đổi sát thương, gọi oán hồn đánh hộ';
     readonly price = 0; // mở sẵn từ đầu, không cần mua
     readonly available = true;
     readonly robe = '#2a1a2e';
@@ -229,7 +229,7 @@ export class MaTu extends Character {
     // Story
     // =====================================================================
     protected tierNeed(nxt: number): string {
-        return 'Ma Đạo ' + this.tierPts + ' điểm. Hạ quái tích điểm, dưới 50% sinh lực nhận gấp đôi. Cần ' + nxt;
+        return 'Ma Đạo ' + this.tierPts + ' điểm. Giết quái được điểm, dưới nửa máu được gấp đôi. Đủ ' + nxt;
     }
 
     makeStoryPreview(box: Node, w: number, h: number): StoryPreview {

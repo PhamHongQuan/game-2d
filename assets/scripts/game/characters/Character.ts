@@ -48,6 +48,8 @@ export interface CharHost extends GameApi {
     clearForCinematic(): void;
     clearHostileShots(): void;
     openStory(id: StoryId): void;
+    /** hiện gợi ý hướng dẫn trên banner, mỗi id chỉ một lần trong đời save */
+    firstTip(id: string, title: string, sub: string): void;
 }
 
 /** Tuyệt Kỹ trong Luyện Công Trường: mục giả trong lưới chiêu và nhịp diễn lặp */
@@ -482,6 +484,7 @@ export abstract class Character {
         this.ultReadyT = 0;
         Audio.play('magnet');
         g.floatText(g.px, g.py + 70, 'TUYỆT KỸ SẴN SÀNG' + (g.portrait ? '' : ', nhấn Space'), ULT_GOLD, 22);
+        g.firstTip('ult', 'TUYỆT KỸ ĐÃ ĐẦY', g.portrait ? 'Chạm nút tròn đang sáng để tung chiêu' : 'Nhấn Space hoặc bấm nút tròn đang sáng');
     }
 
     /** nút tròn Tuyệt Kỹ góc dưới phải: vòng ngoài là thanh nộ, đầy thì phát sáng */

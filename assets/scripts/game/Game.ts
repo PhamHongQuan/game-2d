@@ -140,6 +140,9 @@ export class Game implements GameApi, CharHost {
     joyY = 0;
 
     shakeAmt = 0;
+    /** khựng hình khi đánh mạnh: thời gian còn lại, và mốc sớm nhất được khựng lại vì chí mạng */
+    hitStopT = 0;
+    critStopAt = 0;
     gcx = 1e9;
     gcy = 1e9;
 
@@ -350,7 +353,7 @@ export class Game implements GameApi, CharHost {
             } else {
                 this.nextBoss = 0; // Yêu Vương đầu tiên chờ mốc Đại Viên Mãn Luyện Khí
             }
-            this.showBanner(this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu thú, thu linh thạch để tu luyện!', this.realmCols[this.realm]);
+            this.showBanner(this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu, nhặt linh thạch để lên cấp', this.realmCols[this.realm]);
             this.saveRun(); // Phi Kiếm đánh thường đã có sẵn; chiêu mới chỉ mở khi lên cấp
             if (!this.dev) this.openLifeOffer();
         }
@@ -386,7 +389,8 @@ export class Game implements GameApi, CharHost {
         // máy yếu chạy khoảng 20-30 FPS: nới trần dt để game không bị chậm như quay chậm
         const realDt = Math.min(rawDt, Perf.low ? 1 / 24 : 1 / 30);
         // cảnh Tâm Ma chết: khựng hình rồi quay chậm (thế giới và hiệu ứng chạy chậm, cảnh quay vẫn theo giờ thật)
-        const dt = this.dying ? realDt * this.deathTimeScale(this.dying.t) : this.char.casting ? realDt * this.char.ultTimeScale() : realDt;
+        let dt = this.dying ? realDt * this.deathTimeScale(this.dying.t) : this.char.casting ? realDt * this.char.ultTimeScale() : realDt;
+        if (this.hitStopT > 0) { this.hitStopT -= realDt; dt *= 0.08; }
         if (this.state === 'over') {
             this.fx.update(dt);
             return;
@@ -652,7 +656,7 @@ export class Game implements GameApi, CharHost {
         if (this.iframe > 0 || this.state !== 'play' || this.dying) return;
         if (this.dev) { // chế độ dev: bất tử, chỉ hiện số sát thương để biết đòn có trúng
             const shown = Math.max(1, Math.round(d - this.stats.armor));
-            if (Math.random() < 0.3) this.floatText(this.px, this.py + 30, '-' + shown + ' (bất tử)', rgba(255, 160, 160), 16);
+            if (Math.random() < 0.3) this.floatText(this.px, this.py + 30, '-' + shown + ' · bất tử', rgba(255, 160, 160), 16);
             this.iframe = BALANCE.iframe;
             return;
         }
@@ -678,6 +682,7 @@ export class Game implements GameApi, CharHost {
         this.hurtNode.active = true;
         if (this.playerSprite) this.playerSprite.color = HIT_TINT;
         this.shake(4);
+        if (dmg >= this.stats.maxHp * 0.15) this.hitStop(0.06); // đòn nặng: khựng cho người chơi kịp thấy
         Audio.play('hurt');
         this.floatText(this.px, this.py + 30, '-' + dmg, hex('#ff5050'), 22);
         if (this.hp <= 0) {
@@ -864,7 +869,7 @@ export class Game implements GameApi, CharHost {
         }
         if (!this.tribulation && t >= BALANCE.tribulationAt) {
             this.tribulation = true;
-            this.showBanner('THIÊN KIẾP GIÁNG LÂM', 'Yêu thú cuồng bạo — trụ được bao lâu?', hex('#fff07a'));
+            this.showBanner('THIÊN KIẾP GIÁNG LÂM', 'Yêu thú cuồng bạo. Trụ được bao lâu?', hex('#fff07a'));
             Audio.play('tribulation');
             Audio.playMusic('tribulation');
             this.flashT = 0.6;
@@ -1217,9 +1222,12 @@ export class Game implements GameApi, CharHost {
             this.spawnPickup('heal', 0, e.x + 30, e.y);
             this.spawnPickup('magnet', 0, e.x - 30, e.y);
             this.showBanner('ĐÃ TRẢM YÊU VƯƠNG', '+40 vàng thưởng cuối trận', hex('#ffd34d'));
+            this.hitStop(0.18);
             this.shake(12);
         } else if (e.elite) {
             Audio.play('elitedie');
+            this.hitStop(0.09);
+            this.shake(6);
             for (let i = 0; i < 3; i++) this.spawnPickup('gold', coin, e.x + (Math.random() - 0.5) * 40, e.y + (Math.random() - 0.5) * 40);
             if (Math.random() < 0.3) this.spawnPickup('heal', 0, e.x + 20, e.y);
             if (Math.random() < 0.15) this.spawnPickup('magnet', 0, e.x - 20, e.y);
@@ -1291,6 +1299,8 @@ export class Game implements GameApi, CharHost {
         this.char.onDamageDealt(e);
         e.flashT = 0.08;
         Audio.play('hit');
+        // chí mạng khựng rất ngắn, giãn cách để mưa chí mạng không làm game giật
+        if (crit && this.time >= this.critStopAt) { this.hitStop(0.035); this.critStopAt = this.time + 0.3; this.shake(2); }
         e.flash.active = true;
         if (e.sprite) e.sprite.color = HIT_TINT;
         const minor = !crit && !e.elite && !e.boss;
@@ -1337,6 +1347,10 @@ export class Game implements GameApi, CharHost {
 
     shake(a: number) {
         this.shakeAmt = Math.max(this.shakeAmt, a);
+    }
+
+    hitStop(t: number) {
+        this.hitStopT = Math.max(this.hitStopT, t);
     }
 
 

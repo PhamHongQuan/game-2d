@@ -2,6 +2,7 @@ import { Node, Graphics, Color, Label } from 'cc';
 import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
+import { Save } from '../core/Save';
 import { Skill, skillGlyph } from './Skills';
 import { TAU, MAX_ACTIVE, MAX_PASSIVE, MAX_TEXTS } from './GameShared';
 import type { FloatText } from './GameShared';
@@ -16,6 +17,7 @@ declare module './Game' {
         showSkillTip(s: Skill): void;
         refreshSkillBar(): void;
         showBanner(title: string, sub: string, c: Color): void;
+        firstTip(id: string, title: string, sub: string): void;
         updateHud(dt: number): void;
         updateCooldowns(): void;
         squareSweep(h: number, k: number): number[];
@@ -273,6 +275,11 @@ export const HudMethods = {
         this.bannerSub.string = sub;
         this.bannerColor.set(c);
         this.bannerT = 2.6;
+    },
+
+    firstTip(this: Game, id: string, title: string, sub: string): void {
+        if (!Save.firstTip(id)) return;
+        this.showBanner(title, sub, hex('#ffd76a'));
     },
 
     updateHud(this: Game, dt: number): void {

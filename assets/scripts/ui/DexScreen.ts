@@ -179,7 +179,7 @@ export class DexScreen {
         };
         if (!known) {
             put('???', 22, rgba(120, 128, 150), true);
-            put('Chưa gặp. Hãy tu luyện để gặp nó.', 15, rgba(170, 180, 200));
+            put('Chưa gặp.', 15, rgba(170, 180, 200));
             return;
         }
         const rec = Save.data.dex[d.id];

@@ -158,7 +158,7 @@ export class SelectScreen {
             return;
         }
         mkLabel(this.root, 'TU TIÊN: VẠN YÊU SINH TỒN', 46, hex('#ffd76a'), 0, h / 2 - 62, { bold: true, outline: true });
-        mkLabel(this.root, 'Chọn đệ tử bước lên con đường nghịch thiên tu tiên', 19, rgba(210, 220, 240), 0, h / 2 - 104);
+        mkLabel(this.root, 'Chọn đệ tử', 19, rgba(210, 220, 240), 0, h / 2 - 104);
         // nút cài đặt góc trên trái: nhạc và âm thanh nằm trong đó
         mkButton(this.root, 'CÀI ĐẶT', -w / 2 + 95, h / 2 - 34, 150, 40, '#2a3448', () => this.showSettings(), 16);
         if (DEV_MODE) mkButton(this.root, 'DEV', -w / 2 + 95 + 166, h / 2 - 34, 90, 40, '#5a3a1a', () => this.showDevPanel(onStart), 16);
@@ -522,7 +522,7 @@ export class SelectScreen {
         const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + TONG_MON.length * rowH + 76;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'TÔNG MÔN', P ? 24 : 30, hex('#ffd76a'), 0, ph / 2 - 38, { bold: true, outline: true });
-        mkLabel(ov, 'Tu luyện vĩnh viễn, mọi đệ tử đều được hưởng · Kho vàng: ' + Save.data.gold, P ? 13 : 16, hex('#ffd34d'), 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
+        mkLabel(ov, 'Tăng vĩnh viễn cho mọi đệ tử · Kho vàng: ' + Save.data.gold, P ? 13 : 16, hex('#ffd34d'), 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
         const reopen = () => {
             Save.save();
             setText(this.goldLabel, 'Kho vàng: ' + Save.data.gold);
@@ -596,7 +596,7 @@ export class SelectScreen {
         const c = getCharacter(run.char);
         const lv = run.level || 1, rk = Math.min(c.realms.length - 1, run.realm || 0);
         mkLabel(ov, c.name, 22, WHITE, 0, ph / 2 - 84, { bold: true });
-        const info = c.realms[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + '), đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
+        const info = c.realms[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' · cấp ' + lv + ', đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
         mkLabel(ov, info, P ? 13 : 18, hex(c.realms[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
         mkButton(ov, 'Tiếp tục tu luyện', 0, -24, Math.min(320, pw - 40), 56, '#2f6b4a', () => onStart('__continue__'), P ? 16 : 21);
         mkButton(ov, 'Bỏ ván này, không nhận vàng', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
