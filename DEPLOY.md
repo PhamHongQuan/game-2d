@@ -545,10 +545,11 @@ dig +short NS example.com @1.1.1.1                     # phải ra nameserver Cl
 
 Mặc định chỉ mở được Coolify trên chính máy nhà. Route `coolify.` ở Phần 9 chỉ cho `/webhooks/` đi qua, nên vẫn chưa vào được trang quản trị. Muốn mở từ chỗ khác:
 
-1. **Khoá trước, mở sau.** Zero Trust → **Access → Applications → Add an application → Self-hosted**, domain `coolify.example.com`, tạo policy **Allow** chỉ cho email của bạn.
-2. Sửa route `coolify` ở Phần 9.1: xoá ô **Path** để mọi đường dẫn đi qua.
+1. **Khoá trước, mở sau.** Zero Trust → **Access → Applications → Add an application → Self-hosted and private → Public DNS**, subdomain `coolify`, Path để trống, tạo policy **Allow**, Include **Emails** là email của bạn.
+2. **Cho webhook đi qua:** policy của Access không lọc theo đường dẫn, nên tạo thêm **một application nữa** cùng subdomain `coolify`, **Path `webhooks`**, policy **Bypass**, Include **Everyone**. Application có path cụ thể hơn được ưu tiên.
+3. Sửa route `coolify` ở Phần 9.1: xoá ô **Path** để mọi đường dẫn đi qua.
 
-Từ đó, mỗi lần mở `https://coolify.example.com` Cloudflare sẽ gửi mã đăng nhập vào email của bạn. Webhook của GitHub vẫn phải đi qua được: trong Access application, thêm một policy **Bypass** cho đường dẫn `/webhooks/`.
+Từ đó, mỗi lần mở `https://coolify.example.com` Cloudflare sẽ gửi mã đăng nhập vào email của bạn, còn GitHub vẫn gọi được `/webhooks/`.
 
 ---
 

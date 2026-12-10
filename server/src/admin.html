@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thống kê Tu Tiên</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0b0f1c;
+  --surface: #151b2e;
+  --ink: #eef2fa;
+  --ink-2: #9aa6c2;
+  --grid: #232b44;
+  --axis: #3a4566;
+  --ring: rgba(255, 255, 255, 0.08);
+  --accent: #ffd76a;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 24px clamp(16px, 3vw, 40px) 48px; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+h1 { margin: 0; font-size: 22px; color: var(--accent); font-weight: 650; }
+.spacer { flex: 1; }
+.muted { color: var(--ink-2); font-size: 12px; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 3px; }
+.seg button { font: inherit; color: var(--ink-2); background: none; border: 0; padding: 6px 14px; border-radius: 7px; cursor: pointer; }
+.seg button:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.seg button[aria-pressed="true"] { background: #2a3456; color: var(--ink); font-weight: 600; }
+.tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.tile { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.tile .v { font-size: 28px; font-weight: 650; line-height: 1.15; }
+.tile .l { color: var(--ink-2); font-size: 12px; margin-top: 4px; }
+.tile .d { color: var(--ink-2); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 16px 10px; min-width: 0; grid-column: span 4; }
+.card.w8 { grid-column: span 8; }
+.card.w6 { grid-column: span 6; }
+.card h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.card .sub { color: var(--ink-2); font-size: 12px; margin: 2px 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 12px; margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 6px; }
+.chart { position: relative; height: 240px; }
+.chart.tall { height: 280px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart svg text.val { fill: var(--ink); font-size: 12px; }
+.chart svg text.cat { fill: var(--ink); font-size: 12px; font-variant-numeric: normal; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); }
+.mark { transition: opacity 0.12s; }
+.mark.hover { opacity: 0.75; }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: #0f1424; border: 1px solid #2c3654; border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); display: none; min-width: 140px; }
+#tip .h { color: var(--ink-2); margin-bottom: 4px; }
+#tip .r { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+#tip .r i { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+#tip .r b { font-variant-numeric: tabular-nums; min-width: 36px; }
+#tip .r span { color: var(--ink-2); }
+details { margin-top: 24px; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 12px 16px; }
+summary { cursor: pointer; color: var(--ink-2); }
+details h3 { font-size: 13px; color: var(--accent); margin: 18px 0 6px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+th { color: var(--ink-2); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; }
+#login { display: flex; gap: 8px; }
+input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #2a3350; background: var(--surface); color: var(--ink); }
+.btn { background: #2f5a48; cursor: pointer; }
+#err { color: #ff8a7a; }
+#out.loading { opacity: 0.55; transition: opacity 0.2s; }
+@media (max-width: 1100px) { .card, .card.w6 { grid-column: span 6; } .card.w8 { grid-column: span 12; } }
+@media (max-width: 720px) { .card, .card.w8, .card.w6 { grid-column: span 12; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Thống kê Tu Tiên</h1>
+  <div class="seg" id="range" role="group" aria-label="Khoảng thời gian">
+    <button data-d="7">7 ngày</button><button data-d="14">14 ngày</button><button data-d="30">30 ngày</button><button data-d="90">90 ngày</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="muted" id="stamp"></span>
+</header>
+<div id="login"><input id="tok" type="password" placeholder="ADMIN_TOKEN" size="40"><button class="btn" id="go">Xem</button></div>
+<p id="err"></p>
+<div id="out" hidden>
+  <section class="tiles" id="tiles"></section>
+  <section class="grid">
+    <div class="card w8"><h2>Hoạt động mỗi ngày</h2><div class="sub">Số người chơi, ván bắt đầu và ván kết thúc</div><div class="legend" id="lg-act"></div><div class="chart tall" id="c-act"></div></div>
+    <div class="card"><h2>Tài khoản mới</h2><div class="sub">Mỗi ngày</div><div class="chart tall" id="c-new"></div></div>
+    <div class="card"><h2>Ván theo nhân vật</h2><div class="sub">Số ván đã kết thúc</div><div class="chart" id="c-char"></div></div>
+    <div class="card"><h2>Thời gian sống mỗi ván</h2><div class="sub">Số ván theo khoảng thời gian</div><div class="chart" id="c-len"></div></div>
+    <div class="card"><h2>Cảnh giới khi kết thúc</h2><div class="sub">Số ván dừng ở mỗi cảnh giới</div><div class="chart" id="c-realm"></div></div>
+    <div class="card w6"><h2>Thời gian sống trung bình</h2><div class="sub">Phút mỗi ván, theo ngày kết thúc</div><div class="chart" id="c-avg"></div></div>
+    <div class="card w6"><h2>Tin chat</h2><div class="sub">Mỗi ngày</div><div class="chart" id="c-chat"></div></div>
+  </section>
+  <details><summary>Bảng số liệu</summary><div id="tables"></div></details>
+</div>
+<div id="tip"></div>
+<script>
+'use strict';
+const K = 'tutien_admin_token', KD = 'tutien_admin_days';
+const CHAR = { kiem_tu: 'Kiếm Tu', phu_tu: 'Phù Tu', ma_tu: 'Ma Tu' };
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (n) => n == null ? '' : Number(n).toLocaleString('vi-VN');
+const mmss = (s) => s == null ? 'Chưa có' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const dm = (day) => day.slice(8, 10) + '/' + day.slice(5, 7);
+let data = null, days = Number(localStorage.getItem(KD)) || 14;
+
+function el(tag, attrs, parent, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text != null) n.textContent = text;
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function h(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+/** 4 vạch chia tròn số: bước 1, 2, 5 nhân 10 mũ k */
+function ticks(max) {
+  if (max <= 0) return { top: 1, step: 1 };
+  const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw);
+  const st = Math.max(step, max < 4 ? 1 : step);
+  return { top: Math.ceil(max / st) * st, step: st };
+}
+function setup(id) {
+  const box = $(id);
+  box.textContent = '';
+  const w = box.clientWidth, hgt = box.clientHeight;
+  const svg = el('svg', { viewBox: '0 0 ' + w + ' ' + hgt, role: 'img' }, box);
+  return { box, svg, w, h: hgt };
+}
+function empty(box) { box.appendChild(h('div', 'empty', 'Chưa có dữ liệu trong khoảng này')); }
+function yAxis(svg, x0, x1, y, top, step, fmtY) {
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    const yy = y(v);
+    el('line', { x1: x0, x2: x1, y1: yy, y2: yy, stroke: v === 0 ? css('--axis') : css('--grid'), 'stroke-width': 1, 'shape-rendering': 'crispEdges' }, svg);
+    el('text', { x: x0 - 8, y: yy + 4, 'text-anchor': 'end' }, svg, fmtY ? fmtY(v) : fmt(v));
+  }
+}
+/** cột có đầu bo 4px, đáy vuông nằm trên đường gốc */
+function colPath(x, y, w, base) {
+  const r = Math.min(4, w / 2, base - y);
+  if (base - y <= 0) return '';
+  return 'M' + x + ',' + base + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + base + 'Z';
+}
+function barPath(x0, y, len, t) {
+  const r = Math.min(4, t / 2, len);
+  if (len <= 0) return '';
+  const x1 = x0 + len;
+  return 'M' + x0 + ',' + y + 'H' + (x1 - r) + 'Q' + x1 + ',' + y + ' ' + x1 + ',' + (y + r) + 'V' + (y + t - r) + 'Q' + x1 + ',' + (y + t) + ' ' + (x1 - r) + ',' + (y + t) + 'H' + x0 + 'Z';
+}
+
+// ---- tooltip: một khung dùng chung, chữ gán bằng textContent ----
+const tip = $('tip');
+function showTip(ev, head, rows) {
+  tip.textContent = '';
+  tip.appendChild(h('div', 'h', head));
+  for (const r of rows) {
+    const row = h('div', 'r');
+    const key = h('i'); key.style.background = r.color; row.appendChild(key);
+    row.appendChild(h('b', '', r.value));
+    row.appendChild(h('span', '', r.name));
+    tip.appendChild(row);
+  }
+  tip.style.display = 'block';
+  const pad = 14, tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + tw > innerWidth - 8) x = ev.clientX - tw - pad;
+  if (y + th > innerHeight - 8) y = ev.clientY - th - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+
+/** đường theo ngày; null làm đứt nét; rê chuột: vạch dọc bắt ngày gần nhất, tooltip liệt kê mọi chuỗi */
+function lineChart(id, days, series, opt) {
+  const { box, svg, w, h: H } = setup(id);
+  const all = series.flatMap((s) => s.values.filter((v) => v != null));
+  if (!all.length || (opt.zeroEmpty && all.every((v) => v === 0))) { empty(box); return; }
+  const m = { l: 44, r: 14, t: 10, b: 26 };
+  const { top, step } = ticks(Math.max(...all));
+  const n = days.length, iw = w - m.l - m.r, ih = H - m.t - m.b;
+  const x = (i) => m.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
+  const y = (v) => m.t + ih - (v / top) * ih;
+  yAxis(svg, m.l, w - m.r, y, top, step, opt.fmtY);
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
+  days.forEach((d, i) => { if ((n - 1 - i) % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg, dm(d)); });
+  for (const s of series) {
+    if (opt.area && series.length === 1) {
+      let a = '';
+      s.values.forEach((v, i) => { if (v != null) a += (a ? 'L' : 'M') + x(i) + ',' + y(v); });
+      const firstI = s.values.findIndex((v) => v != null), lastI = s.values.length - 1 - [...s.values].reverse().findIndex((v) => v != null);
+      el('path', { d: a + 'L' + x(lastI) + ',' + y(0) + 'L' + x(firstI) + ',' + y(0) + 'Z', fill: s.color, 'fill-opacity': 0.1 }, svg);
+    }
+    let d = '', pen = false;
+    s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ',' + y(v); pen = true; });
+    el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    const li = s.values.length - 1 - [...s.values].reverse().findIndex((v) => v != null);
+    el('circle', { cx: x(li), cy: y(s.values[li]), r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2 }, svg);
+  }
+  const hair = el('line', { y1: m.t, y2: m.t + ih, stroke: css('--axis'), 'stroke-width': 1, visibility: 'hidden' }, svg);
+  const dots = series.map((s) => el('circle', { r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2, visibility: 'hidden' }, svg));
+  const hit = el('rect', { x: m.l - 10, y: 0, width: iw + 20, height: H, fill: 'transparent' }, svg);
+  hit.addEventListener('pointermove', (ev) => {
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / iw) * (n - 1))));
+    hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
+    series.forEach((s, k) => {
+      const v = s.values[i];
+      dots[k].setAttribute('visibility', v == null ? 'hidden' : 'visible');
+      if (v != null) { dots[k].setAttribute('cx', x(i)); dots[k].setAttribute('cy', y(v)); }
+    });
+    showTip(ev, days[i], series.map((s) => ({ color: s.color, value: opt.fmtTip ? opt.fmtTip(s.raw ? s.raw[i] : s.values[i]) : fmt(s.values[i]), name: s.name })));
+  });
+  hit.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); hideTip(); });
+}
+
+/** cột đứng một chuỗi: chỉ ghi số trên cột cao nhất, còn lại xem bằng tooltip hoặc bảng */
+function columnChart(id, labels, values, opt) {
+  const { box, svg, w, h: H } = setup(id);
+  if (!values.some((v) => v > 0)) { empty(box); return; }
+  const m = { l: 40, r: 10, t: 18, b: opt.wrap ? 34 : 26 };
+  const { top, step } = ticks(Math.max(...values));
+  const n = values.length, iw = w - m.l - m.r, ih = H - m.t - m.b, band = iw / n;
+  const bw = Math.max(2, Math.min(24, band - 2));
+  const y = (v) => m.t + ih - (v / top) * ih, base = y(0);
+  yAxis(svg, m.l, w - m.r, y, top, step);
+  const maxI = values.indexOf(Math.max(...values));
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
+  values.forEach((v, i) => {
+    const cx = m.l + band * i + band / 2;
+    const p = el('path', { d: colPath(cx - bw / 2, y(v), bw, base), fill: opt.color, class: 'mark' }, svg);
+    if (i === maxI) el('text', { x: cx, y: y(v) - 6, 'text-anchor': 'middle', class: 'val' }, svg, fmt(v));
+    if (opt.wrap) {
+      const t = el('text', { x: cx, y: H - 18, 'text-anchor': 'middle' }, svg);
+      String(labels[i]).split(' ').reduce((acc, wd, k, arr) => { if (k === Math.ceil(arr.length / 2)) acc.push(''); acc[acc.length - 1] += (acc[acc.length - 1] ? ' ' : '') + wd; return acc; }, ['']).forEach((ln, k) => el('tspan', { x: cx, dy: k ? 12 : 0 }, t, ln));
+    } else if ((n - 1 - i) % every === 0) el('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }, svg, opt.fmtX ? opt.fmtX(labels[i]) : labels[i]);
+    const hit = el('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, fill: 'transparent' }, svg);
+    hit.addEventListener('pointermove', (ev) => { p.classList.add('hover'); showTip(ev, labels[i], [{ color: opt.color, value: fmt(v), name: opt.name }]); });
+    hit.addEventListener('pointerleave', () => { p.classList.remove('hover'); hideTip(); });
+  });
+}
+
+/** thanh ngang: tên bên trái, số ở đầu thanh */
+function barChart(id, rows, opt) {
+  const { box, svg, w, h: H } = setup(id);
+  if (!rows.length || !rows.some((r) => r.value > 0)) { empty(box); return; }
+  const labW = Math.min(110, w * 0.32), m = { l: labW + 8, r: 44, t: 4, b: 4 };
+  const iw = w - m.l - m.r, band = Math.min(40, (H - m.t - m.b) / rows.length), t = Math.min(20, band - 6);
+  const max = Math.max(...rows.map((r) => r.value));
+  m.t += Math.max(0, (H - m.t - m.b - band * rows.length) / 2);
+  el('line', { x1: m.l, x2: m.l, y1: m.t, y2: m.t + band * rows.length, stroke: css('--axis'), 'stroke-width': 1, 'shape-rendering': 'crispEdges' }, svg);
+  rows.forEach((r, i) => {
+    const yy = m.t + band * i + (band - t) / 2, len = max ? (r.value / max) * iw : 0;
+    el('text', { x: m.l - 8, y: yy + t / 2 + 4, 'text-anchor': 'end', class: 'cat' }, svg, r.label);
+    const p = el('path', { d: barPath(m.l, yy, len, t), fill: opt.color, class: 'mark' }, svg);
+    el('text', { x: m.l + len + 6, y: yy + t / 2 + 4, class: 'val' }, svg, fmt(r.value));
+    const hit = el('rect', { x: 0, y: m.t + band * i, width: w, height: band, fill: 'transparent' }, svg);
+    hit.addEventListener('pointermove', (ev) => { p.classList.add('hover'); showTip(ev, r.label, r.tip || [{ color: opt.color, value: fmt(r.value), name: opt.name }]); });
+    hit.addEventListener('pointerleave', () => { p.classList.remove('hover'); hideTip(); });
+  });
+}
+
+function tiles(d) {
+  const t = d.totals, box = $('tiles');
+  box.textContent = '';
+  const add = (v, l, note) => {
+    const n = h('div', 'tile');
+    n.appendChild(h('div', 'v', v));
+    n.appendChild(h('div', 'l', l));
+    if (note) n.appendChild(h('div', 'd', note));
+    box.appendChild(n);
+  };
+  const span = d.days + ' ngày qua';
+  add(fmt(d.online), 'Đang online', 'Ngay lúc này');
+  add(fmt(t.users), 'Tài khoản', '+' + fmt(t.new_users) + ' trong ' + span);
+  add(fmt(t.players), 'Người chơi', 'Có chơi trong ' + span);
+  add(fmt(t.finished), 'Ván kết thúc', span);
+  add(mmss(t.avg_time), 'Sống trung bình', 'Mỗi ván, ' + span);
+  add(fmt(t.chats), 'Tin chat', span);
+  add(fmt(t.banned), 'Bị ban', 'Tổng');
+}
+
+function tables(d) {
+  const box = $('tables');
+  box.textContent = '';
+  const table = (title, head, rows) => {
+    box.appendChild(h('h3', '', title));
+    const tb = h('table'), hr = h('tr');
+    head.forEach((x) => hr.appendChild(h('th', '', x)));
+    tb.appendChild(hr);
+    rows.forEach((r) => { const tr = h('tr'); r.forEach((c) => tr.appendChild(h('td', '', c))); tb.appendChild(tr); });
+    box.appendChild(tb);
+  };
+  table('Theo ngày', ['Ngày', 'Tài khoản mới', 'Người chơi', 'Ván bắt đầu', 'Ván kết thúc', 'Sống TB', 'Tin chat'],
+    [...d.daily].reverse().map((x) => [x.day, fmt(x.new_users), fmt(x.players), fmt(x.runs), fmt(x.finished), x.avg_time == null ? '' : mmss(x.avg_time), fmt(x.chats)]));
+  table('Nhân vật', ['Nhân vật', 'Ván', 'Người chơi', 'Sống TB', 'Lâu nhất', 'Cấp TB'],
+    d.chars.map((x) => [CHAR[x.char_id] || x.char_id, fmt(x.runs), fmt(x.players), mmss(x.avg_time), mmss(x.max_time), x.avg_level]));
+  table('Thời gian sống mỗi ván', ['Khoảng', 'Ván'], d.lengths.map((x) => [x.bucket, fmt(x.runs)]));
+  table('Cảnh giới khi kết thúc', ['Cảnh giới', 'Ván'], d.realms.map((x) => [x.realm_name, fmt(x.runs)]));
+}
+
+function render() {
+  if (!data) return;
+  const d = data, days = d.daily.map((x) => x.day);
+  tiles(d);
+  const S = [
+    { name: 'Người chơi', color: css('--s1'), values: d.daily.map((x) => x.players) },
+    { name: 'Ván bắt đầu', color: css('--s2'), values: d.daily.map((x) => x.runs) },
+    { name: 'Ván kết thúc', color: css('--s3'), values: d.daily.map((x) => x.finished) },
+  ];
+  const lg = $('lg-act');
+  lg.textContent = '';
+  for (const s of S) { const it = h('span'); const k = h('i'); k.style.background = s.color; it.appendChild(k); it.appendChild(document.createTextNode(s.name)); lg.appendChild(it); }
+  lineChart('c-act', days, S, { zeroEmpty: true });
+  columnChart('c-new', days, d.daily.map((x) => x.new_users), { color: css('--s1'), name: 'Tài khoản mới', fmtX: dm });
+  barChart('c-char', d.chars.map((x) => ({
+    label: CHAR[x.char_id] || x.char_id, value: x.runs,
+    tip: [{ color: css('--s1'), value: fmt(x.runs), name: 'Ván' }, { color: css('--s1'), value: fmt(x.players), name: 'Người chơi' },
+      { color: css('--s1'), value: mmss(x.avg_time), name: 'Sống trung bình' }, { color: css('--s1'), value: String(x.avg_level), name: 'Cấp trung bình' }],
+  })), { color: css('--s1'), name: 'Ván' });
+  columnChart('c-len', d.lengths.map((x) => x.bucket), d.lengths.map((x) => x.runs), { color: css('--s1'), name: 'Ván', wrap: true });
+  barChart('c-realm', d.realms.map((x) => ({ label: x.realm_name, value: x.runs })), { color: css('--s1'), name: 'Ván' });
+  lineChart('c-avg', days, [{ name: 'Sống trung bình', color: css('--s1'), values: d.daily.map((x) => x.avg_time == null ? null : x.avg_time / 60), raw: d.daily.map((x) => x.avg_time) }],
+    { area: true, fmtY: (v) => (Math.round(v * 10) / 10).toLocaleString('vi-VN'), fmtTip: mmss });
+  columnChart('c-chat', days, d.daily.map((x) => x.chats), { color: css('--s1'), name: 'Tin chat', fmtX: dm });
+  tables(d);
+}
+
+async function load() {
+  const tok = localStorage.getItem(K);
+  if (!tok) return;
+  $('out').classList.add('loading');
+  let r;
+  try { r = await fetch('/admin/stats?days=' + days, { headers: { authorization: 'Bearer ' + tok } }); }
+  catch (e) { $('err').textContent = 'Không kết nối được máy chủ'; $('out').classList.remove('loading'); return; }
+  $('out').classList.remove('loading');
+  if (r.status === 401) { localStorage.removeItem(K); $('err').textContent = 'Sai mã'; $('login').hidden = false; $('out').hidden = true; return; }
+  if (!r.ok) { $('err').textContent = 'Lỗi ' + r.status; return; }
+  data = await r.json();
+  $('login').hidden = true; $('out').hidden = false; $('err').textContent = '';
+  $('stamp').textContent = 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' · tự làm mới mỗi phút';
+  render();
+}
+
+function markRange() { for (const b of $('range').children) b.setAttribute('aria-pressed', String(Number(b.dataset.d) === days)); }
+$('range').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  days = Number(b.dataset.d);
+  localStorage.setItem(KD, String(days));
+  markRange();
+  load();
+});
+$('go').onclick = () => { localStorage.setItem(K, $('tok').value.trim()); load(); };
+$('tok').onkeydown = (e) => { if (e.key === 'Enter') $('go').onclick(); };
+let rt = 0;
+new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 120); }).observe(document.body);
+markRange();
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
