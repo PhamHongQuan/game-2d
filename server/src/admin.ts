@@ -70,7 +70,7 @@ export async function adminPage(req: IncomingMessage, res: ServerResponse): Prom
     adminLimit(clientIp(req));
     if (config.adminToken.length < 24) throw new HttpError(404, 'not_found');
     res.writeHead(200, {
-        'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+        'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, no-transform',
         'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'self'; frame-ancestors 'none'",
         'x-robots-tag': 'noindex',
     });
