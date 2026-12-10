@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Thống kê Tu Tiên</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f1c'/%3E%3Cpath d='M16 3l2.2 4v13h-4.4V7z' fill='%23ffd76a'/%3E%3Cpath d='M9 20h14v2.4H9z' fill='%23ffd76a'/%3E%3Cpath d='M14.8 22.4h2.4V27h-2.4z' fill='%23c9a24a'/%3E%3Ccircle cx='16' cy='28.4' r='1.6' fill='%23c9a24a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:wght@600;700&display=swap">
 <style>
 :root {
   color-scheme: dark;
@@ -21,9 +25,11 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; padding: 24px clamp(16px, 3vw, 40px) 48px; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; padding: 24px clamp(16px, 3vw, 40px) 48px; background: var(--page); color: var(--ink); font: 14px/1.5 "Be Vietnam Pro", system-ui, sans-serif; font-feature-settings: "tnum"; }
 header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-h1 { margin: 0; font-size: 22px; color: var(--accent); font-weight: 650; }
+h1 { margin: 0; font: 700 30px/1 "Cormorant Garamond", Georgia, serif; color: var(--accent); letter-spacing: 0.01em; display: flex; align-items: center; gap: 10px; }
+h1 img { width: 30px; height: 30px; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .spacer { flex: 1; }
 .muted { color: var(--ink-2); font-size: 12px; }
 .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 3px; }
@@ -31,15 +37,17 @@ h1 { margin: 0; font-size: 22px; color: var(--accent); font-weight: 650; }
 .seg button:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
 .seg button[aria-pressed="true"] { background: #2a3456; color: var(--ink); font-weight: 600; }
 .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-.tile { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
-.tile .v { font-size: 28px; font-weight: 650; line-height: 1.15; }
+.tile { position: relative; flex: 1 1 150px; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.tile .ic { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; color: var(--accent); opacity: 0.7; }
+.tile .v { font-size: 28px; font-weight: 600; line-height: 1.15; }
 .tile .l { color: var(--ink-2); font-size: 12px; margin-top: 4px; }
 .tile .d { color: var(--ink-2); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 16px 10px; min-width: 0; grid-column: span 4; }
 .card.w8 { grid-column: span 8; }
 .card.w6 { grid-column: span 6; }
-.card h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.card h2 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card h2 .ic { color: var(--accent); }
 .card .sub { color: var(--ink-2); font-size: 12px; margin: 2px 0 8px; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 12px; margin-bottom: 4px; }
 .legend i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 6px; }
@@ -75,8 +83,21 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-online" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></symbol>
+  <symbol id="i-mountain" viewBox="0 0 24 24"><path d="M8 3l4 8 5-5 5 15H2z"/></symbol>
+</svg>
 <header>
-  <h1>Thống kê Tu Tiên</h1>
+  <h1><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f1c'/%3E%3Cpath d='M16 3l2.2 4v13h-4.4V7z' fill='%23ffd76a'/%3E%3Cpath d='M9 20h14v2.4H9z' fill='%23ffd76a'/%3E%3Cpath d='M14.8 22.4h2.4V27h-2.4z' fill='%23c9a24a'/%3E%3Ccircle cx='16' cy='28.4' r='1.6' fill='%23c9a24a'/%3E%3C/svg%3E" alt="">Thống kê Tu Tiên</h1>
   <div class="seg" id="range" role="group" aria-label="Khoảng thời gian">
     <button data-d="7">7 ngày</button><button data-d="14">14 ngày</button><button data-d="30">30 ngày</button><button data-d="90">90 ngày</button>
   </div>
@@ -88,13 +109,13 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
 <div id="out" hidden>
   <section class="tiles" id="tiles"></section>
   <section class="grid">
-    <div class="card w8"><h2>Hoạt động mỗi ngày</h2><div class="sub">Số người chơi, ván bắt đầu và ván kết thúc</div><div class="legend" id="lg-act"></div><div class="chart tall" id="c-act"></div></div>
-    <div class="card"><h2>Tài khoản mới</h2><div class="sub">Mỗi ngày</div><div class="chart tall" id="c-new"></div></div>
-    <div class="card"><h2>Ván theo nhân vật</h2><div class="sub">Số ván đã kết thúc</div><div class="chart" id="c-char"></div></div>
-    <div class="card"><h2>Thời gian sống mỗi ván</h2><div class="sub">Số ván theo khoảng thời gian</div><div class="chart" id="c-len"></div></div>
-    <div class="card"><h2>Cảnh giới khi kết thúc</h2><div class="sub">Số ván dừng ở mỗi cảnh giới</div><div class="chart" id="c-realm"></div></div>
-    <div class="card w6"><h2>Thời gian sống trung bình</h2><div class="sub">Phút mỗi ván, theo ngày kết thúc</div><div class="chart" id="c-avg"></div></div>
-    <div class="card w6"><h2>Tin chat</h2><div class="sub">Mỗi ngày</div><div class="chart" id="c-chat"></div></div>
+    <div class="card w8"><h2><svg class="ic"><use href="#i-activity"/></svg>Hoạt động mỗi ngày</h2><div class="sub">Số người chơi, ván bắt đầu và ván kết thúc</div><div class="legend" id="lg-act"></div><div class="chart tall" id="c-act"></div></div>
+    <div class="card"><h2><svg class="ic"><use href="#i-user-plus"/></svg>Tài khoản mới</h2><div class="sub">Mỗi ngày</div><div class="chart tall" id="c-new"></div></div>
+    <div class="card"><h2><svg class="ic"><use href="#i-sword"/></svg>Ván theo nhân vật</h2><div class="sub">Số ván đã kết thúc</div><div class="chart" id="c-char"></div></div>
+    <div class="card"><h2><svg class="ic"><use href="#i-hourglass"/></svg>Thời gian sống mỗi ván</h2><div class="sub">Số ván theo khoảng thời gian</div><div class="chart" id="c-len"></div></div>
+    <div class="card"><h2><svg class="ic"><use href="#i-mountain"/></svg>Cảnh giới khi kết thúc</h2><div class="sub">Số ván dừng ở mỗi cảnh giới</div><div class="chart" id="c-realm"></div></div>
+    <div class="card w6"><h2><svg class="ic"><use href="#i-clock"/></svg>Thời gian sống trung bình</h2><div class="sub">Phút mỗi ván, theo ngày kết thúc</div><div class="chart" id="c-avg"></div></div>
+    <div class="card w6"><h2><svg class="ic"><use href="#i-chat"/></svg>Tin chat</h2><div class="sub">Mỗi ngày</div><div class="chart" id="c-chat"></div></div>
   </section>
   <details><summary>Bảng số liệu</summary><div id="tables"></div></details>
 </div>
@@ -273,21 +294,23 @@ function barChart(id, rows, opt) {
 function tiles(d) {
   const t = d.totals, box = $('tiles');
   box.textContent = '';
-  const add = (v, l, note) => {
+  const add = (v, l, note, icon) => {
     const n = h('div', 'tile');
+    const ic = el('svg', { class: 'ic' }, n);
+    el('use', { href: '#i-' + icon }, ic);
     n.appendChild(h('div', 'v', v));
     n.appendChild(h('div', 'l', l));
     if (note) n.appendChild(h('div', 'd', note));
     box.appendChild(n);
   };
   const span = d.days + ' ngày qua';
-  add(fmt(d.online), 'Đang online', 'Ngay lúc này');
-  add(fmt(t.users), 'Tài khoản', '+' + fmt(t.new_users) + ' trong ' + span);
-  add(fmt(t.players), 'Người chơi', 'Có chơi trong ' + span);
-  add(fmt(t.finished), 'Ván kết thúc', span);
-  add(mmss(t.avg_time), 'Sống trung bình', 'Mỗi ván, ' + span);
-  add(fmt(t.chats), 'Tin chat', span);
-  add(fmt(t.banned), 'Bị ban', 'Tổng');
+  add(fmt(d.online), 'Đang online', 'Ngay lúc này', 'online');
+  add(fmt(t.users), 'Tài khoản', '+' + fmt(t.new_users) + ' trong ' + span, 'user-plus');
+  add(fmt(t.players), 'Người chơi', 'Có chơi trong ' + span, 'users');
+  add(fmt(t.finished), 'Ván kết thúc', span, 'flag');
+  add(mmss(t.avg_time), 'Sống trung bình', 'Mỗi ván, ' + span, 'clock');
+  add(fmt(t.chats), 'Tin chat', span, 'chat');
+  add(fmt(t.banned), 'Bị ban', 'Tổng', 'ban');
 }
 
 function tables(d) {
