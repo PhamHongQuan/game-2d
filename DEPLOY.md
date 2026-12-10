@@ -633,3 +633,9 @@ update users set muted_until = null where username_lower = 'ten_nguoi_choi';
 ```
 
 Thiên Bảng cache 15 giây nên sau khi ban có thể phải chờ một chút. Log server có dòng `implausible run` hoặc `run without checkpoints` khi ai đó nộp kết quả không hợp lý.
+
+## Trang thống kê
+
+Đặt biến `ADMIN_TOKEN` cho service server, chuỗi ngẫu nhiên ít nhất 24 ký tự, ví dụ `openssl rand -base64 32`.
+Mở `PUBLIC_API_URL/admin`, ví dụ `https://api.example.com/admin`, dán mã đó vào là xem được: người online, tài khoản mới,
+số ván và thời gian sống theo ngày, theo nhân vật, cảnh giới lúc kết thúc. Trang tự làm mới mỗi phút. Bỏ trống `ADMIN_TOKEN` thì trang tắt.

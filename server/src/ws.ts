@@ -94,7 +94,7 @@ export function broadcast(msg: object): void {
     for (const c of conns) if (c.authed && c.ws.readyState === WebSocket.OPEN) c.ws.send(s);
 }
 
-function onlineCount(): number {
+export function onlineCount(): number {
     let n = 0;
     for (const c of conns) if (c.authed) n++;
     return n;

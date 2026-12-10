@@ -19,6 +19,7 @@ assets/scripts/
   data/Realms.ts        9 realms × 5 stages, aura, appearance
   data/Enemies.ts       enemy defs, Yêu Vương bosses, boss skills
   data/Characters.ts    selectable characters
+  data/Daily.ts         daily quests: pool, per-day pick, progress on run end, claim gold
   data/AtlasData.ts     auto-generated atlas data, DO NOT read
   game/Types.ts         Enemy, Projectile, PlayerStats, GameApi
   game/Game.ts          run core: fields, constructor, update, player, enemy spawn,
@@ -47,6 +48,7 @@ assets/scripts/
   ui/                   SelectScreen, CodexScreen, DexScreen, LoadingScreen
 server/                 backend, Node 24 runs .ts directly, Postgres; own package.json + Dockerfile. See DEPLOY.md
 web/                    Dockerfile + nginx.conf for the Cocos web build; tools/deploy-web.sh pushes to branch web-dist
+  pwa/                  manifest + app icon, copied unhashed into the build root by deploy-web.sh
 art/                    source spritesheets & atlas
   actors/               character/enemy sheets, 4 directions × 4 steps
   aura/                 realm auras + breakthrough images

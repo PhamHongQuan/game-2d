@@ -50,6 +50,7 @@ git fetch -q origin "$BRANCH" 2>/dev/null || true
 rm -rf "$WT"
 mkdir -p "$WT"
 cp -r "$SRC" "$WT/dist"
+cp web/pwa/* "$WT/dist/"
 cp web/Dockerfile web/nginx.conf "$WT/"
 IDX="$(pwd)/.git/deploy-web-index"
 rm -f "$IDX"

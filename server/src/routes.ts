@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, signToken } from './auth.ts';
 import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str, num } from './http.ts';
 import { broadcast } from './ws.ts';
 import { googleStart, googleCallback, googleRedeem } from './google.ts';
+import { adminPage, adminStats } from './admin.ts';
 
 type Handler = (req: IncomingMessage, res: ServerResponse, params: string[]) => Promise<void>;
 
@@ -279,6 +280,8 @@ const routes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'POST', path: /^\/runs\/([0-9a-f-]{36})\/finish$/, fn: finishRun },
     { method: 'POST', path: /^\/runs\/([0-9a-f-]{36})\/cp$/, fn: checkpoint },
     { method: 'GET', path: /^\/leaderboard$/, fn: leaderboard },
+    { method: 'GET', path: /^\/admin\/?$/, fn: adminPage },
+    { method: 'GET', path: /^\/admin\/stats$/, fn: adminStats },
 ];
 
 export async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {

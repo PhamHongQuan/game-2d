@@ -4,7 +4,7 @@ import { Net } from '../core/Net';
 import type { Board } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
 import type { SaveData } from '../core/Save';
-import { getCharacter } from '../data/Characters';
+import { getCharacter, CHARACTERS } from '../data/Characters';
 import { REALMS } from '../data/Realms';
 import { Sprites } from '../game/Sprites';
 
@@ -223,15 +223,30 @@ export function showBoard(parent: Node, w: number, h: number) {
     const offs = [Net.on('online', showOnline)];
 
     const list = mkNode('List', ov);
-    // tiêu đề cột nằm ở top + rowH - 6, phải thấp hơn đáy hai nút tab ở ph / 2 - 105
-    const rowH = P ? 34 : 36, top = ph / 2 - 156, maxRows = Math.max(3, Math.floor((top - (-ph / 2 + 120)) / rowH) + 1);
+    // tiêu đề cột nằm ở top + rowH - 6, phải thấp hơn hàng chọn nhân vật ở dưới hai nút tab
+    const rowH = P ? 34 : 36, top = ph / 2 - 200, maxRows = Math.max(3, Math.floor((top - (-ph / 2 + 120)) / rowH) + 1);
     let weekly = false;
+    // lọc theo nhân vật: '' là mọi nhân vật, bấm để xoay vòng
+    const chars = [''].concat(CHARACTERS.filter((c) => c.available).map((c) => c.id));
+    let ci = 0;
+    let charBtn: Node | null = null;
+    const charButton = () => {
+        if (charBtn) charBtn.destroy();
+        const id = chars[ci], text = 'Nhân vật: ' + (id ? getCharacter(id).name : 'Tất cả');
+        charBtn = mkButton(ov, text, 0, ph / 2 - 132, Math.min(300, pw - 40), 36, id ? '#5e4a1e' : '#232a3c', () => {
+            ci = (ci + 1) % chars.length;
+            charButton();
+            load();
+        }, P ? 14 : 15);
+    };
     const tabs: Node[] = [];
+    let seq = 0;
     const load = () => {
+        const my = ++seq;
         list.destroyAllChildren();
         const info = mkLabel(list, 'Đang tải...', P ? 14 : 17, rgba(180, 190, 210), 0, 0);
-        Net.board(weekly, weekIndex()).then((r) => {
-            if (!list.isValid) return;
+        Net.board(weekly, weekIndex(), chars[ci]).then((r) => {
+            if (!list.isValid || my !== seq) return;
             if (!r.ok || !r.data) { setText(info, errText(r.error)); return; }
             info.node.destroy();
             fill(list, r.data, pw, P, top, rowH, maxRows, ph);
@@ -250,6 +265,7 @@ export function showBoard(parent: Node, w: number, h: number) {
     };
     tab(0, 'TOÀN BỘ');
     tab(1, 'THÍ LUYỆN TUẦN');
+    charButton();
     load();
     const offRec = Net.on('record', () => load());
     offs.push(offRec);

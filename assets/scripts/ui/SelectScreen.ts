@@ -16,6 +16,8 @@ import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
 import { Net } from '../core/Net';
 import { showAccount, showBoard, showConflict, showSocial } from './OnlineScreen';
+import { today, questDesc, claim, claimable, secsToReset } from '../data/Daily';
+import type { Quest } from '../data/Daily';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
 
@@ -128,6 +130,8 @@ export class SelectScreen {
     private cardY = 0;
     private idxLabel: Label = null as any;
     private goldLabel: Label = null as any;
+    /** nút nhiệm vụ ngày: dựng lại khi nhận thưởng để đổi màu */
+    private dailyBtn: Node | null = null;
     private netOff: (() => void)[] = [];
 
     constructor(parent: Node, w: number, h: number, onStart: (id: string) => void) {
@@ -179,7 +183,9 @@ export class SelectScreen {
         const yRow = top - big - gp - u - gp - u / 2;
         this.tileP(cx - (u + gp) / 2, yRow, u, u, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 15, false);
         this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 15, false);
-        this.socialButton(cx, yRow - u / 2 - gp - 22, big, 44, 16);
+        const yBot = yRow - u / 2 - gp - 22;
+        this.socialButton(cx - (u + gp) / 2, yBot, u, 44, 14);
+        this.dailyButton(cx + (u + gp) / 2, yBot, u, 44, 14);
 
         // có ván đang chơi dở (đóng trình duyệt giữa chừng) -> hỏi chơi tiếp
         const run = Save.loadRun();
@@ -205,8 +211,9 @@ export class SelectScreen {
         mkButton(this.root, '>', cardHalfW + 30, this.cardY, 40, 80, '#2a3448', () => this.showChar(this.charIdx + 1, onStart), 22);
         this.showChar(0, onStart);
         // nút mở bảng thành tích, nằm giữa tiêu đề và thẻ nhân vật
-        mkButton(this.root, 'THÀNH TÍCH', -80, h / 2 - 150, 150, 34, '#3a4466', () => this.showRecords(), 14);
-        this.socialButton(80, h / 2 - 150, 150, 34, 14);
+        mkButton(this.root, 'THÀNH TÍCH', -120, h / 2 - 150, 112, 34, '#3a4466', () => this.showRecords(), 13);
+        this.socialButton(0, h / 2 - 150, 112, 34, 13);
+        this.dailyButton(120, h / 2 - 150, 112, 34, 13);
 
         // các ô tính năng: thử thách tuần một hàng lớn, ba ô nhỏ bên dưới
         // ô nằm sát đáy màn hình: hàng nhỏ (bxh, shop, tàng kinh) ở dưới cùng, thử thách tuần ngay trên
@@ -226,6 +233,60 @@ export class SelectScreen {
         const upd = () => { if (l && l.isValid) setText(l, Net.online > 0 ? 'ĐẠO HỮU · ' + Net.online : 'ĐẠO HỮU'); };
         upd();
         this.netOff.push(Net.on('online', upd));
+    }
+
+    /** nút nhiệm vụ ngày; có nhiệm vụ xong chưa nhận thì đổi màu vàng và chữ nhận thưởng */
+    private dailyButton(x: number, y: number, w: number, h: number, fs: number) {
+        if (this.dailyBtn) this.dailyBtn.destroy();
+        const n = claimable();
+        this.dailyBtn = mkButton(this.root, n > 0 ? 'NHẬN THƯỞNG' : 'NHIỆM VỤ', x, y, w, h, n > 0 ? '#8a6a20' : '#4a3a5e',
+            () => this.showDaily(() => this.dailyButton(x, y, w, h, fs)), fs);
+    }
+
+    /** nhiệm vụ hằng ngày: 3 dòng, mỗi dòng mô tả, thanh tiến độ và nút nhận vàng */
+    private showDaily(onChange: () => void) {
+        const w = this.w, h = this.h, P = this.portrait;
+        const ov = mkNode('Daily', this.root, 0, 0, w, h);
+        const dim = ov.addComponent(Graphics);
+        dim.fillColor = rgba(5, 8, 15, 200);
+        dim.rect(-w / 2, -h / 2, w, h);
+        dim.fill();
+        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        const qs = today(), d = Save.data.daily;
+        const rowH = P ? 96 : 86, pw = P ? Math.min(520, w - 24) : 640, ph = 130 + qs.length * rowH + 76;
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
+        mkLabel(ov, 'NHIỆM VỤ HẰNG NGÀY', P ? 22 : 30, hex('#ffd76a'), 0, ph / 2 - 38, { bold: true, outline: true });
+        const left = secsToReset();
+        mkLabel(ov, 'Làm mới sau ' + Math.floor(left / 3600) + ' giờ ' + Math.floor(left % 3600 / 60) + ' phút · Kho vàng: ' + Save.data.gold,
+            P ? 13 : 16, hex('#ffd34d'), 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
+        const bw = P ? 112 : 150, x0 = -pw / 2 + 24, tw = pw - 48 - bw - 16, fs = P ? 14 : 17;
+        qs.forEach((q, i) => {
+            const y = ph / 2 - 110 - rowH / 2 - i * rowH, p = d.prog[i], done = p >= q.target;
+            mkLabel(ov, questDesc(q), fs, done ? hex('#ffd76a') : WHITE, x0, y + 18, { anchorX: 0, width: tw, bold: true });
+            const g = mkGfx('Bar', ov);
+            const bh = 10, by = y - 10, fill = Math.min(1, p / q.target);
+            panel(g, x0, by - bh / 2, tw, bh, 5, rgba(40, 46, 64));
+            if (fill > 0) panel(g, x0, by - bh / 2, Math.max(bh, tw * fill), bh, 5, done ? hex('#ffd76a') : hex('#6fb4ff'));
+            mkLabel(ov, this.questProgress(q, p), P ? 12 : 14, rgba(170, 182, 206), x0, by - 18, { anchorX: 0 });
+            const bx = pw / 2 - 24 - bw / 2;
+            if (d.claimed[i]) mkButton(ov, 'ĐÃ NHẬN', bx, y, bw, 42, '#444', () => { }, P ? 13 : 15, false);
+            else mkButton(ov, (done ? 'Nhận ' : '') + q.reward + ' vàng', bx, y, bw, 42, done ? '#8a6a20' : '#444', () => {
+                if (!claim(i)) return;
+                Audio.play('gold');
+                setText(this.goldLabel, 'Kho vàng: ' + Save.data.gold);
+                onChange();
+                ov.destroy();
+                this.showDaily(onChange);
+            }, P ? 13 : 15, done);
+        });
+        mkButton(ov, 'Đóng', 0, -ph / 2 + 40, 160, 46, '#3a4466', () => ov.destroy(), P ? 16 : 18);
+    }
+
+    private questProgress(q: Quest, p: number): string {
+        if (q.kind === 'survive') return fmtTime(p) + ' / ' + fmtTime(q.target);
+        if (q.kind === 'realm') return p >= q.target ? 'Đã đạt' : 'Cao nhất hôm nay: ' + REALMS[p].name;
+        if (q.kind === 'char' || q.kind === 'weekly') return p >= q.target ? 'Đã xong' : 'Chưa xong';
+        return p + ' / ' + q.target;
     }
 
     /** ô kiểu Windows Phone: màu đặc, icon góc trên trái, tiêu đề (và dòng phụ) góc dưới trái */

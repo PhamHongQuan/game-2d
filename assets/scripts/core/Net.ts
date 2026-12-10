@@ -287,8 +287,9 @@ export class Net {
         return r.ok ? r.data : null;
     }
 
-    static board(weekly: boolean, week: number): Promise<Res<Board>> {
-        return Net.req<Board>('GET', '/leaderboard?limit=50&board=' + (weekly ? 'weekly&week=' + week : 'all'));
+    /** charId rỗng là mọi nhân vật */
+    static board(weekly: boolean, week: number, charId = ''): Promise<Res<Board>> {
+        return Net.req<Board>('GET', '/leaderboard?limit=50&board=' + (weekly ? 'weekly&week=' + week : 'all') + (charId ? '&char=' + encodeURIComponent(charId) : ''));
     }
 
     // ---------------- WebSocket ----------------

@@ -3,6 +3,7 @@ import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRo
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
 import { Net } from '../core/Net';
+import { onRun as dailyRun } from '../data/Daily';
 import { STAGES, stageOfLevel, realmPower } from '../data/Realms';
 import { REALM_BOSSES, realmBossIndex } from '../data/Enemies';
 import { BALANCE, TU_TAI_PCT } from '../data/Balance';
@@ -349,6 +350,7 @@ export const FlowMethods = {
             const dx = sd.dex;
             for (const id of this.dexSeen) (dx[id] || (dx[id] = { seen: false, kills: 0 })).seen = true;
             for (const id in this.dexKills) (dx[id] || (dx[id] = { seen: true, kills: 0 })).kills += this.dexKills[id];
+            dailyRun({ char: this.char.id, time: this.time, kills: this.kills, realm: this.realm, bossKills: this.bossKills, weekly: this.weekly });
         }
         Save.save();
         const netRun = this.dev ? null : Net.finishRun({ time: this.time, level: this.level, kills: this.kills, realmName: this.realms[this.realm].name, ascended: ascend });

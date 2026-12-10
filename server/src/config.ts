@@ -20,4 +20,6 @@ export const config = {
     googleClientId: process.env.GOOGLE_CLIENT_ID || '',
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     publicApiUrl: (process.env.PUBLIC_API_URL || '').replace(/\/+$/, ''),
+    /** mã vào trang thống kê /admin, ít nhất 24 ký tự; bỏ trống thì tắt trang */
+    adminToken: process.env.ADMIN_TOKEN || '',
 };
