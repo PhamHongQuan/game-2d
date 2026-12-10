@@ -271,7 +271,7 @@ Hiện `ATLAS_DOUBLE` rỗng vì chưa có hình bản đồ nào. Bạn gửi k
 ## 8. Nghiệm thu
 
 1. `python3 -I tools/build_art.py` chạy sạch.
-2. `python3 .claude/skills/tu-tien-dev/scripts/check_project.py` báo 0 lỗi.
+2. `sh tools/check.sh` báo OK.
 3. Đi qua đủ 4 vùng: không thấy đường nối giữa các ô nền.
 4. Bờ sông, góc lồi, góc lõm khớp nhau, không hở nền.
 5. Cây không lơ lửng, chân cây chạm đúng mặt đất.

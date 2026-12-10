@@ -44,7 +44,7 @@ export class Game implements GameApi, CharHost {
     cpNext = 0;
     px = 0;
     py = 0;
-    stats: PlayerStats = null as any;
+    stats: PlayerStats = null!;
     fx: Fx;
     projLayer: Node;
     underLayer: Node;
@@ -144,14 +144,14 @@ export class Game implements GameApi, CharHost {
     gcy = 1e9;
 
     // HUD
-    hudG: Graphics = null as any;
-    flashG: Graphics = null as any;
-    joyG: Graphics = null as any;
-    lvLabel: Label = null as any;
-    hpLabel: Label = null as any;
-    realmLabel: Label = null as any;
+    hudG: Graphics = null!;
+    flashG: Graphics = null!;
+    joyG: Graphics = null!;
+    lvLabel: Label = null!;
+    hpLabel: Label = null!;
+    realmLabel: Label = null!;
     /** tầng cảnh giới "Sơ Kỳ → Đại Viên Mãn", cỡ nhỏ đứng cạnh tên cảnh giới */
-    stageLabel: Label = null as any;
+    stageLabel: Label = null!;
     /** huy hiệu cảnh giới: khung tối + 5 chấm tầng, thay cho dòng chữ trần đè lên nền bản đồ */
     realmBox = { x: 0, y: 0, w: 0, h: 0, pad: 0, pipR: 0, pipStep: 0, nameX: 0 };
     realmNameW = 0; realmNameS = '';
@@ -160,18 +160,18 @@ export class Game implements GameApi, CharHost {
     infoBox = { right: 0, killY: 0, goldY: 0, h: 0, pad: 0 };
     killW = 0; killStr = '';
     goldW = 0; goldStr = '';
-    timeLabel: Label = null as any;
-    killLabel: Label = null as any;
-    goldLabel: Label = null as any;
-    bannerLabel: Label = null as any;
-    bannerSub: Label = null as any;
+    timeLabel: Label = null!;
+    killLabel: Label = null!;
+    goldLabel: Label = null!;
+    bannerLabel: Label = null!;
+    bannerSub: Label = null!;
     bannerT = 0;
     bannerColor = new Color(255, 220, 120, 255);
     flashT = 0;
     flashColor = new Color(255, 255, 255, 255);
-    skillBar: Node = null as any;
+    skillBar: Node = null!;
     /** nút Đồ Giám trên HUD: ẩn khi đang tạm dừng */
-    codexBtn: Node = null as any;
+    codexBtn: Node = null!;
     panelNode: Node | null = null;
     choices: Choice[] = [];
     startPick = false; // đang chọn chiêu khởi đầu (1 trong 2)
@@ -191,7 +191,7 @@ export class Game implements GameApi, CharHost {
     dev = false;
     /** mạng phụ (Hồi Sinh Đan) mua bằng vàng trước khi vào trận, tối đa 1 mỗi ván */
     extraLife = 0;
-    lifeL: Label = null as any;
+    lifeL: Label = null!;
     tier = 0; // bậc luân hồi riêng của nhân vật đang chơi (0 = chưa phi thăng lần nào)
     saveT = RUN_SAVE_EVERY;
     /** đo FPS để tự bật chế độ máy yếu */

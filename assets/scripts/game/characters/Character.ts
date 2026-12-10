@@ -139,7 +139,7 @@ export abstract class Character {
     get maxLevel(): number { return maxLevelOf(this.realms); }
 
     /** ván đang chơi; chỉ có sau attach() */
-    protected g: CharHost = null as any;
+    protected g: CharHost = null!;
 
     attach(g: CharHost) { this.g = g; }
 

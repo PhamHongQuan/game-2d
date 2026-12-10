@@ -7,4 +7,6 @@ if [ ! -f "$TSC" ]; then echo "Không thấy tsc của Cocos: $TSC"; exit 2; fi
 # lỗi trong khai báo của engine không liên quan, chỉ giữ lỗi của assets/
 ERR=$(node "$TSC" -p tsconfig.json --noEmit 2>&1 | grep "^assets")
 if [ -n "$ERR" ]; then echo "$ERR"; exit 1; fi
+# luật project mà tsc không bắt: chữ UI không ngoặc, id/sprite/chiêu boss khớp, giới hạn any, độ dài file, dependency
+OUT=$(python3 tools/check_project.py) || { echo "$OUT"; exit 1; }
 echo OK

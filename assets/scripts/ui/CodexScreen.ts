@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -33,11 +33,6 @@ const DROPS: Entry[] = [
     { icon: 'icon_item_gold', name: 'Túi Linh Thạch', tag: 'Phần thưởng lên cấp', color: '#ffd34d', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Cộng thẳng 15 vàng.', info: ['+15 vàng'] },
     { icon: 'icon_item_hp', name: 'Tụ Linh Đan', tag: 'Phần thưởng lên cấp', color: '#6fe39a', desc: 'Xuất hiện ở thẻ thưởng thứ 3 sau khi đã đầy ô công pháp. Tăng vĩnh viễn 10 điểm sinh lực gốc, máu nhận thêm nhân theo cảnh giới.', info: ['+10 sinh lực gốc, nhân theo cảnh giới'] },
 ];
-
-function mmss(sec: number): string {
-    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
-}
 
 /** mốc lớn nhất của từng chỉ số để vẽ thanh bar tương đối */
 const ALL_MON = [...ENEMIES, ...REALM_BOSSES, FINAL_BOSS];
@@ -76,7 +71,7 @@ function monsterEntry(d: EnemyDef, boss: boolean): Entry {
             if (sk) info.push('Chiêu: ' + sk.map(k => BOSS_SKILL_NAME[k]).join(', '));
         }
     } else {
-        info.push('Xuất hiện: từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến ' + mmss(d.maxTime) : ' trở đi'));
+        info.push('Xuất hiện: từ phút ' + fmtTime(d.minTime) + (d.maxTime !== undefined ? ' đến ' + fmtTime(d.maxTime) : ' trở đi'));
         const tags: string[] = [];
         if (d.flying) tags.push('bay qua cây / sông');
         if (d.ranged) tags.push('bắn từ xa');
@@ -98,7 +93,7 @@ export class CodexScreen {
     private sel = 0;
     private grid: Node;
     private detail: Node;
-    private detailWrap: Node = null as any;
+    private detailWrap: Node = null!;
     private detailH = 0;
     private detailScroll = 0;
     private dragY = 0;

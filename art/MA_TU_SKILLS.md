@@ -410,7 +410,7 @@ python3 -I tools/cut_matu_skills.py
 ```bash
 python3 -I tools/build_art.py
 python3 -I tools/build_art.py --check
-python3 .claude/skills/tu-tien-dev/scripts/check_project.py
+sh tools/check.sh
 ```
 
 4. Mở Cocos Preview:

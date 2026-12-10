@@ -1,5 +1,5 @@
 import { Node, Graphics, EventTouch } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -27,11 +27,6 @@ export function dexSeenCount(): number {
     return DEX_LIST.filter(d => Save.data.dex[d.id] && Save.data.dex[d.id].seen).length;
 }
 
-function mmss(sec: number): string {
-    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
-}
-
 function tagOf(d: EnemyDef): string {
     if (d.bossKind === 'heart') return 'Tâm Ma';
     if (d.bossKind) return 'Yêu Vương';
@@ -41,7 +36,7 @@ function tagOf(d: EnemyDef): string {
 function appearOf(d: EnemyDef): string {
     if (d.bossKind === 'heart') return 'sau Cửu Trọng Thiên Kiếp';
     if (d.realm !== undefined) return 'Yêu Vương cảnh ' + REALMS[d.realm].name;
-    return 'từ phút ' + mmss(d.minTime) + (d.maxTime !== undefined ? ' đến phút ' + mmss(d.maxTime) : ' trở đi');
+    return 'từ phút ' + fmtTime(d.minTime) + (d.maxTime !== undefined ? ' đến phút ' + fmtTime(d.maxTime) : ' trở đi');
 }
 
 /** Yêu Quái Đồ Giám (trang chủ): con đã gặp hiện màu, chưa gặp là bóng đen. Bấm để xem chỉ số. */
@@ -49,8 +44,8 @@ export class DexScreen {
     root: Node;
     private w = 0;
     private h = 0;
-    private detail: Node = null as any;
-    private ring: Graphics = null as any;
+    private detail: Node = null!;
+    private ring: Graphics = null!;
     private cellPos: { x: number; y: number }[] = [];
     private dw = 0;
     private dh = 0;

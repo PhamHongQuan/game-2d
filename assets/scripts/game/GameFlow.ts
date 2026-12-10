@@ -44,7 +44,7 @@ export const FlowMethods = {
         dim.fillColor = rgba(4, 6, 12, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(520, w - 40), ph = P ? 330 : 320, bw = Math.min(210, (pw - 60) / 2);
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), hex('#ff7a8a'), 3);
         this.drawLifeIcon(mkGfx('LifeIcon', ov, 0, ph / 2 - 46));
@@ -215,7 +215,7 @@ export const FlowMethods = {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        st.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(460, w - 40), ph = 300;
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(st, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
@@ -233,7 +233,7 @@ export const FlowMethods = {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        st.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(480, w - 40), ph = 270, bw = Math.min(190, (pw - 60) / 2);
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ff8a7a'), 3);
         mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, hex('#ff8a7a'), 0, ph / 2 - 44, { bold: true, outline: true });
@@ -412,7 +412,7 @@ export const FlowMethods = {
         dim.fillColor = rgba(5, 8, 15, 215);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         let total = 0;
         const rows: { name: string; col: Color; v: number }[] = [];
         for (const src in this.dmgBy) {

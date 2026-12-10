@@ -71,7 +71,7 @@ export class PreviewScreen implements GameApi {
     perPage = 6; // 2 hàng x 3 cột mỗi trang
     skillPage = 0;
     skillLayout: () => void = () => { };
-    pageL: Label = null as any;
+    pageL: Label = null!;
     pagerNodes: Node[] = [];
     lvlBtns: Node[] = [];
     realmBtns: Node[] = [];
@@ -83,7 +83,7 @@ export class PreviewScreen implements GameApi {
     descTop = 0;
     realmL: Label;
     realmDescL: Label;
-    lvlHdr: Label = null as any;
+    lvlHdr: Label = null!;
     // Tuyệt Kỹ xem trước
     // Tuyệt Kỹ xem trước: chạy đúng code Tuyệt Kỹ của nhân vật, qua PreviewHost
     ultT = -1; // < 0: không chạy; tính giờ thật trong một vòng diễn
@@ -92,12 +92,12 @@ export class PreviewScreen implements GameApi {
     hero: Character;
     host: PreviewHost;
     /** khung sân tập đóng vai màn hình: Tuyệt Kỹ vẽ trời tối, khung điện ảnh và tên chiêu vào đây */
-    hud: Node = null as any;
-    flashG: Graphics = null as any;
+    hud: Node = null!;
+    flashG: Graphics = null!;
     flashT = 0;
     flashColor = new Color(255, 255, 255, 255);
-    playerLayer: Node = null as any;
-    playerNode: Node = null as any;
+    playerLayer: Node = null!;
+    playerNode: Node = null!;
     dummyId = 1;
     // tượng đá bất tử nên giả lập hạ gục cho chiêu cần quái chết: Oán Hồn, Huyết Nổ Ấn
     deathDemo = false;
@@ -110,8 +110,8 @@ export class PreviewScreen implements GameApi {
     /** tab hệ tầng riêng: tầng đang chọn 0..5 và các nút 1..5 */
     tier = 0;
     tierBtns: Node[] = [];
-    tierL: Label = null as any;
-    tierDescL: Label = null as any;
+    tierL: Label = null!;
+    tierDescL: Label = null!;
     /** khung hoạt ảnh đặc trưng của tầng, dựng giữa sân tập khi mở tab hệ tầng */
     tierPrev: StoryPreview | null = null;
     tierPrevNode: Node | null = null;
@@ -407,7 +407,7 @@ export class PreviewScreen implements GameApi {
         const body = mkNode('Body', node);
         const sp = Sprites.has('mon_thach') ? Sprites.make(body, 'mon_thach', 72, 72, 0, 6) : null;
         const d = {
-            id: this.dummyId++, def: null as any, node, body, flash: body, ring: body, bar: null as any, sprite: sp,
+            id: this.dummyId++, def: null!, node, body, flash: body, ring: body, bar: null!, sprite: sp,
             dir: 0, face: 1, faceT: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 12000, dmg: 0, speed: 0, radius: 24, xp: 0,
             alive: true, elite: false, boss: false, flashT: 0, slowT: 0, slowMul: 1, atkT: 0, shootT: 0,
             dashT: 0, dashCd: 0, dashX: 0, dashY: 0, hitT: {}, hx: x, hy: y,

@@ -98,6 +98,8 @@ Group files never import values from the root file, only `import type`, to avoid
 2. `grep -n "functionName" file`, then read only around that line.
 3. Change as little as possible, match surrounding style. No renames, no cleanup outside scope.
 4. Run `sh tools/check.sh`. It must print `OK`; on errors fix and rerun.
+   It runs tsc plus `tools/check_project.py`: no parentheses in UI text, skill/enemy/boss-skill refs, `any` cap, file length cap, no dependencies.
+   Never raise `MAX_ANY` / `MAX_LINES` to make it pass; fix the code instead.
 5. Report: files changed, why, and what couldn't be verified because it needs Cocos.
 
 Never: add `package.json` dependencies to the game (`server/` has its own), run `npm install` in the game root, edit `library/`, `temp/`, `*.meta`, `assets/*.scene`.
@@ -160,8 +162,16 @@ Shared numbers in `data/Balance.ts`, enemies in `data/Enemies.ts`, skill numbers
 
 ## Installed skills
 
-- **open-game-skills** (`.claude/skills/`) — game development patterns, sprite pipeline, gameplay systems
-- **cocos-creator** (`.agents/skills/`) — Cocos Creator API reference, best practices, troubleshooting
+- **tu-tien-design** (`.claude/skills/`) — ideas, new features, balance proposals for this game
+- **cocos-creator** (`.claude/skills/`, `.agents/skills/`) — Cocos Creator API reference, best practices, troubleshooting
+
+## Pitfalls
+
+- `SkillDef.desc` must have exactly `maxLevel` entries, or the level-up card shows empty.
+- New `SaveData` field needs a value in `defaults()` in `core/Save.ts`, or old saves get `undefined`.
+- Changing run-save structure (`GameSave.ts`, `v: 1`) needs a version bump, or old in-progress runs break on load.
+- UI nodes: use `mkNode` / `mkGfx` from `core/UI.ts`, not bare `new Node()`, so the `UI_2D` layer is set.
+- `AtlasData.ts` is generated; a missing sprite silently falls back to `Art.ts` drawings.
 
 ## Gameplay context
 

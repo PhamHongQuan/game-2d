@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label, Sprite } from 'cc';
+import { Node, Graphics, Color, Label, Sprite, EventTouch } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE } from '../core/UI';
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
@@ -128,8 +128,8 @@ export class SelectScreen {
     private portrait = false;
     private cardS = 1; // màn hình dọc: thu thẻ nhân vật vừa khung
     private cardY = 0;
-    private idxLabel: Label = null as any;
-    private goldLabel: Label = null as any;
+    private idxLabel: Label = null!;
+    private goldLabel: Label = null!;
     /** nút nhiệm vụ ngày: dựng lại khi nhận thưởng để đổi màu */
     private dailyBtn: Node | null = null;
     private netOff: (() => void)[] = [];
@@ -251,7 +251,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const qs = today(), d = Save.data.daily;
         const rowH = P ? 96 : 86, pw = P ? Math.min(520, w - 24) : 640, ph = 130 + qs.length * rowH + 76;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
@@ -352,7 +352,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 205);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(560, w - 32), ph = Math.min(450, h - 40);
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
@@ -453,7 +453,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(460, w - 40), ph = 370;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 42, { bold: true, outline: true });
@@ -472,7 +472,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const P = this.portrait;
         const realms = CHARACTERS[this.charIdx].realms;
         // mỗi cảnh giới một nút, luôn vào ở giai đoạn Sơ Kỳ; xếp lưới 3 cột (màn dọc 2 cột)
@@ -497,11 +497,11 @@ export class SelectScreen {
         const lvFinal = CHARACTERS[this.charIdx].maxLevel;
         // hai nút cạnh nhau: vào thẳng thiên kiếp (sét đánh) hoặc bỏ qua thiên kiếp để vào màn Tâm Ma
         const kw = Math.min(300, pw - 40) / 2 - 5;
-        mkButton(ov, 'THIÊN KIẾP (DEV)', -(kw / 2 + 5), -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
+        mkButton(ov, 'DEV · THIÊN KIẾP', -(kw / 2 + 5), -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
             ov.destroy();
             onStart('dev:' + lvFinal + ':' + charId + ':loi');
         }, 14);
-        mkButton(ov, 'VƯỢT ĐỘ KIẾP (DEV)', kw / 2 + 5, -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
+        mkButton(ov, 'DEV · VƯỢT ĐỘ KIẾP', kw / 2 + 5, -ph / 2 + 92, kw, 44, '#5a3a6a', () => {
             ov.destroy();
             onStart('dev:' + lvFinal + ':' + charId + ':skip');
         }, 14);
@@ -516,7 +516,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const lvs = Save.data.tongMon;
         const rowH = Math.max(44, Math.min(P ? 66 : 56, (h - 40 - 206) / TONG_MON.length)); // cửa sổ thấp thì co dòng cho vừa
         const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + TONG_MON.length * rowH + 76;
@@ -573,7 +573,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(460, this.w - 40), ph = 200;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
         mkLabel(ov, title, 26, hex('#ffd76a'), 0, 50, { bold: true, outline: true });
@@ -588,7 +588,7 @@ export class SelectScreen {
         dim.fillColor = rgba(5, 8, 15, 200);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: any) => { e.propagationStopped = true; }, this);
+        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(560, w - 40), ph = 300, P = this.portrait;
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
@@ -599,7 +599,7 @@ export class SelectScreen {
         const info = c.realms[rk].name + ' ' + STAGES[stageOfLevel(lv)] + ' (cấp ' + lv + '), đã sống ' + fmtTime(run.time || 0) + ', diệt ' + (run.kills || 0) + ' yêu thú';
         mkLabel(ov, info, P ? 13 : 18, hex(c.realms[rk].c1), 0, ph / 2 - 120, { width: pw - 30 });
         mkButton(ov, 'Tiếp tục tu luyện', 0, -24, Math.min(320, pw - 40), 56, '#2f6b4a', () => onStart('__continue__'), P ? 16 : 21);
-        mkButton(ov, 'Bỏ ván này (không nhận vàng)', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
+        mkButton(ov, 'Bỏ ván này, không nhận vàng', 0, -96, Math.min(320, pw - 40), 46, '#6a2f2f', () => {
             Save.clearRun();
             ov.destroy();
         }, 16);

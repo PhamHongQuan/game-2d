@@ -239,7 +239,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'thien_nhan', name: 'Thiên Nhãn', short: 'TN', kind: 'passive', maxLevel: 5, color: '#ffe066',
-        desc: ['+6% tỉ lệ bạo kích (x2 sát thương).', '+6% bạo kích.', '+6% bạo kích.', '+6% bạo kích.', '+6% bạo kích.'],
+        desc: ['+6% tỉ lệ bạo kích, bạo kích gây x2 sát thương.', '+6% bạo kích.', '+6% bạo kích.', '+6% bạo kích.', '+6% bạo kích.'],
         apply: (s, lv) => { s.crit += 0.06 * lv; },
     },
 ];
