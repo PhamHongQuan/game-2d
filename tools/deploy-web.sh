@@ -5,16 +5,27 @@
 set -e
 cd "$(dirname "$0")/.."
 
-# sh tools/deploy-web.sh --build: build Web Desktop bằng dòng lệnh Cocos chạy qua Wine rồi deploy luôn
+# sh tools/deploy-web.sh --build: build Web Desktop bằng dòng lệnh Cocos rồi deploy luôn.
+# macOS gọi thẳng app Cocos, Windows chạy trong Git Bash, Linux chạy bản Windows qua Wine.
+# Cocos cài chỗ khác thì đặt COCOS_EXE. Nên đóng Cocos Creator đang mở project này trước khi build
 if [ "$1" = "--build" ]; then
-    export WINEPREFIX="${WINEPREFIX:-$HOME/.wine-cocos}" WINEDEBUG=-all
-    EXE="${COCOS_EXE:-C:\\ProgramData\\cocos\\editors\\Creator\\3.8.8\\CocosCreator.exe}"
+    BUILD_OPTS="platform=web-desktop;debug=false;md5Cache=true;sourceMaps=false"
     LOG=build/cocos-build.log
     mkdir -p build
     echo "Đang build Web Desktop bằng Cocos, mất khoảng 1 phút..."
     code=0
-    wine "$EXE" --project "$(winepath -w "$PWD")" \
-        --build "platform=web-desktop;debug=false;md5Cache=true;sourceMaps=false" > "$LOG" 2>&1 || code=$?
+    case "$(uname -s)" in
+        Darwin)
+            EXE="${COCOS_EXE:-/Applications/Cocos/Creator/3.8.8/CocosCreator.app/Contents/MacOS/CocosCreator}"
+            "$EXE" --project "$PWD" --build "$BUILD_OPTS" > "$LOG" 2>&1 || code=$? ;;
+        MINGW*|MSYS*|CYGWIN*)
+            EXE="${COCOS_EXE:-/c/ProgramData/cocos/editors/Creator/3.8.8/CocosCreator.exe}"
+            "$EXE" --project "$(cygpath -w "$PWD")" --build "$BUILD_OPTS" > "$LOG" 2>&1 || code=$? ;;
+        *)
+            export WINEPREFIX="${WINEPREFIX:-$HOME/.wine-cocos}" WINEDEBUG=-all
+            EXE="${COCOS_EXE:-C:\\ProgramData\\cocos\\editors\\Creator\\3.8.8\\CocosCreator.exe}"
+            wine "$EXE" --project "$(winepath -w "$PWD")" --build "$BUILD_OPTS" > "$LOG" 2>&1 || code=$? ;;
+    esac
     # Cocos trả 36 khi build thành công
     if [ "$code" != 36 ]; then
         echo "Build lỗi, mã $code. 30 dòng cuối của $LOG:"
@@ -25,9 +36,9 @@ if [ "$1" = "--build" ]; then
     rm -rf build/web-mobile
 fi
 
-SRC=build/web-mobile
-# Cocos chạy qua Wine không hiện Web Mobile; build Web Desktop dùng build-templates/web-desktop (bản sao template mobile)
-[ -f "$SRC/index.html" ] || SRC=build/web-desktop
+# lấy bản build mới nhất trong build/web-mobile và build/web-desktop.
+# --build dùng Web Desktop vì Cocos qua Wine không hiện Web Mobile; template ở build-templates/web-desktop là bản sao template mobile
+SRC=$(dirname "$(ls -t build/web-mobile/index.html build/web-desktop/index.html 2>/dev/null | head -1)")
 BRANCH=web-dist
 WT=.deploy-web
 [ -f "$SRC/index.html" ] || { echo "Chưa có build/web-mobile hay build/web-desktop. Build web trong Cocos trước."; exit 1; }
