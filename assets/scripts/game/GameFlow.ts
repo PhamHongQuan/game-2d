@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, EventTouch, EventKeyboard, KeyCode, input, Input, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
 import { Net } from '../core/Net';
@@ -41,21 +41,21 @@ export const FlowMethods = {
         const w = this.w, h = this.h, P = this.portrait, price = BALANCE.lifePrice, gold = Save.data.gold;
         const ov = mkNode('LifeOffer', this.overlay, 0, 0, w, h);
         const dim = ov.addComponent(Graphics);
-        dim.fillColor = rgba(4, 6, 12, 200);
+        dim.fillColor = PAL.dim;
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(520, w - 40), ph = P ? 330 : 320, bw = Math.min(210, (pw - 60) / 2);
-        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), hex('#ff7a8a'), 3);
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.soft, 3);
         this.drawLifeIcon(mkGfx('LifeIcon', ov, 0, ph / 2 - 46));
-        mkLabel(ov, 'HỒI SINH ĐAN', P ? 26 : 32, hex('#ff9aa8'), 0, ph / 2 - 98, { bold: true, outline: true });
+        mkLabel(ov, 'HỒI SINH ĐAN', P ? 26 : 32, PAL.soft, 0, ph / 2 - 98, { bold: true, outline: true });
         mkLabel(ov, 'Thêm 1 mạng cho ván này. Hết máu thì sống lại tại chỗ, đầy máu. Chỉ mua được 1 lần trước khi vào trận.',
-            P ? 15 : 17, rgba(230, 232, 245), 0, ph / 2 - 150, { width: pw - 48 });
-        mkLabel(ov, 'Kho vàng: ' + gold, P ? 15 : 17, hex('#ffd34d'), 0, -ph / 2 + 104, { bold: true });
+            P ? 15 : 17, PAL.text, 0, ph / 2 - 150, { width: pw - 48 });
+        mkLabel(ov, 'Kho vàng: ' + gold, P ? 15 : 17, PAL.gold, 0, -ph / 2 + 104, { bold: true });
         const can = gold >= price;
-        mkButton(ov, can ? 'Mua · ' + price + ' vàng' : 'Thiếu vàng · cần ' + price, -bw / 2 - 10, -ph / 2 + 50, bw, 50, can ? '#2f6b4a' : '#444', () => this.closeLifeOffer(true), P ? 15 : 18, can);
-        mkButton(ov, 'Vào trận luôn', bw / 2 + 10, -ph / 2 + 50, bw, 50, '#3a4466', () => this.closeLifeOffer(false), P ? 15 : 18);
-        if (!P) mkLabel(ov, can ? 'Enter: mua.   Esc: vào trận luôn.' : 'Esc hoặc Enter: vào trận.', 13, rgba(150, 150, 170), 0, -ph / 2 - 18);
+        mkButton(ov, can ? 'Mua · ' + price + ' vàng' : 'Thiếu vàng · cần ' + price, -bw / 2 - 10, -ph / 2 + 50, bw, 50, can ? BTN.ok : '#444', () => this.closeLifeOffer(true), P ? 15 : 18, can);
+        mkButton(ov, 'Vào trận luôn', bw / 2 + 10, -ph / 2 + 50, bw, 50, BTN.normal, () => this.closeLifeOffer(false), P ? 15 : 18);
+        if (!P) mkLabel(ov, can ? 'Enter: mua.   Esc: vào trận luôn.' : 'Esc hoặc Enter: vào trận.', 13, PAL.textMute, 0, -ph / 2 - 18);
         this.panelNode = ov;
     },
 
@@ -63,7 +63,7 @@ export const FlowMethods = {
     drawLifeIcon(this: Game, g: Graphics): void {
         g.fillColor = rgba(70, 22, 34, 255);
         g.circle(0, 0, 31); g.fill();
-        g.strokeColor = hex('#ff7a8a');
+        g.strokeColor = PAL.soft;
         g.lineWidth = 2;
         g.circle(0, 0, 31); g.stroke();
         // trái tim
@@ -72,7 +72,7 @@ export const FlowMethods = {
         g.circle(11, 7, 12); g.fill();
         g.moveTo(-22, 5); g.lineTo(0, -20); g.lineTo(22, 5); g.close(); g.fill();
         // dấu cộng vàng
-        g.fillColor = hex('#ffe9a8');
+        g.fillColor = PAL.goldLight;
         g.roundRect(-4, -8, 8, 24, 2); g.fill();
         g.roundRect(-12, 0, 24, 8, 2); g.fill();
     },
@@ -86,7 +86,7 @@ export const FlowMethods = {
             Save.save();
             this.extraLife = 1;
             Audio.play('heal');
-            this.floatText(this.px, this.py + 60, '+1 MẠNG', hex('#ff9aa8'), 24);
+            this.floatText(this.px, this.py + 60, '+1 MẠNG', PAL.soft, 24);
         } else Audio.play('click');
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         this.state = 'play';
@@ -98,7 +98,7 @@ export const FlowMethods = {
         this.extraLife = 0;
         this.hp = this.stats.maxHp;
         this.iframe = 3;
-        const c = hex('#ff9aa8');
+        const c = PAL.soft;
         for (const e of this.enemiesInRadius(this.px, this.py, 280)) {
             if (e.boss) continue;
             e.noLoot = true;
@@ -212,17 +212,17 @@ export const FlowMethods = {
         const w = this.w, h = this.h;
         const st = mkNode('PauseSettings', ov, 0, 0, w, h);
         const dim = st.addComponent(Graphics);
-        dim.fillColor = rgba(5, 8, 15, 200);
+        dim.fillColor = PAL.dim;
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(460, w - 40), ph = 300;
-        panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-        mkLabel(st, 'CÀI ĐẶT', 30, hex('#ffd76a'), 0, ph / 2 - 44, { bold: true, outline: true });
+        panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
+        mkLabel(st, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 44, { bold: true, outline: true });
         const ww = Math.min(340, pw - 60);
         mkVolumeRow(st, 54, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
         mkVolumeRow(st, -22, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
-        mkButton(st, 'Đóng', 0, -ph / 2 + 40, 160, 46, '#3a4466', () => st.destroy(), 18);
+        mkButton(st, 'Đóng', 0, -ph / 2 + 40, 160, 46, BTN.normal, () => st.destroy(), 18);
     },
 
     /** hỏi lại trước khi kết thúc ván từ màn tạm nghỉ */
@@ -230,16 +230,16 @@ export const FlowMethods = {
         const w = this.w, h = this.h, P = this.portrait;
         const st = mkNode('QuitConfirm', ov, 0, 0, w, h);
         const dim = st.addComponent(Graphics);
-        dim.fillColor = rgba(5, 8, 15, 200);
+        dim.fillColor = PAL.dim;
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const pw = Math.min(480, w - 40), ph = 270, bw = Math.min(190, (pw - 60) / 2);
-        panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ff8a7a'), 3);
-        mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, hex('#ff8a7a'), 0, ph / 2 - 44, { bold: true, outline: true });
+        panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.soft, 3);
+        mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, PAL.soft, 0, ph / 2 - 44, { bold: true, outline: true });
         mkLabel(st, 'Vẫn nhận vàng đã nhặt, nhưng ván này không chơi tiếp được nữa.', P ? 15 : 18, WHITE, 0, 10, { width: pw - 48 });
-        mkButton(st, 'Ở lại', -bw / 2 - 10, -ph / 2 + 48, bw, 50, '#2f6b4a', () => st.destroy(), P ? 16 : 20);
-        mkButton(st, 'Kết thúc', bw / 2 + 10, -ph / 2 + 48, bw, 50, '#7a2f2f', () => {
+        mkButton(st, 'Ở lại', -bw / 2 - 10, -ph / 2 + 48, bw, 50, BTN.ok, () => st.destroy(), P ? 16 : 20);
+        mkButton(st, 'Kết thúc', bw / 2 + 10, -ph / 2 + 48, bw, 50, BTN.danger, () => {
             if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
             this.state = 'play';
             this.finish('quit');
@@ -262,13 +262,13 @@ export const FlowMethods = {
             ov.on(Node.EventType.TOUCH_END, () => { }, this);
             // màn hình dọc: chữ và nút co theo chiều rộng màn hình, không tràn ra ngoài
             const P = this.portrait, pw = P ? Math.min(300, w - 60) : 300, tw = P ? w - 40 : 0;
-            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, hex('#ffd76a'), 0, 150, { bold: true, outline: true, width: tw });
+            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, PAL.gold, 0, 150, { bold: true, outline: true, width: tw });
             const info = this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ', đã sống ' + fmtTime(this.time) + ', diệt ' + this.kills + ' yêu thú';
             mkLabel(ov, info, P ? 15 : 20, WHITE, 0, 95, { width: tw });
-            mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, '#2f6b4a', () => this.togglePause(), P ? 18 : 22);
-            mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, '#7a2f2f', () => this.showQuitConfirm(ov), P ? 16 : 20);
-            mkButton(ov, 'Cài đặt', 0, -34, pw, 54, '#2a3448', () => this.showPauseSettings(ov), P ? 16 : 20);
-            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', P ? 12 : 16, rgba(170, 180, 200), 0, -186, { width: tw });
+            mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, BTN.ok, () => this.togglePause(), P ? 18 : 22);
+            mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, BTN.danger, () => this.showQuitConfirm(ov), P ? 16 : 20);
+            mkButton(ov, 'Cài đặt', 0, -34, pw, 54, BTN.back, () => this.showPauseSettings(ov), P ? 16 : 20);
+            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', P ? 12 : 16, PAL.textMute, 0, -186, { width: tw });
             this.panelNode = ov;
             this.saveRun();
         } else if (this.state === 'pause') {
@@ -305,12 +305,12 @@ export const FlowMethods = {
         this.joyG.clear();
         this.hurtNode.active = false;
         if (ascend) {
-            this.fx.ring(this.px, this.py, 10, 500, hex('#ffe9a8'), 1.4, 10);
-            this.fx.burst(this.px, this.py, hex('#ffe9a8'), 50, 300, 4, 1.4);
+            this.fx.ring(this.px, this.py, 10, 500, PAL.goldLight, 1.4, 10);
+            this.fx.burst(this.px, this.py, PAL.goldLight, 50, 300, 4, 1.4);
         } else {
             this.playerNode.active = false;
             this.aura.clear();
-            this.fx.burst(this.px, this.py, hex('#ff5050'), 30, 260, 4, 0.9);
+            this.fx.burst(this.px, this.py, PAL.hot, 30, 260, 4, 0.9);
             this.fx.burst(this.px, this.py, this.realmCols[this.realm], 30, 200, 3, 1.2);
         }
 
@@ -365,11 +365,11 @@ export const FlowMethods = {
         const extraRows = (this.weekly ? 1 : 0) + (tuTaiGold > 0 ? 1 : 0);
         const pw = Math.min(640, w - 40), ph = (ascend ? 572 : 540) + 32 * extraRows + 50; // +50: nút thống kê sát thương
         const pg = mkGfx('Panel', ov);
-        panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(24, 20, 30, 250), ascend ? hex('#ffe9a8') : hex('#a0453a'), 3);
+        panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, ascend ? PAL.goldLight : hex('#a0453a'), 3);
         const title = ascend ? 'PHI THĂNG TIÊN GIỚI' : quit ? 'XUẤT QUAN' : 'THÂN TỬ ĐẠO TIÊU';
         const P = this.portrait; // màn hình dọc: chữ và nút co theo chiều rộng màn hình
-        mkLabel(ov, title, P ? 26 : 40, ascend ? hex('#ffe9a8') : quit ? hex('#ffd76a') : hex('#ff6a5a'), 0, ph / 2 - 45, { bold: true, outline: true, width: P ? pw - 30 : 0 });
-        if (record) mkLabel(ov, '* KỶ LỤC MỚI *', 18, hex('#ffd34d'), 0, ph / 2 - 82, { bold: true });
+        mkLabel(ov, title, P ? 26 : 40, ascend ? PAL.goldLight : quit ? PAL.gold : hex('#ff6a5a'), 0, ph / 2 - 45, { bold: true, outline: true, width: P ? pw - 30 : 0 });
+        if (record) mkLabel(ov, '* KỶ LỤC MỚI *', 18, PAL.gold, 0, ph / 2 - 82, { bold: true });
 
         const rows: [string, string][] = [
             ['Thời gian sống sót', fmtTime(this.time)],
@@ -387,20 +387,20 @@ export const FlowMethods = {
         let y = ph / 2 - 120;
         const colW = (pw - 80) * (P ? 0.56 : 1);
         for (const r of rows) {
-            mkLabel(ov, r[0], P ? 14 : 19, rgba(200, 205, 220), -pw / 2 + 40, y, { anchorX: 0, width: P ? colW : 0 });
+            mkLabel(ov, r[0], P ? 14 : 19, PAL.textDim, -pw / 2 + 40, y, { anchorX: 0, width: P ? colW : 0 });
             mkLabel(ov, r[1], P ? 14 : 19, WHITE, pw / 2 - 40, y, { anchorX: 1, bold: true, width: P ? (pw - 80) * 0.42 : 0, align: 'right' });
             y -= P ? 36 : 32;
         }
-        mkLabel(ov, 'TỔNG VÀNG: +' + total, P ? 20 : 28, hex('#ffd34d'), 0, y - 12, { bold: true, outline: true });
+        mkLabel(ov, 'TỔNG VÀNG: +' + total, P ? 20 : 28, PAL.gold, 0, y - 12, { bold: true, outline: true });
         if (!P) mkLabel(ov, 'Kho vàng hiện có: ' + sd.gold, 17, rgba(220, 200, 150), 0, y - 46); // màn dọc: bỏ dòng kho vàng cho gọn
         const bw = P ? Math.floor((pw - 60) / 2) : 230, bx = bw / 2 + 10;
-        mkButton(ov, 'Thống kê sát thương', 0, -ph / 2 + 110, P ? pw - 60 : 2 * bw + 20, 44, '#4a3a66', () => this.showDmgStats(ov), P ? 15 : 18);
-        mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, '#2f6b4a', () => this.exit('retry'), P ? 16 : 21);
-        mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, '#3a4466', () => this.exit('menu'), P ? 16 : 21);
+        mkButton(ov, 'Thống kê sát thương', 0, -ph / 2 + 110, P ? pw - 60 : 2 * bw + 20, 44, BTN.purple, () => this.showDmgStats(ov), P ? 15 : 18);
+        mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, BTN.ok, () => this.exit('retry'), P ? 16 : 21);
+        mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, BTN.normal, () => this.exit('menu'), P ? 16 : 21);
         this.panelNode = ov;
         if (netRun) netRun.then((r) => {
             if (!r || !ov.isValid) return;
-            mkLabel(ov, 'Thiên Bảng hạng ' + r.rank + (r.best ? ' · kỷ lục mới của đạo hữu' : ''), P ? 13 : 15, hex('#8fd0ff'), 0, -ph / 2 + 147, { bold: true });
+            mkLabel(ov, 'Thiên Bảng hạng ' + r.rank + (r.best ? ' · kỷ lục mới của đạo hữu' : ''), P ? 13 : 15, PAL.sky, 0, -ph / 2 + 147, { bold: true });
         });
     },
 
@@ -421,27 +421,27 @@ export const FlowMethods = {
             total += v;
             const def = src && src !== 'ult' ? getSkillDef(src) : null;
             const name = src === 'ult' ? (this.char.ultPreview ? this.char.ultPreview.def.name : 'Tuyệt Kỹ') : def ? def.name : 'Hiệu ứng khác';
-            rows.push({ name, col: src === 'ult' ? hex('#ffd76a') : def ? hex(def.color) : rgba(160, 165, 180), v });
+            rows.push({ name, col: src === 'ult' ? PAL.gold : def ? hex(def.color) : PAL.textMute, v });
         }
         rows.sort((a, b) => b.v - a.v);
         const MAX_ROWS = 8;
         if (rows.length > MAX_ROWS) {
             const rest = rows.splice(MAX_ROWS - 1);
-            rows.push({ name: 'Nguồn khác', col: rgba(160, 165, 180), v: rest.reduce((a, r) => a + r.v, 0) });
+            rows.push({ name: 'Nguồn khác', col: PAL.textMute, v: rest.reduce((a, r) => a + r.v, 0) });
         }
         const rowH = P ? 46 : 42;
         const pw = Math.min(600, w - 40), ph = 150 + Math.max(1, rows.length) * rowH + 70;
-        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#b08aff'), 3);
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.violet, 3);
         mkLabel(ov, 'THỐNG KÊ SÁT THƯƠNG', P ? 22 : 28, hex('#d8c4ff'), 0, ph / 2 - 40, { bold: true, outline: true });
         const dps = this.time > 0 ? total / this.time : 0;
-        mkLabel(ov, 'Tổng ' + fmtNum(total) + ' · trung bình ' + fmtNum(dps) + ' mỗi giây', P ? 14 : 17, rgba(210, 215, 230), 0, ph / 2 - 76, { width: pw - 40 });
+        mkLabel(ov, 'Tổng ' + fmtNum(total) + ' · trung bình ' + fmtNum(dps) + ' mỗi giây', P ? 14 : 17, PAL.text, 0, ph / 2 - 76, { width: pw - 40 });
         const x0 = -pw / 2 + 30, x1 = pw / 2 - 30, g = mkGfx('Bars', ov);
         let y = ph / 2 - 120;
         if (!rows.length) mkLabel(ov, 'Chưa gây sát thương nào', P ? 15 : 18, WHITE, 0, y - 10);
         for (const r of rows) {
             const frac = total > 0 ? r.v / total : 0;
             mkLabel(ov, r.name, P ? 14 : 17, WHITE, x0, y, { anchorX: 0, bold: true, width: (x1 - x0) * 0.6 });
-            mkLabel(ov, fmtNum(r.v) + ' · ' + Math.round(frac * 100) + '%', P ? 13 : 16, rgba(210, 215, 230), x1, y, { anchorX: 1 });
+            mkLabel(ov, fmtNum(r.v) + ' · ' + Math.round(frac * 100) + '%', P ? 13 : 16, PAL.text, x1, y, { anchorX: 1 });
             g.fillColor = rgba(255, 255, 255, 25);
             g.roundRect(x0, y - 18, x1 - x0, 6, 3); g.fill();
             if (frac > 0) {
@@ -450,7 +450,7 @@ export const FlowMethods = {
             }
             y -= rowH;
         }
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, '#3a4466', () => ov.destroy(), P ? 16 : 18);
+        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, BTN.normal, () => ov.destroy(), P ? 16 : 18);
     },
 };
 

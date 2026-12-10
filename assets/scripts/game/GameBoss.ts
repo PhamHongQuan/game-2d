@@ -1,5 +1,5 @@
 import { Node, Graphics, Color } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, arcPath, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, arcPath, WHITE, PAL, BTN } from '../core/UI';
 import type { StoryPreview } from './characters/Character';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
@@ -562,7 +562,7 @@ export const BossMethods = {
         g.fillColor = hex('#2b2140');
         g.circle(this.px, this.py, R); g.fill();
         g.lineWidth = 6;
-        g.strokeColor = hex('#ffe9a8');
+        g.strokeColor = PAL.goldLight;
         g.circle(this.px, this.py, R); g.stroke();
     },
 
@@ -625,7 +625,7 @@ export const BossMethods = {
             ],
         };
         return {
-            title: 'PHI THĂNG', color: hex('#ffe9a8'), btn: 'Phi thăng tiên giới',
+            title: 'PHI THĂNG', color: PAL.goldLight, btn: 'Phi thăng tiên giới',
             lines: [
                 'Tâm Ma gào lên rồi tan thành tro. Mây kiếp tách đôi, tiên quang từ trên cao rọi xuống.',
                 'Thân thể ' + name + ' nhẹ bẫng, phàm cốt hoá tiên cốt.',
@@ -666,7 +666,7 @@ export const BossMethods = {
         const need = 100 + prevH + prevGap + textH + 28 + 56 + bottomPad;
         const ph = Math.min(h * 0.92, Math.max(P ? 240 : 260, need));
         const pg = mkGfx('Panel', ov);
-        panel(pg, -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 18, 32, 250), st.color, 3);
+        panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, st.color, 3);
         mkLabel(ov, st.title, P ? 26 : 40, st.color, 0, ph / 2 - 48, { bold: true, outline: true, width: pw - 40 });
         let y = ph / 2 - 100;
         if (prevH) {
@@ -676,11 +676,11 @@ export const BossMethods = {
             y -= prevH + prevGap;
         }
         st.lines.forEach((line, i) => {
-            mkLabel(ov, line, fsz, rgba(230, 232, 245), 0, y, { width: tw, anchorY: 1 });
+            mkLabel(ov, line, fsz, PAL.text, 0, y, { width: tw, anchorY: 1 });
             y -= heights[i] + gap;
         });
-        mkButton(ov, st.btn, 0, -ph / 2 + bottomPad + 28, Math.min(320, pw - 40), 56, '#5a4a20', () => this.closeStory(), P ? 17 : 21);
-        if (!P) mkLabel(ov, 'Enter / Space', 14, rgba(150, 150, 170), 0, -ph / 2 + 16); // màn dọc: không có bàn phím nên bỏ gợi ý
+        mkButton(ov, st.btn, 0, -ph / 2 + bottomPad + 28, Math.min(320, pw - 40), 56, BTN.gold, () => this.closeStory(), P ? 17 : 21);
+        if (!P) mkLabel(ov, 'Enter / Space', 14, PAL.textMute, 0, -ph / 2 + 16); // màn dọc: không có bàn phím nên bỏ gợi ý
         this.panelNode = ov;
         this.saveRun();
     },
@@ -708,7 +708,7 @@ export const BossMethods = {
             const a = i * TAU / n;
             this.spawnEnemy(def, false, false, this.px + Math.cos(a) * d, this.py + Math.sin(a) * d);
         }
-        this.showBanner('THÚ TRIỀU KÉO ĐẾN!', 'Yêu thú bao vây tứ phía', hex('#ff8a6a'));
+        this.showBanner('THÚ TRIỀU KÉO ĐẾN!', 'Yêu thú bao vây tứ phía', PAL.soft);
         Audio.play('tide');
     },
 };

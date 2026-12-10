@@ -170,6 +170,46 @@ def check_ui_copy():
                     err('%s chữ hiển thị giọng máy, xem AGENTS.md mục UI text: %s' % (where, s[:70]))
 
 
+UI_TS = os.path.join(SCRIPTS, 'core', 'UI.ts')
+COLOR_NEAR = 24  # chênh tối đa mỗi kênh màu để coi là trùng một màu PAL
+HEX_RE = re.compile(r"hex\('#([0-9a-fA-F]{6})'\)")
+RGB_RE = re.compile(r"rgba\((\d+), ?(\d+), ?(\d+)(?:, ?(\d+))?\)")
+
+
+def check_ui_colors():
+    """Luật art/STYLE.md mục UI: màu UI lấy từ PAL / BTN trong core/UI.ts, không viết lại màu đã có."""
+    src = read(UI_TS)
+    block = src[src.index('export const PAL'):src.index('export const BTN')]
+    pal = []  # (tên, (r, g, b, a))
+    for name, body in re.findall(r"get (\w+)\(\) \{ return ([^;]+);", block):
+        m = HEX_RE.search(body) or RGB_RE.search(body)
+        if not m:
+            continue
+        if m.re is HEX_RE:
+            h = m.group(1)
+            pal.append((name, (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)))
+        else:
+            pal.append((name, tuple(int(x) for x in m.groups(default='255'))))
+    for path in ts_files():
+        rel = os.path.relpath(path, SCRIPTS).replace(os.sep, '/')
+        if path == UI_TS or not re.match(r'(ui|core)/|game/Game[A-Za-z]*\.ts$', rel):
+            continue
+        for i, line in enumerate(read(path).split('\n'), 1):
+            # '// màu riêng' cuối dòng: màu nhận diện cố ý khác PAL, vd. màu từng vùng đất, nút Google
+            if line.strip().startswith('//') or 'màu riêng' in line:
+                continue
+            where = '%s:%d' % (rel, i)
+            if 'mkButton(' in line and re.search(r"'#[0-9a-fA-F]{6}'", line):
+                err('%s nút dùng mã màu tay, dùng BTN trong core/UI.ts' % where)
+            cols = [(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255) for h in HEX_RE.findall(line)]
+            cols += [tuple(int(x) for x in m.groups(default='255')) for m in RGB_RE.finditer(line)]
+            for c in cols:
+                near = [(max(abs(p[k] - c[k]) for k in range(3)), name) for name, p in pal if p[3] == c[3]]
+                d, name = min(near) if near else (999, '')
+                if d <= COLOR_NEAR:
+                    err('%s màu gần trùng PAL.%s, dùng PAL.%s' % (where, name, name))
+
+
 ANY_RE = re.compile(r':\s*any\b|\bas any\b|<any>|any\[\]')
 
 
@@ -195,6 +235,7 @@ def main():
     check_enemies()
     check_atlas()
     check_ui_copy()
+    check_ui_colors()
 
     for w in warns:
         print('CẢNH BÁO  ' + w)

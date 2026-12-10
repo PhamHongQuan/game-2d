@@ -138,7 +138,7 @@ export class SceneryBg {
             g.circle(mx, my, 50 + i * 22);
             g.fill();
         }
-        g.fillColor = rgba(255, 246, 222, 255);
+        g.fillColor = rgba(255, 246, 222, 255); // màu riêng: tranh nền
         g.circle(mx, my, 50);
         g.fill();
         // vết trên trăng

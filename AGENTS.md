@@ -10,7 +10,7 @@ All UI is built in code; the project has only **1 scene + 1 root script** (`Game
 ```
 assets/scripts/
   GameRoot.ts           screen navigation (menu → game → results)
-  core/UI.ts            factories for nodes, labels, buttons, colors
+  core/UI.ts            factories for nodes, labels, buttons; PAL / BTN shared UI colors, rules in art/STYLE.md
   core/Save.ts          localStorage: gold, characters, records
   core/SpatialGrid.ts   collision grid for enemies
   core/Audio.ts         sound

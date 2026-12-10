@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label } from 'cc';
-import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Save } from '../core/Save';
@@ -39,7 +39,7 @@ export const HudMethods = {
         this.joyG = mkGfx('Joystick', this.hud);
         this.lvLabel = mkLabel(this.hud, '', this.fs(14), WHITE, 0, this.portrait ? T - 18 : T - 8, { outline: true, bold: true });
         this.hpLabel = mkLabel(this.hud, '', this.fs(15), WHITE, L + 20 + 130, T - 41, { outline: true, bold: true });
-        this.lifeL = mkLabel(this.hud, '', this.fs(14), hex('#ff9aa8'), L + 20 + 260 + 12, T - 41, { anchorX: 0, outline: true, bold: true }); // mạng phụ
+        this.lifeL = mkLabel(this.hud, '', this.fs(14), PAL.soft, L + 20 + 260 + 12, T - 41, { anchorX: 0, outline: true, bold: true }); // mạng phụ
         // màn hình dọc: chữ lớn gấp đôi nên các dòng được xếp cách xa hơn để không đè nhau
         const P = this.portrait;
         // cảnh giới: huy hiệu nền tối, 5 chấm tầng + tên cảnh giới + tên tầng
@@ -48,7 +48,7 @@ export const HudMethods = {
         const rbNameX = rbX + rbPad + rbR * 2 + rbStep * 4 + rbGap;
         this.realmBox = { x: rbX, y: rbY, w: 0, h: rbH, pad: rbPad, pipR: rbR, pipStep: rbStep, nameX: rbNameX };
         this.realmLabel = mkLabel(this.hud, '', P ? this.fs(14) : this.fs(22), WHITE, rbNameX, rbY + (P ? 2 : 3), { anchorX: 0, outline: true, bold: true });
-        this.stageLabel = mkLabel(this.hud, '', P ? this.fs(11) : this.fs(15), rgba(222, 232, 246), rbNameX, rbY + (P ? 1 : 2), { anchorX: 0, outline: true });
+        this.stageLabel = mkLabel(this.hud, '', P ? this.fs(11) : this.fs(15), PAL.text, rbNameX, rbY + (P ? 1 : 2), { anchorX: 0, outline: true });
         this.char.buildHud(L, T); // nhãn riêng của nhân vật, vd. dòng Kiếm Đạo, nằm dưới dòng cảnh giới
         this.timeLabel = this.portrait
             ? mkLabel(this.hud, '00:00', this.fs(26), WHITE, w / 2 - 14, T - 41, { anchorX: 1, outline: true, bold: true }) // màn dọc: cùng hàng thanh máu, bên phải
@@ -57,26 +57,26 @@ export const HudMethods = {
         const chipPad = P ? 8 : 10, chipH = P ? 24 : 26, chipRight = w / 2 - (P ? 18 : 16);
         this.infoBox = { right: chipRight, killY: P ? T - 84 : T - 40, goldY: P ? T - 120 : T - 70, h: chipH, pad: chipPad };
         this.killLabel = mkLabel(this.hud, '', this.fs(18), WHITE, chipRight - chipPad, this.infoBox.killY + (P ? 1 : 2), { anchorX: 1, outline: true });
-        this.goldLabel = mkLabel(this.hud, '', this.fs(18), hex('#ffd34d'), chipRight - chipPad, this.infoBox.goldY + (P ? 1 : 2), { anchorX: 1, outline: true });
+        this.goldLabel = mkLabel(this.hud, '', this.fs(18), PAL.gold, chipRight - chipPad, this.infoBox.goldY + (P ? 1 : 2), { anchorX: 1, outline: true });
         this.bannerLabel = mkLabel(this.hud, '', P ? 26 : 40, WHITE, 0, h * 0.24, { outline: true, bold: true, width: P ? w - 40 : 0 });
         this.bannerSub = mkLabel(this.hud, '', P ? 14 : 20, WHITE, 0, h * 0.24 - (P ? 30 : 40), { outline: true, width: P ? w - 40 : 0 });
         this.skillBar = mkNode('SkillBar', this.hud, L + 16, -h / 2 + (P ? 20 : 16));
         // nút tạm dừng: icon hai vạch
         // màn hình dọc: hai nút cùng cỡ, xếp thành một cột căn giữa theo cùng một trục
         const pauseBtn = P
-            ? mkButton(this.hud, '', w / 2 - 58, -h / 2 + 40, 84, 40, '#2a3448', () => this.togglePause(), 20)
-            : mkButton(this.hud, '', w / 2 - 36, -h / 2 + 36, 50, 50, '#2a3448', () => this.togglePause(), 20);
+            ? mkButton(this.hud, '', w / 2 - 58, -h / 2 + 40, 84, 40, BTN.back, () => this.togglePause(), 20)
+            : mkButton(this.hud, '', w / 2 - 36, -h / 2 + 36, 50, 50, BTN.back, () => this.togglePause(), 20);
         const pg = mkNode('PauseIcon', pauseBtn).addComponent(Graphics);
         pg.fillColor = WHITE;
         const bw = P ? 8 : 6, bh = P ? 22 : 22, bx = P ? 5 : 3;
         pg.roundRect(-bx - bw, -bh / 2, bw, bh, 2); pg.fill();
         pg.roundRect(bx, -bh / 2, bw, bh, 2); pg.fill();
         // Đồ Giám: tự tạm dừng rồi mở bảng tra cứu vật phẩm / yêu thú
-        this.codexBtn = P ? mkButton(this.hud, 'Đồ Giám', w / 2 - 58, -h / 2 + 85, 84, 40, '#6a4a1a', () => {
+        this.codexBtn = P ? mkButton(this.hud, 'Đồ Giám', w / 2 - 58, -h / 2 + 85, 84, 40, BTN.gold, () => {
             this.codexFromPlay = this.state === 'play';
             if (this.state === 'play') this.togglePause();
             this.openCodex();
-        }, 16) : mkButton(this.hud, 'Đồ Giám', w / 2 - 136, -h / 2 + 36, 130, 50, '#6a4a1a', () => {
+        }, 16) : mkButton(this.hud, 'Đồ Giám', w / 2 - 136, -h / 2 + 36, 130, 50, BTN.gold, () => {
             this.codexFromPlay = this.state === 'play';
             if (this.state === 'play') this.togglePause();
             this.openCodex();
@@ -137,7 +137,7 @@ export const HudMethods = {
         const chipW = (textW: number) => b.pad * 2 + r * 2 + 6 + textW;
         // diệt yêu
         let w = chipW(this.killW), x = b.right - w, cy = b.killY;
-        panel(g, x, cy - b.h / 2, w, b.h, 8, rgba(8, 10, 18, 205), rgba(255, 255, 255, 55), 1.2);
+        panel(g, x, cy - b.h / 2, w, b.h, 8, PAL.dim, rgba(255, 255, 255, 55), 1.2);
         const ix = x + b.pad + r;
         g.fillColor = rgba(232, 238, 248, 235);
         g.circle(ix, cy + 1, r); g.fill();
@@ -148,9 +148,9 @@ export const HudMethods = {
         g.rect(ix - r * 0.34, cy - r * 1.15, r * 0.68, r * 0.45); g.fill();
         // vàng
         w = chipW(this.goldW); x = b.right - w; cy = b.goldY;
-        panel(g, x, cy - b.h / 2, w, b.h, 8, rgba(8, 10, 18, 205), rgba(255, 211, 77, 120), 1.2);
+        panel(g, x, cy - b.h / 2, w, b.h, 8, PAL.dim, rgba(255, 211, 77, 120), 1.2);
         const gx = x + b.pad + r;
-        g.fillColor = hex('#ffd34d');
+        g.fillColor = PAL.gold;
         g.circle(gx, cy, r); g.fill();
         g.strokeColor = rgba(150, 105, 20, 255);
         g.lineWidth = 1.5;
@@ -173,11 +173,11 @@ export const HudMethods = {
         const rows: [string, number, Color, boolean][] = [
             [d.name, 20, c, true],
             ['Chiêu ' + (d.kind === 'active' ? 'chủ động' : 'bị động') + ', cấp ' + lv + '/' + d.maxLevel, 13, hex(d.kind === 'active' ? '#9fd8ff' : '#b9e6a0'), true],
-            ['HIỆN TẠI', 12, rgba(160, 170, 190), true],
+            ['HIỆN TẠI', 12, PAL.textMute, true],
             [d.desc[lv - 1] || '', 15, WHITE, false],
         ];
-        if (max) rows.push(['Đã đạt cấp tối đa', 13, hex('#ffd76a'), true]);
-        else rows.push(['CẤP TIẾP THEO', 12, rgba(160, 170, 190), true], [d.desc[lv] || '', 15, rgba(220, 226, 240), false]);
+        if (max) rows.push(['Đã đạt cấp tối đa', 13, PAL.gold, true]);
+        else rows.push(['CẤP TIẾP THEO', 12, PAL.textMute, true], [d.desc[lv] || '', 15, PAL.text, false]);
         let cursor = 0;
         for (const [text, size, col, bold] of rows) {
             const l = mkLabel(n, text, size, col, PAD, -cursor, { anchorX: 0, anchorY: 1, bold, outline: bold, width: W - 2 * PAD });
@@ -186,7 +186,7 @@ export const HudMethods = {
         const H = cursor + 2 * PAD - GAP;
         // đẩy các dòng chữ xuống để khớp khung (chữ tính từ mép trên)
         for (const ch of n.children) if (ch !== bg.node) ch.setPosition(ch.position.x, ch.position.y + H - PAD);
-        panel(bg, 0, 0, W, H, 12, rgba(15, 20, 32, 240), c, 2);
+        panel(bg, 0, 0, W, H, 12, PAL.panelDeep, c, 2);
     },
 
     refreshSkillBar(this: Game): void {
@@ -257,7 +257,7 @@ export const HudMethods = {
             const max = s.level >= s.def.maxLevel;
             // vòng hồi chiêu (chỉ chiêu chủ động; chiêu duy trì liên tục có cd = 0 thì không hiện)
             if (s.def.kind === 'active') this.cdSlots.push({ g: mkGfx('Cooldown', n), s, size });
-            mkLabel(n, max ? 'MAX' : '' + s.level, max ? this.fs(11) : this.fs(14), max ? hex('#ffd76a') : WHITE, size / 2 - 3, -size / 2 + 8, { bold: true, outline: true, anchorX: 1 });
+            mkLabel(n, max ? 'MAX' : '' + s.level, max ? this.fs(11) : this.fs(14), max ? PAL.gold : WHITE, size / 2 - 3, -size / 2 + 8, { bold: true, outline: true, anchorX: 1 });
         }
         // nhãn nhóm
         for (const c of caps) mkLabel(this.skillBar, c.text, this.fs(13), hex(c.color), c.x, c.y, { anchorX: 0, bold: true, outline: true });
@@ -279,7 +279,7 @@ export const HudMethods = {
 
     firstTip(this: Game, id: string, title: string, sub: string): void {
         if (!Save.firstTip(id)) return;
-        this.showBanner(title, sub, hex('#ffd76a'));
+        this.showBanner(title, sub, PAL.gold);
     },
 
     updateHud(this: Game, dt: number): void {
@@ -299,7 +299,7 @@ export const HudMethods = {
         const bx = L + 20, by = T - 52, bw = 260, bh = 22;
         panel(g, bx - 3, by - 3, bw + 6, bh + 6, 7, rgba(10, 12, 20, 220), rgba(255, 255, 255, 60), 1);
         const ratio = Math.max(0, this.hp / this.stats.maxHp);
-        g.fillColor = ratio > 0.3 ? hex('#d63a3a') : hex('#ff2020');
+        g.fillColor = ratio > 0.3 ? PAL.hp : PAL.hot;
         g.rect(bx, by, bw * ratio, bh);
         g.fill();
         g.fillColor = rgba(255, 255, 255, 40);

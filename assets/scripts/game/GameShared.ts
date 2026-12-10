@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { TAU, hex } from '../core/UI';
+import { TAU, hex, PAL } from '../core/UI';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK, FX_SMOKE } from './Fx';
 
 // hằng số và kiểu dùng chung giữa Game.ts và các file Game*.ts
@@ -28,7 +28,7 @@ export const AURA_UP = ['fx_aura_0', 'fx_aura_1', 'fx_aura_2', 'fx_aura_3'];
 export const WALK_FPS = 8;
 export const SHADOW_COL = new Color(0, 0, 0, 110);
 export const CRIT_TINT = new Color(255, 220, 90, 255);
-export const CRIT_TEXT = hex('#ffd34d');
+export const CRIT_TEXT = PAL.gold;
 export const DMG_TEXT_GAP = 0.3;
 export const BASIC_FX_DIM = 0.55;
 export const HIT_TINT = new Color(255, 110, 110, 255);
@@ -84,5 +84,5 @@ export const HEART_SKILL: { [k: string]: string } = {
     slash: 'Song Đao Trảm', cross: 'Bát Phương Đao Vực', lightning: 'Tâm Ma Thiên Lôi',
     summon: 'Tâm Ma Phân Thân', domain: 'Ma Vực Thu Hồn', blink: 'Thuấn Ảnh Sát',
 };
-export const BIOME_COLS = [hex('#9fe8a8'), hex('#ffd38a'), hex('#c8ccd8'), hex('#e6f6ff')];
+export const BIOME_COLS = [hex('#9fe8a8'), hex('#ffd38a'), hex('#c8ccd8'), hex('#e6f6ff')]; // màu riêng từng vùng đất
 

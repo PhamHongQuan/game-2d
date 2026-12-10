@@ -19,6 +19,49 @@
 | Hiệu ứng kiếm khí | `c9f0ff`, `7ec8f0`, trắng |
 | Thiên lôi | `fff2b8`, `f2cc62` |
 
+## Thứ bậc độ sáng
+Luật quan trọng nhất: giữa trận đông quái, liếc một cái phải thấy ngay cái gì giết được mình. Từ nổi nhất đến chìm nhất:
+
+| Bậc | Lớp | Độ sáng và tương phản | Màu |
+|---|---|---|---|
+| 1 | Đạn và vùng sát thương của quái | sáng nhất, viền rõ, bão hoà cao | đỏ `d8483a`, cam `ff9070`, tím `8a5ad8` |
+| 2 | Người chơi | sáng, viền `1a1423` đậm, có hào quang | màu nhận diện của nhân vật |
+| 3 | Quái | vừa, tối hơn người chơi một nấc | lục, nâu, xám; tinh anh thêm viền màu |
+| 4 | Đồ rơi | nhỏ, lấp lánh nhẹ, không chói | linh thạch `7ec8f0`, vàng `f2cc62`, máu `ff9070` |
+| 5 | Nền đất, cây đá, trang trí | tối và nhạt nhất, tương phản dưới 12% | xem `MAP.md` mục 2 |
+
+- Chiêu của người chơi không được sáng hơn đạn quái. Đòn thường đã bị làm mờ bằng `BASIC_FX_DIM` trong `GameShared.ts`. Chiêu mới làm theo cách đó.
+- Màu đỏ, cam chói dành cho thứ gây sát thương lên người chơi. Chiêu của người chơi dùng lam, trắng, vàng, lục.
+- Cây đá chặn đường có viền tối rõ. Cỏ, hoa, sỏi đi xuyên được thì không viền và mờ hơn.
+- Nền đất, nước và cây đá theo luật tương phản trong `MAP.md`.
+
+## UI
+Màu UI lấy từ `PAL` và `BTN` trong `assets/scripts/core/UI.ts`, không viết mã màu tay mới. Cần màu mới thì thêm vào `PAL` trước.
+`tools/check.sh` báo lỗi ở `ui/`, `core/`, `game/Game*.ts` khi nút dùng mã màu tay, hoặc màu lệch dưới 24 mỗi kênh so với một màu `PAL`. Màu nhận diện cố ý khác, như màu từng vùng đất, tia sét, nút Google, thì thêm `// màu riêng` cuối dòng.
+
+| Vai trò | Dùng |
+|---|---|
+| Tiêu đề, điểm nhấn, vàng | `PAL.gold`, nhạt hơn là `PAL.goldLight` |
+| Chữ nội dung, chữ phụ, chú thích | `PAL.text`, `PAL.textDim`, `PAL.textMute` |
+| Thông tin, linh khí | `PAL.sky` |
+| Thành công, hồi máu | `PAL.jade` |
+| Lỗi, thiếu điều kiện | `PAL.soft`; nguy hiểm gắt là `PAL.hot` |
+| Nền khung, lớp tối phủ màn hình | `PAL.panel`, `PAL.panelDeep`, `PAL.dim` |
+| Nút | `BTN.normal` mặc định, `BTN.back` quay lại hoặc đóng, `BTN.ok` xác nhận, `BTN.danger` bỏ ván, `BTN.gold` mua hoặc nhận thưởng, `BTN.purple` tính năng đặc biệt, `BTN.social` tính năng online, `BTN.tab` và `BTN.tabOff` tab đang chọn và tab khác |
+
+**Khung:** vẽ bằng `panel()`, bo góc 14 cho bảng lớn, 8 cho ô nhỏ. Viền 2px màu điểm nhấn, viền trắng mờ khi không có điểm nhấn.
+
+**Chữ:** font pixel VT323, có đủ dấu tiếng Việt. Cỡ chữ theo PC, màn dọc:
+
+| Loại | PC | Màn dọc | Kiểu |
+|---|---|---|---|
+| Tiêu đề màn hình | 40 | 26 | đậm, có viền, `PAL.gold` |
+| Tiêu đề mục | 30–32 | 24 | đậm, có viền |
+| Nội dung | 17–18 | 13–14 | thường |
+| Chú thích | 14–15 | 11–13 | `PAL.textMute` |
+
+Câu chữ theo mục UI text trong `AGENTS.md`.
+
 ## Đặt file (xem đầu `tools/build_art.py`)
 - `src/<tên>.png`: ảnh AI gốc và ảnh tham chiếu. **Không** được pack vào atlas.
 - `actors/<tên>.png`: sheet 4 hướng **xuống, lên, trái, phải** × 4 hàng bước đi đã xử lý. Các ô cùng cỡ, nhân vật đứng giữa ô, chân cùng một đường.

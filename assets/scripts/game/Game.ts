@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, tween, input, Input, KeyCode, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, hex, rgba, WHITE } from '../core/UI';
+import { mkNode, mkGfx, hex, rgba, WHITE, PAL } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, TIER_HP, ASCEND_BONUS } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
 import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel, realmPower, auraStyleOf } from '../data/Realms';
@@ -666,7 +666,7 @@ export class Game implements GameApi, CharHost {
             const absorbed = Math.min(this.shieldHp, dmg);
             this.shieldHp -= absorbed;
             dmg -= absorbed;
-            this.floatText(this.px, this.py + 34, 'CHẮN ' + absorbed, hex('#ffe08a'), 16);
+            this.floatText(this.px, this.py + 34, 'CHẮN ' + absorbed, PAL.goldLight, 16);
             if (this.shieldHp <= 0) { this.shieldHp = 0; this.shieldT = 0; }
             if (dmg <= 0) {
                 this.iframe = BALANCE.iframe;
@@ -684,7 +684,7 @@ export class Game implements GameApi, CharHost {
         this.shake(4);
         if (dmg >= this.stats.maxHp * 0.15) this.hitStop(0.06); // đòn nặng: khựng cho người chơi kịp thấy
         Audio.play('hurt');
-        this.floatText(this.px, this.py + 30, '-' + dmg, hex('#ff5050'), 22);
+        this.floatText(this.px, this.py + 30, '-' + dmg, PAL.hot, 22);
         if (this.hp <= 0) {
             if (this.extraLife > 0) { this.revive(); return; }
             this.hp = 0;
@@ -810,7 +810,7 @@ export class Game implements GameApi, CharHost {
         this.fx.burst(px, py, c, 40, 380, 4, 1.0);
         // thiên kiếp giáng xuống từ Kết Đan trở lên
         if (this.realm >= 2) {
-            const bc = hex('#e6f2ff');
+            const bc = hex('#e6f2ff'); // màu riêng: tia thiên lôi
             for (let i = 0; i < 3 + this.realm; i++) {
                 const ox = (Math.random() - 0.5) * 160;
                 this.fx.bolt([px + ox, py + 520, px + ox * 0.3, py + 200, px + (Math.random() - 0.5) * 30, py], bc, 0.35 + i * 0.05, 4);
@@ -869,7 +869,7 @@ export class Game implements GameApi, CharHost {
         }
         if (!this.tribulation && t >= BALANCE.tribulationAt) {
             this.tribulation = true;
-            this.showBanner('THIÊN KIẾP GIÁNG LÂM', 'Yêu thú cuồng bạo. Trụ được bao lâu?', hex('#fff07a'));
+            this.showBanner('THIÊN KIẾP GIÁNG LÂM', 'Yêu thú cuồng bạo. Trụ được bao lâu?', PAL.gold);
             Audio.play('tribulation');
             Audio.playMusic('tribulation');
             this.flashT = 0.6;
@@ -973,7 +973,7 @@ export class Game implements GameApi, CharHost {
         g.fillColor = rgba(0, 0, 0, 180);
         g.rect(-w / 2 - 1, y - 1, w + 2, 6);
         g.fill();
-        g.fillColor = e.boss ? hex('#ff3b3b') : hex('#ffb020');
+        g.fillColor = e.boss ? PAL.hot : PAL.gold;
         g.rect(-w / 2, y, w * Math.max(0, e.hp / e.maxHp), 4);
         g.fill();
     }
@@ -1221,7 +1221,7 @@ export class Game implements GameApi, CharHost {
             for (let i = 0; i < 12; i++) this.spawnPickup('gold', coin, e.x + (Math.random() - 0.5) * 90, e.y + (Math.random() - 0.5) * 90);
             this.spawnPickup('heal', 0, e.x + 30, e.y);
             this.spawnPickup('magnet', 0, e.x - 30, e.y);
-            this.showBanner('ĐÃ TRẢM YÊU VƯƠNG', '+40 vàng thưởng cuối trận', hex('#ffd34d'));
+            this.showBanner('ĐÃ TRẢM YÊU VƯƠNG', '+40 vàng thưởng cuối trận', PAL.gold);
             this.hitStop(0.18);
             this.shake(12);
         } else if (e.elite) {
@@ -1326,7 +1326,7 @@ export class Game implements GameApi, CharHost {
 
     heal(v: number, silent = false) {
         this.hp = Math.min(this.stats.maxHp, this.hp + v);
-        if (!silent) this.floatText(this.px, this.py + 30, '+' + Math.round(v), hex('#7fff9a'), 16);
+        if (!silent) this.floatText(this.px, this.py + 30, '+' + Math.round(v), PAL.jade, 16);
     }
 
     selfDamage(v: number) {
@@ -1336,7 +1336,7 @@ export class Game implements GameApi, CharHost {
     addShield(v: number, dur: number) {
         this.shieldHp = Math.max(this.shieldHp, v);
         this.shieldT = Math.max(this.shieldT, dur);
-        this.floatText(this.px, this.py + 46, 'HỘ MỆNH', hex('#ffe08a'), 17);
+        this.floatText(this.px, this.py + 46, 'HỘ MỆNH', PAL.goldLight, 17);
         this.fx.spr('fx_shield_0', this.px, this.py + 4, 92, 0.4, { tint: new Color(255, 236, 160, 230) });
         Audio.play('magnet', 0.6);
     }
@@ -1531,20 +1531,20 @@ export class Game implements GameApi, CharHost {
             case 'gold':
                 Audio.play('gold');
                 this.goldRun += p.value;
-                this.floatText(this.px, this.py + 36, '+' + p.value + ' vàng', hex('#ffd34d'), 16);
+                this.floatText(this.px, this.py + 36, '+' + p.value + ' vàng', PAL.gold, 16);
                 break;
             case 'heal': {
                 Audio.play('heal');
                 const v = Math.round(this.stats.maxHp * 0.3);
                 this.hp = Math.min(this.stats.maxHp, this.hp + v);
-                this.floatText(this.px, this.py + 36, '+' + v, hex('#6fe39a'), 22);
-                this.fx.ring(this.px, this.py, 10, 60, hex('#6fe39a'), 0.4, 4);
+                this.floatText(this.px, this.py + 36, '+' + v, PAL.jade, 22);
+                this.fx.ring(this.px, this.py, 10, 60, PAL.jade, 0.4, 4);
                 break;
             }
             case 'magnet':
                 Audio.play('magnet');
                 for (const q of this.pickups) if (q.kind.charAt(0) === 'x') q.magnet = true;
-                this.fx.ring(this.px, this.py, 20, 500, hex('#ffe066'), 0.6, 5);
+                this.fx.ring(this.px, this.py, 20, 500, PAL.gold, 0.6, 5);
                 break;
             default:
                 Audio.play('gem');

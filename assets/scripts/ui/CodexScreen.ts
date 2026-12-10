@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -116,7 +116,7 @@ export class CodexScreen {
         this.root = mkNode('CodexScreen', parent, 0, 0, w, h);
         this.root.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const bg = mkGfx('Bg', this.root);
-        bg.fillColor = rgba(8, 10, 20, 240);
+        bg.fillColor = PAL.panelDeep;
         bg.rect(-w / 2, -h / 2, w, h);
         bg.fill();
         const P = h > w;
@@ -134,11 +134,11 @@ export class CodexScreen {
 
         if (P) {
             // màn hình dọc: tiêu đề, tab, lưới 4 cột, chi tiết bên dưới, nút quay lại ở đáy
-            mkLabel(this.root, 'ĐỒ GIÁM', 26, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true, width: w - 40 });
+            mkLabel(this.root, 'ĐỒ GIÁM', 26, PAL.gold, 0, h / 2 - 44, { bold: true, outline: true, width: w - 40 });
             const names = ['Vật phẩm', 'Yêu thú', 'Yêu Vương'];
             const tw = (w - 40) / 3 - 6;
             for (let i = 0; i < names.length; i++) {
-                this.tabBtns.push(mkButton(this.root, names[i], -(w - 40) / 2 + tw / 2 + i * (tw + 6), h / 2 - 84, tw, 38, '#2a3448', () => this.selectTab(i), 14));
+                this.tabBtns.push(mkButton(this.root, names[i], -(w - 40) / 2 + tw / 2 + i * (tw + 6), h / 2 - 84, tw, 38, BTN.back, () => this.selectTab(i), 14));
             }
             // máy thấp (ví dụ 667px): ô thấp, chi tiết vẫn có đủ chỗ cho mô tả và chỉ số
             this.cols = 4; this.pad = 6; this.cellH = 76;
@@ -148,23 +148,23 @@ export class CodexScreen {
             this.gh = 3 * this.cellH + 4 * this.pad;
             const gx = -w / 2 + 12;
             const gp = mkGfx('GridPanel', this.root);
-            panel(gp, gx, top - this.gh, this.gw, this.gh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            panel(gp, gx, top - this.gh, this.gw, this.gh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
             const dTop = top - this.gh - 12, dBottom = -h / 2 + 60;
             this.dw = this.gw;
             this.dh = dTop - dBottom;
             const dp = mkGfx('DetailPanel', this.root);
-            panel(dp, gx, dBottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+            panel(dp, gx, dBottom, this.dw, this.dh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
             this.grid = mkNode('Grid', this.root, gx, top);
             this.selG = mkGfx('Sel', this.root, gx, top);
             this.detail = mkNode('Detail', this.root, gx + this.dw / 2, dTop - this.dh / 2, this.dw, this.dh);
-            mkButton(this.root, '← Quay lại', 0, -h / 2 + 28, w - 40, 40, '#5a3030', () => onClose(), 17);
+            mkButton(this.root, '← Quay lại', 0, -h / 2 + 28, w - 40, 40, BTN.danger, () => onClose(), 17);
         } else {
-        mkLabel(this.root, 'ĐỒ GIÁM', 40, hex('#ffd76a'), 0, h / 2 - 44, { bold: true, outline: true });
+        mkLabel(this.root, 'ĐỒ GIÁM', 40, PAL.gold, 0, h / 2 - 44, { bold: true, outline: true });
         const names = ['Vật phẩm', 'Yêu thú', 'Yêu Vương'];
         for (let i = 0; i < names.length; i++) {
-            this.tabBtns.push(mkButton(this.root, names[i], (i - 1) * 190, h / 2 - 100, 170, 44, '#2a3448', () => this.selectTab(i), 18));
+            this.tabBtns.push(mkButton(this.root, names[i], (i - 1) * 190, h / 2 - 100, 170, 44, BTN.back, () => this.selectTab(i), 18));
         }
-        mkButton(this.root, '← Quay lại', w / 2 - 110, h / 2 - 44, 180, 46, '#5a3030', () => onClose(), 18);
+        mkButton(this.root, '← Quay lại', w / 2 - 110, h / 2 - 44, 180, 46, BTN.danger, () => onClose(), 18);
 
         // lưới ô bên trái, chi tiết bên phải
         const top = h / 2 - 136, bottom = -h / 2 + 24;
@@ -174,9 +174,9 @@ export class CodexScreen {
         this.dh = this.gh;
         const gx = -w / 2 + 24, dx = gx + this.gw + 24;
         const gp = mkGfx('GridPanel', this.root);
-        panel(gp, gx, bottom, this.gw, this.gh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+        panel(gp, gx, bottom, this.gw, this.gh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
         const dp = mkGfx('DetailPanel', this.root);
-        panel(dp, dx, bottom, this.dw, this.dh, 14, rgba(18, 22, 36, 240), rgba(255, 255, 255, 40), 2);
+        panel(dp, dx, bottom, this.dw, this.dh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
         this.grid = mkNode('Grid', this.root, gx, top);
         this.selG = mkGfx('Sel', this.root, gx, top);
         this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top - this.dh / 2, this.dw, this.dh);
@@ -224,7 +224,7 @@ export class CodexScreen {
         this.showDetail();
         for (let k = 0; k < this.tabBtns.length; k++) {
             const l = this.tabBtns[k].getComponentInChildren(Label)!;
-            l.color = k === i ? hex('#ffd76a') : WHITE;
+            l.color = k === i ? PAL.gold : WHITE;
         }
     }
 
@@ -282,7 +282,7 @@ export class CodexScreen {
             const p = cell.position;
             const cw = this.cellW, ch = this.cellH;
             g.lineWidth = 3;
-            g.strokeColor = hex('#ffd76a');
+            g.strokeColor = PAL.gold;
             g.roundRect(p.x - cw / 2 - 3, p.y - ch / 2 - 3, cw + 6, ch + 6, 12);
             g.stroke();
         }
@@ -300,14 +300,14 @@ export class CodexScreen {
         if (P) {
             const tx = -this.dw / 2 + 92;
             mkLabel(d, e.name, 18, lighten(col, 0.3), tx, -24, { bold: true, outline: true, anchorX: 0, width: this.dw - 110 });
-            mkLabel(d, e.tag.toUpperCase(), 11, rgba(170, 180, 205), tx, -50, { bold: true, anchorX: 0 });
+            mkLabel(d, e.tag.toUpperCase(), 11, PAL.textMute, tx, -50, { bold: true, anchorX: 0 });
         } else {
             mkLabel(d, e.name, 28, lighten(col, 0.3), 0, -222, { bold: true, outline: true, width: this.dw - 20 });
-            mkLabel(d, e.tag.toUpperCase(), 14, rgba(170, 180, 205), 0, -252, { bold: true });
+            mkLabel(d, e.tag.toUpperCase(), 14, PAL.textMute, 0, -252, { bold: true });
         }
         let y = P ? -80 : -278;
         const tw = this.dw - (P ? 36 : 60);
-        const desc = mkLabel(d, e.desc, P ? 13 : 17, rgba(225, 230, 245), 0, y, { width: tw, anchorY: 1 });
+        const desc = mkLabel(d, e.desc, P ? 13 : 17, PAL.text, 0, y, { width: tw, anchorY: 1 });
         y -= Math.max(P ? 17 : 24, labelHeight(desc)) + (P ? 8 : 12);
         if (e.stats) {
             y -= P ? 6 : 8;
@@ -315,7 +315,7 @@ export class CodexScreen {
             y -= P ? 4 : 8;
         }
         for (const line of e.info) {
-            const l = mkLabel(d, line, P ? 12 : 15, hex('#ffd76a'), 0, y, { width: tw, anchorY: 1 });
+            const l = mkLabel(d, line, P ? 12 : 15, PAL.gold, 0, y, { width: tw, anchorY: 1 });
             y -= Math.max(P ? 15 : 20, labelHeight(l)) + (P ? 3 : 6);
         }
         this.detailH = Math.max(0, -y + 8);
@@ -334,7 +334,7 @@ export class CodexScreen {
 
     private statBar(x: number, y: number, w: number, s: { label: string; frac: number; color: string }, P: boolean) {
         const lw = P ? 64 : 82;
-        mkLabel(this.detailWrap, s.label, P ? 10 : 12, rgba(190, 195, 210), x, y, { anchorX: 0 });
+        mkLabel(this.detailWrap, s.label, P ? 10 : 12, PAL.textDim, x, y, { anchorX: 0 });
         const bw = Math.max(20, w - lw);
         const g = mkGfx('Stat', this.detailWrap, x + lw, y);
         g.fillColor = rgba(255, 255, 255, 25);

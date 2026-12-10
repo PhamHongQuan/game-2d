@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label } from 'cc';
-import { mkNode, mkGfx, mkLabel, hex, rgba, setText } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, hex, rgba, setText, PAL } from '../core/UI';
 import { Sprites } from '../game/Sprites';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
@@ -15,7 +15,7 @@ const TIPS = [
 
 const BAR_W = 560, BAR_H = 22;
 const C_LEFT = hex('#5ad1ff'); // đầu thanh: linh khí xanh
-const C_RIGHT = hex('#ffd76a'); // cuối thanh: kim quang
+const C_RIGHT = PAL.gold; // cuối thanh: kim quang
 
 /**
  * Màn nạp tài nguyên: trời đêm + núi, tên game, thanh tiến trình linh khí chạy theo tiến độ tải thật.
@@ -54,13 +54,13 @@ export class LoadingScreen {
         }
         const P = h > w; // màn hình dọc: chữ và thanh nhỏ lại vừa chiều rộng
         this.barW = P ? Math.min(BAR_W, w - 60) : BAR_W;
-        this.titleL = mkLabel(this.root, 'TU TIÊN', P ? 40 : 64, hex('#ffd76a'), 0, h * 0.14, { bold: true, outline: true, width: w - 40 });
-        mkLabel(this.root, 'VẠN YÊU SINH TỒN', P ? 18 : 30, rgba(220, 230, 250), 0, h * 0.14 - (P ? 36 : 58), { bold: true, outline: true, width: w - 40 });
+        this.titleL = mkLabel(this.root, 'TU TIÊN', P ? 40 : 64, PAL.gold, 0, h * 0.14, { bold: true, outline: true, width: w - 40 });
+        mkLabel(this.root, 'VẠN YÊU SINH TỒN', P ? 18 : 30, PAL.text, 0, h * 0.14 - (P ? 36 : 58), { bold: true, outline: true, width: w - 40 });
         const by = -h * 0.2;
         this.barG = mkGfx('Bar', this.root, 0, by);
-        this.pctL = mkLabel(this.root, '0%', 18, hex('#ffe9a8'), this.barW / 2, by + 26, { anchorX: 1, bold: true, outline: true });
+        this.pctL = mkLabel(this.root, '0%', 18, PAL.goldLight, this.barW / 2, by + 26, { anchorX: 1, bold: true, outline: true });
         mkLabel(this.root, 'LINH KHÍ', 18, rgba(170, 210, 240), -this.barW / 2, by + 26, { anchorX: 0, bold: true, outline: true });
-        this.tipL = mkLabel(this.root, TIPS[0], P ? 14 : 17, rgba(170, 180, 205), 0, by - 34, { width: w - 40 });
+        this.tipL = mkLabel(this.root, TIPS[0], P ? 14 : 17, PAL.textMute, 0, by - 34, { width: w - 40 });
         this.drawBar();
     }
 
@@ -118,7 +118,7 @@ export class LoadingScreen {
         g.circle(w * 0.28, h * 0.26, 120); g.fill();
         g.fillColor = rgba(255, 240, 200, 40);
         g.circle(w * 0.28, h * 0.26, 80); g.fill();
-        g.fillColor = rgba(255, 245, 220, 255);
+        g.fillColor = rgba(255, 245, 220, 255); // màu riêng: mặt trăng
         g.circle(w * 0.28, h * 0.26, 46); g.fill();
         // núi xa
         const layers = [

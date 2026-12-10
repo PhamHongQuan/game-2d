@@ -1,5 +1,5 @@
 import { Node, Graphics, EventTouch } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -69,15 +69,15 @@ export class DexScreen {
         const P = h > w;
         this.P = P;
         const pw = P ? w - 24 : Math.min(w - 60, 900), ph = P ? h - 40 : Math.min(h - 40, 640);
-        panel(mkGfx('Panel', this.root), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-        mkLabel(this.root, 'TÀNG KINH CÁC', P ? 26 : 30, hex('#ffd76a'), 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
+        panel(mkGfx('Panel', this.root), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
+        mkLabel(this.root, 'TÀNG KINH CÁC', P ? 26 : 30, PAL.gold, 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
         // thanh tab: Yêu Quái (đang mở) và Kỹ Năng (đang phát triển)
         const tabW = P ? (pw - 30) / 2 : 180, tabX = P ? tabW / 2 + 5 : 100;
-        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, '#4a5a8a', () => { }, P ? 16 : 18);
-        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, '#2a3448', () => this.showSoon(), P ? 16 : 18);
+        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, BTN.normal, () => { }, P ? 16 : 18);
+        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, BTN.back, () => this.showSoon(), P ? 16 : 18);
         const seen = dexSeenCount();
         const kills = DEX_LIST.reduce((n, d) => n + (Save.data.dex[d.id] ? Save.data.dex[d.id].kills : 0), 0);
-        mkLabel(this.root, 'Đã gặp ' + seen + '/' + DEX_LIST.length + ' loài, tổng cộng đã diệt ' + kills + ' con', P ? 14 : 17, rgba(200, 210, 230), 0, ph / 2 - 128);
+        mkLabel(this.root, 'Đã gặp ' + seen + '/' + DEX_LIST.length + ' loài, tổng cộng đã diệt ' + kills + ' con', P ? 14 : 17, PAL.textDim, 0, ph / 2 - 128);
 
         // lưới bên trái, chi tiết bên phải (dọc: lưới trên, chi tiết dưới)
         // ô co theo chiều cao màn hình: chừa phía trên cho tiêu đề, tab, tiến độ và phía dưới cho nút Đóng
@@ -118,7 +118,7 @@ export class DexScreen {
             const cx = this.gx0 + col * step + this.cell / 2, cy = this.gy0 - row * step - this.cell / 2;
             this.cellPos.push({ x: cx, y: cy });
             const known = !!(Save.data.dex[d.id] && Save.data.dex[d.id].seen);
-            const b = mkButton(this.root, '', cx, cy, this.cell, this.cell, '#1d2438', () => this.select(i), 14);
+            const b = mkButton(this.root, '', cx, cy, this.cell, this.cell, BTN.back, () => this.select(i), 14);
             if (d.sprite && Sprites.has(d.sprite)) {
                 // Yêu Vương to hơn yêu thú thường và giữ màu nhuộm như trong trận
                 const sz = Math.round(this.cell * (d.bossKind ? 0.9 : 0.67));
@@ -128,16 +128,16 @@ export class DexScreen {
             }
             mkLabel(b, known ? d.name : '???', 12, known ? WHITE : rgba(120, 128, 150), 0, -this.cell / 2 + 14, { width: this.cell - 8, align: 'center' });
             if (known && Save.data.dex[d.id].kills > 0) {
-                mkLabel(b, 'x' + Save.data.dex[d.id].kills, 12, hex('#ffd76a'), this.cell / 2 - 6, this.cell / 2 - 6, { anchorX: 1, anchorY: 1, bold: true });
+                mkLabel(b, 'x' + Save.data.dex[d.id].kills, 12, PAL.gold, this.cell / 2 - 6, this.cell / 2 - 6, { anchorX: 1, anchorY: 1, bold: true });
             }
         });
         this.detail = P
             ? mkNode('Detail', this.root, -this.dw / 2, this.gy0 - gridH - 14)
             : mkNode('Detail', this.root, this.gx0 + this.cols * step + 6, this.gy0);
         const bg = mkGfx('DetailBg', this.detail);
-        panel(bg, 0, -this.dh, this.dw, this.dh, 12, rgba(15, 20, 32, 240), rgba(255, 255, 255, 60), 2);
+        panel(bg, 0, -this.dh, this.dw, this.dh, 12, PAL.panelDeep, rgba(255, 255, 255, 60), 2);
 
-        mkButton(this.root, 'Đóng', 0, -ph / 2 + 28, 160, 40, '#3a4466', () => onClose(), 18);
+        mkButton(this.root, 'Đóng', 0, -ph / 2 + 28, 160, 40, BTN.normal, () => onClose(), 18);
         const first = DEX_LIST.findIndex(d => Save.data.dex[d.id] && Save.data.dex[d.id].seen);
         this.select(first >= 0 ? first : 0);
     }
@@ -147,14 +147,14 @@ export class DexScreen {
         const ov = mkNode('Soon', this.root, 0, 0, this.w, this.h);
         ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
         const dim = mkGfx('Dim', ov);
-        dim.fillColor = rgba(5, 8, 15, 200);
+        dim.fillColor = PAL.dim;
         dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
         dim.fill();
         const pw = Math.min(420, this.w - 40), ph = 170;
-        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 250), hex('#ffd76a'), 3);
-        mkLabel(ov, 'Kỹ Năng', 26, hex('#ffd76a'), 0, 40, { bold: true, outline: true });
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
+        mkLabel(ov, 'Kỹ Năng', 26, PAL.gold, 0, 40, { bold: true, outline: true });
         mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, 0);
-        mkButton(ov, 'Đóng', 0, -62, 160, 44, '#3a4466', () => ov.destroy(), 18);
+        mkButton(ov, 'Đóng', 0, -62, 160, 44, BTN.normal, () => ov.destroy(), 18);
     }
 
     /** chọn một ô: vẽ viền vàng và cập nhật khung chi tiết */
@@ -162,14 +162,14 @@ export class DexScreen {
         const d = DEX_LIST[i];
         const p = this.cellPos[i];
         this.ring.clear();
-        this.ring.strokeColor = hex('#ffd76a');
+        this.ring.strokeColor = PAL.gold;
         this.ring.lineWidth = 3;
         this.ring.roundRect(p.x - this.cell / 2 + 2, p.y - this.cell / 2 + 2, this.cell - 4, this.cell - 4, 10);
         this.ring.stroke();
 
         this.detail.destroyAllChildren();
         const bg = mkGfx('DetailBg', this.detail);
-        panel(bg, 0, -this.dh, this.dw, this.dh, 12, rgba(15, 20, 32, 240), rgba(255, 255, 255, 60), 2);
+        panel(bg, 0, -this.dh, this.dw, this.dh, 12, PAL.panelDeep, rgba(255, 255, 255, 60), 2);
         const known = !!(Save.data.dex[d.id] && Save.data.dex[d.id].seen);
         const PAD = 14, GAP = 8;
         let cursor = 0;
@@ -179,13 +179,13 @@ export class DexScreen {
         };
         if (!known) {
             put('???', 22, rgba(120, 128, 150), true);
-            put('Chưa gặp.', 15, rgba(170, 180, 200));
+            put('Chưa gặp.', 15, PAL.textMute);
             return;
         }
         const rec = Save.data.dex[d.id];
         put(d.name, 22, hex(d.c1), true);
         put(this.P ? tagOf(d) + ' · đã diệt ' + rec.kills + ' con' : tagOf(d), this.P ? 14 : 13,
-            this.P ? hex('#ffd76a') : rgba(170, 180, 200));
+            this.P ? PAL.gold : PAL.textMute);
         // chỉ số dạng thanh bar thay cho các dòng chữ
         const stats = this.statRows(d);
         if (this.P) {
@@ -202,8 +202,8 @@ export class DexScreen {
             }
         }
         put('Xuất hiện: ' + appearOf(d), 14, WHITE);
-        if (!this.P) put('Đã diệt: ' + rec.kills + ' con', 15, hex('#ffd76a'));
-        if (d.desc) put(d.desc, 14, rgba(210, 220, 240));
+        if (!this.P) put('Đã diệt: ' + rec.kills + ' con', 15, PAL.gold);
+        if (d.desc) put(d.desc, 14, PAL.text);
     }
 
     /** các chỉ số hiển thị bằng thanh bar: máu và tu vi dùng thang log vì chênh nhiều bậc */
@@ -219,7 +219,7 @@ export class DexScreen {
     /** một dòng chỉ số: tên bên trái, thanh bar bên phải */
     private statRow(x: number, y: number, w: number, s: { label: string; frac: number; color: string }) {
         const lw = this.P ? 78 : 90;
-        mkLabel(this.detail, s.label, this.P ? 11 : 13, rgba(190, 195, 210), x, y, { anchorX: 0 });
+        mkLabel(this.detail, s.label, this.P ? 11 : 13, PAL.textDim, x, y, { anchorX: 0 });
         const bw = Math.max(24, w - lw);
         const g = mkGfx('Bar', this.detail, x + lw, y);
         g.fillColor = rgba(255, 255, 255, 25);

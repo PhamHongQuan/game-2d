@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, UITransform, tween, Vec3 } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import { Save } from '../core/Save';
@@ -173,7 +173,7 @@ export const CardMethods = {
         const w = this.w, h = this.h;
         const ov = mkNode('LevelUp', this.overlay, 0, 0, w, h);
         const dim = ov.addComponent(Graphics);
-        dim.fillColor = rgba(5, 8, 15, 195);
+        dim.fillColor = PAL.dim;
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
@@ -203,20 +203,20 @@ export const CardMethods = {
         const cardsTop = cardsBottom + ch;
         const hy = P ? cardsTop + 58 : 225, hy2 = P ? cardsTop + 26 : 182, hb = P ? h / 2 - 60 : -300;
         if (this.startPick) {
-            mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 · nhấn chuột hoặc phím 1, 2', P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, PAL.gold, 0, hy, { bold: true, outline: true });
+            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 · nhấn chuột hoặc phím 1, 2', P ? 13 : 18, PAL.text, 0, hy2);
         } else if (this.swapMode) {
-            mkLabel(ov, 'ĐỔI CHIÊU', 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Chọn chiêu muốn bỏ', 18, rgba(220, 225, 240), 0, hy2);
-            mkButton(ov, '← Quay lại', 0, hb, 220, 48, '#2a3448', () => this.swapBack(), 18);
+            mkLabel(ov, 'ĐỔI CHIÊU', 40, PAL.gold, 0, hy, { bold: true, outline: true });
+            mkLabel(ov, 'Chọn chiêu muốn bỏ', 18, PAL.text, 0, hy2);
+            mkButton(ov, '← Quay lại', 0, hb, 220, 48, BTN.back, () => this.swapBack(), 18);
         } else {
-            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, hex('#ffd76a'), 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), P ? 13 : 18, rgba(220, 225, 240), 0, hy2);
+            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, PAL.gold, 0, hy, { bold: true, outline: true });
+            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), P ? 13 : 18, PAL.text, 0, hy2);
         }
         // lần đầu thấy bảng chọn thẻ: nói rõ chiêu tự đánh và thẻ dùng để làm gì
         if (!this.swapMode && Save.firstTip('cards')) {
             mkLabel(ov, 'Chiêu tự đánh, chỉ cần chạy né quái. Lên cấp thì chọn 1 thẻ để học chiêu mới hoặc nâng chiêu cũ.',
-                P ? this.fs(12) : 18, hex('#9fe3ff'), 0, P ? hy + 34 : hy + 62, { width: P ? w - 40 : 900, anchorY: 0 });
+                P ? this.fs(12) : 18, PAL.sky, 0, P ? hy + 34 : hy + 62, { width: P ? w - 40 : 900, anchorY: 0 });
         }
 
         for (let i = 0; i < n; i++) {
@@ -228,7 +228,7 @@ export const CardMethods = {
             const col = hex(c.color);
             const draw = (hover: boolean) => {
                 g.clear();
-                panel(g, -cw / 2, -ch / 2, cw, ch, 14, hover ? rgba(38, 46, 70, 250) : rgba(24, 30, 48, 245), hover ? hex('#ffe9a8') : col, hover ? 3 : 2);
+                panel(g, -cw / 2, -ch / 2, cw, ch, 14, hover ? rgba(38, 46, 70, 250) : rgba(24, 30, 48, 245), hover ? PAL.goldLight : col, hover ? 3 : 2);
                 g.fillColor = new Color(col.r, col.g, col.b, 50);
                 if (P) g.roundRect(-cw / 2 + 4, ch / 2 - 120, cw - 8, 116, 11);
                 else g.roundRect(-cw / 2 + 4, ch / 2 - 70, cw - 8, 66, 11);
@@ -256,11 +256,11 @@ export const CardMethods = {
                 const tl = mkLabel(card, c.title, this.fs(14), WHITE, 0, ty, { bold: true, outline: true, anchorY: 1, width: tw });
                 ty -= labelHeight(tl) + 8;
                 if (!CARD_BADGE[c.tag]) {
-                    const tg = mkLabel(card, c.tag, this.fs(10), hex('#ffd76a'), 0, ty, { bold: true, anchorY: 1, width: tw });
+                    const tg = mkLabel(card, c.tag, this.fs(10), PAL.gold, 0, ty, { bold: true, anchorY: 1, width: tw });
                     ty -= labelHeight(tg) + 8;
                 }
                 // mô tả dài (vd. Đoạn Hồn Kiếm) tự thu chữ cho vừa phần còn lại của thẻ
-                const dl = mkLabel(card, c.desc, this.fs(11), rgba(225, 230, 245), 0, ty, { anchorY: 1, width: tw });
+                const dl = mkLabel(card, c.desc, this.fs(11), PAL.text, 0, ty, { anchorY: 1, width: tw });
                 dl.overflow = Label.Overflow.SHRINK;
                 dl.enableWrapText = true;
                 dl.node.getComponent(UITransform)!.setContentSize(tw, Math.max(24, ty + ch / 2 - 14));
@@ -279,13 +279,13 @@ export const CardMethods = {
                 ig.fill();
                 if (Sprites.has(c.icon)) Sprites.make(card, c.icon, 96, 96, 0, iy);
                 else skillGlyph(card, c.icon.replace('icon_', ''), col, 46, iy);
-                if (!CARD_BADGE[c.tag]) mkLabel(card, c.tag, 18, hex('#ffd76a'), 0, ch / 2 - 200, { bold: true });
+                if (!CARD_BADGE[c.tag]) mkLabel(card, c.tag, 18, PAL.gold, 0, ch / 2 - 200, { bold: true });
                 // nội dung dài thu nhỏ vừa khung mô tả, không tràn khỏi đáy thẻ
-                const dl = mkLabel(card, c.desc, 18, rgba(225, 230, 245), 0, -70, { width: cw - 40 });
+                const dl = mkLabel(card, c.desc, 18, PAL.text, 0, -70, { width: cw - 40 });
                 dl.overflow = Label.Overflow.SHRINK;
                 dl.enableWrapText = true;
                 dl.node.getComponent(UITransform)!.setContentSize(cw - 40, ch - 250);
-                mkLabel(card, '[' + (i + 1) + ']', 18, rgba(160, 170, 200), 0, -ch / 2 + 24, { bold: true });
+                mkLabel(card, '[' + (i + 1) + ']', 18, PAL.textMute, 0, -ch / 2 + 24, { bold: true });
             }
             if (CARD_BADGE[c.tag]) this.cardBadge(card, cw, ch, i, CARD_BADGE[c.tag]);
             card.on(Node.EventType.TOUCH_END, () => this.choose(i), this);
@@ -295,7 +295,7 @@ export const CardMethods = {
         // bỏ qua lượt lên cấp/đột phá hiện tại, không bắt buộc phải nhận 1 trong 3
         if (!this.startPick && !this.swapMode) {
             const bw = P ? 132 : 160, bh = P ? 40 : 46;
-            mkButton(ov, 'Bỏ qua', w / 2 - bw / 2 - (P ? 12 : 20), h / 2 - bh / 2 - (P ? 12 : 18), bw, bh, '#3a4466', () => this.skipLevelUp(), P ? 14 : 18);
+            mkButton(ov, 'Bỏ qua', w / 2 - bw / 2 - (P ? 12 : 20), h / 2 - bh / 2 - (P ? 12 : 18), bw, bh, BTN.normal, () => this.skipLevelUp(), P ? 14 : 18);
         }
         this.panelNode = ov;
     },
@@ -309,7 +309,7 @@ export const CardMethods = {
         g.fillColor = glow;
         g.roundRect(-bw / 2 - 4, -bh / 2 - 4, bw + 8, bh + 8, bh / 2 + 4);
         g.fill();
-        panel(g, -bw / 2, -bh / 2, bw, bh, bh / 2, hex(fill), hex('#ffe066'), 2);
+        panel(g, -bw / 2, -bh / 2, bw, bh, bh / 2, hex(fill), PAL.gold, 2);
         mkLabel(n, text, P ? 13 : 18, WHITE, 0, 1, { bold: true, outline: true });
         n.setScale(0, 0, 1);
         tween(n).delay(0.15 + i * 0.08).to(0.18, { scale: new Vec3(1.3, 1.3, 1) }).to(0.12, { scale: new Vec3(1, 1, 1) }).start();

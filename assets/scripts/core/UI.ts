@@ -27,6 +27,55 @@ export function rgba(r: number, g: number, b: number, a = 255): Color {
     return new Color(r, g, b, a);
 }
 
+/**
+ * Màu UI dùng chung, luật ở art/STYLE.md mục UI. Mỗi lần đọc trả Color mới như hex(),
+ * nên chỗ nào sửa màu nhận được cũng không làm lệch chỗ khác.
+ */
+export const PAL = {
+    /** tiêu đề, điểm nhấn, vàng tiền */
+    get gold() { return hex('#ffd76a'); },
+    get goldLight() { return hex('#ffe9a8'); },
+    /** thông tin, linh khí */
+    get sky() { return hex('#8fd0ff'); },
+    /** thanh máu */
+    get hp() { return hex('#d63a3a'); },
+    /** máu thấp, cảnh báo gắt */
+    get hot() { return hex('#ff3b3b'); },
+    /** lỗi, thiếu điều kiện */
+    get soft() { return hex('#ff8a7a'); },
+    /** hồi máu, thành công */
+    get jade() { return hex('#6fe39a'); },
+    get violet() { return hex('#c8a0f0'); },
+    /** chữ trên nền giấy, cốt truyện */
+    get cream() { return hex('#f4ecd8'); },
+    /** chữ nội dung trên khung tối */
+    get text() { return rgba(225, 230, 245); },
+    /** chữ phụ */
+    get textDim() { return rgba(200, 210, 230); },
+    /** chú thích, chữ tắt */
+    get textMute() { return rgba(170, 180, 200); },
+    /** nền khung */
+    get panel() { return rgba(20, 24, 38, 250); },
+    get panelDeep() { return rgba(18, 22, 36, 240); },
+    /** lớp tối phủ màn hình sau bảng */
+    get dim() { return rgba(5, 8, 15, 200); },
+};
+
+/** màu nền nút, truyền vào mkButton */
+export const BTN = {
+    normal: '#3a4466',
+    back: '#2a3448',
+    ok: '#2f6b4a',
+    danger: '#6a2f2f',
+    gold: '#8a6a20',
+    purple: '#5a3a6a',
+    /** tab đang chọn / tab khác */
+    tab: '#5a6fa8',
+    tabOff: '#161c2c',
+    /** Đạo Hữu, Thiên Bảng: tính năng online */
+    social: '#2f4a5e',
+};
+
 export function lighten(c: Color, f: number): Color {
     return new Color(
         Math.min(255, c.r + (255 - c.r) * f),
