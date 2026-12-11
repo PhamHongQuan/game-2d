@@ -54,9 +54,6 @@ export class Aura {
     private petals: Petal[] = [];
     private petalT = 0;
     private trail: number[] = []; // vệt kim đan: [x, y, ...] theo thời gian
-    private cloudNode: Node | null = null; // mây kiếp (Độ Kiếp): sprite khói pixel
-    private cloudBase: Sprite | null = null;
-    private clouds: Sprite[] = [];
     /** sprite aura theo khoá (một hình dùng nhiều lần thì nhiều khoá); khoá không dùng trong khung này thì ẩn */
     private sprs: { [key: string]: Sprite } = {};
     private used: { [key: string]: boolean } = {};
@@ -205,6 +202,9 @@ export class Aura {
                 } else this.sunHalo(g, t, realm, c1, c2);
                 break;
             }
+            case 8: // Độ Kiếp: lôi trận dưới chân + sóng kiếp quang
+                this.kiepGround(g, t);
+                break;
         }
         if (realm !== 2) this.trail.length = 0;
         if (realm !== 5) this.ripples.length = 0;
@@ -217,7 +217,7 @@ export class Aura {
         // cảnh 7 của Kiếm Tu giờ là ngự kiếm, không còn toà sen để rơi cánh
         this.petals.length = 0;
         if (realm === 8) this.storm(fg, dt, t, c1, c2);
-        else { this.bolts.length = 0; this.flashT = 0; if (this.cloudNode) this.cloudNode.active = false; }
+        else { this.bolts.length = 0; this.flashT = 0; }
         // ẩn sprite aura không dùng trong khung này (vd. vừa lên cảnh giới mới)
         for (const k in this.sprs) {
             if (!this.used[k]) this.sprs[k].node.active = false;
@@ -561,50 +561,33 @@ export class Aura {
         }
     }
 
-    /** mây kiếp xoáy trên đầu, chốc chốc giáng sét thẳng xuống người; lôi điện quấn thân */
-    /** tạo lần đầu: bóng đen dưới mây + 9 cụm khói pixel (sprite từ atlas) */
-    private ensureClouds() {
-        if (this.cloudNode || !Sprites.has('fx_smoke_3')) return;
-        this.cloudNode = mkNode('Storm', this.front);
-        this.cloudBase = Sprites.make(this.cloudNode, 'fx_shadow', 120, 46);
-        // có hình mây kiếp riêng: 4 đám mây lớn trôi quanh; chưa có: 9 cụm khói nhỏ
-        const own = Sprites.has(this.own('8'));
-        for (let i = 0; i < (own ? 4 : 9); i++) {
-            this.clouds.push(Sprites.make(this.cloudNode, own ? this.own('8') : i % 3 === 0 ? 'fx_smoke_2' : 'fx_smoke_3', own ? 84 : 56, own ? 84 : 56));
+    /** lôi trận Độ Kiếp: trận văn tím xoay dưới chân, hai vòng đứt nét ngược chiều, sóng kiếp quang lan ra theo nhịp */
+    private kiepGround(g: Graphics, t: number) {
+        // có hình lôi trận riêng thì dùng nguyên màu; chưa có thì mượn trận văn Trúc Cơ nhuộm tím
+        const own = this.groundSpr('kiep_tran', this.own('8_tran'), 160, t * 20, 235);
+        if (!own && this.groundSpr('kiep_tran', this.own('1'), 150, t * 30, 220)) this.sprs['kiep_tran'].color = this.tmp.set(205, 175, 255, 220);
+        this.dashedRing(g, 58, t * 0.9, KIEP_COL, 200, 12);
+        this.dashedRing(g, 46, -t * 1.4, KIEP_HOT, 150, 8);
+        for (let i = 0; i < 2; i++) {
+            const k = (t * 0.7 + i * 0.5) % 1, r = 24 + 70 * k;
+            g.lineWidth = 3 * (1 - k) + 1;
+            g.strokeColor = this.c(KIEP_COL, 200 * (1 - k));
+            g.ellipse(0, FOOT, r, r * 0.42);
+            g.stroke();
         }
     }
 
+    /** thiên lôi dồn dập giáng thẳng xuống người, lôi điện quấn thân dày đặc */
     private storm(fg: Graphics, dt: number, t: number, c1: Color, c2: Color) {
         // sét Độ Kiếp dùng tông tím-trắng, khác sét vàng-xanh của Thiên Lôi Kiếm Quyết
         c1 = KIEP_HOT; c2 = KIEP_COL;
-        const cy = this.compact ? 72 : 112;
-        // mây kiếp: nhiều cụm khói pixel xám tím xoay quanh, loé sáng khi có sét
-        const flash = this.flashT > 0 ? this.flashT / 0.25 : 0;
-        this.ensureClouds();
-        if (this.cloudNode) {
-            this.cloudNode.active = true;
-            this.cloudBase!.node.setPosition(0, cy - 4);
-            this.cloudBase!.color = this.tmp.set(30, 22, 50, 200);
-            const N = this.clouds.length;
-            for (let i = 0; i < N; i++) {
-                const a = t * 0.4 + i * TAU / N;
-                const x = Math.cos(a) * (N < 9 ? 36 : 44), y = cy + Math.sin(a) * 9;
-                const r = 20 + 6 * Math.sin(t * 1.3 + i * 1.7);
-                const sp = this.clouds[i];
-                sp.node.setPosition(x, y);
-                sp.node.setScale(r / 20, r / 20, 1);
-                // hình riêng đã có màu mây kiếp: chỉ sáng lên khi sét; cụm khói cũ thì nhuộm tím
-                if (N < 9) sp.color = this.tmp.set(150 + 105 * flash, 150 + 105 * flash, 160 + 95 * flash, 235);
-                else sp.color = this.tmp.set(50 + 170 * flash, 36 + 110 * flash, 80 + 170 * flash, 230);
-            }
-        }
-        // tia chớp nhỏ trong mây
-        if (Math.random() < dt * 6) this.addBolt(-30 + Math.random() * 60, cy, -30 + Math.random() * 60, cy - 6, 3, false);
+        const sky = this.compact ? 90 : 130; // sét đánh từ trên cao xuống
         // sét giáng xuống người
         this.strikeT -= dt;
         if (this.strikeT <= 0) {
-            this.strikeT = 1.4 + Math.random() * 1.2;
-            this.addBolt((Math.random() - 0.5) * 30, cy - 10, 0, 18, 7, true);
+            this.strikeT = 0.55 + Math.random() * 0.6;
+            this.addBolt((Math.random() - 0.5) * 50, sky, (Math.random() - 0.5) * 8, 18, 8, true);
+            if (Math.random() < 0.4) this.addBolt((Math.random() - 0.5) * 70, sky, (Math.random() - 0.5) * 20, 10, 7, true);
             this.flashT = 0.25;
         }
         if (this.flashT > 0) {
@@ -621,7 +604,7 @@ export class Aura {
         // lôi quấn thân
         this.boltT -= dt;
         if (this.boltT <= 0) {
-            this.boltT = 0.1 + Math.random() * 0.12;
+            this.boltT = 0.05 + Math.random() * 0.06;
             const a = Math.random() * TAU;
             this.addBolt(Math.cos(a) * 12, 4 + Math.sin(a) * 12, Math.cos(a) * 40, 4 + Math.sin(a) * 34, 4, false);
         }
@@ -630,14 +613,10 @@ export class Aura {
             b.life -= dt;
             if (b.life <= 0) { this.bolts.splice(i, 1); continue; }
             const k = b.life / b.max;
-            fg.lineWidth = b.big ? 5 : 2;
-            fg.strokeColor = this.c(b.big ? c1 : c2, 255 * k);
-            fg.moveTo(b.pts[0], b.pts[1]);
-            for (let j = 2; j < b.pts.length; j += 2) fg.lineTo(b.pts[j], b.pts[j + 1]);
-            fg.stroke();
-            if (b.big) {
-                fg.lineWidth = 2;
-                fg.strokeColor = this.c(c2, 255 * k);
+            // viền tím dày, lõi trắng mảnh
+            for (let pass = 0; pass < 2; pass++) {
+                fg.lineWidth = b.big ? (pass ? 3 : 8) : (pass ? 1.2 : 3.5);
+                fg.strokeColor = this.c(pass ? c1 : c2, 255 * k);
                 fg.moveTo(b.pts[0], b.pts[1]);
                 for (let j = 2; j < b.pts.length; j += 2) fg.lineTo(b.pts[j], b.pts[j + 1]);
                 fg.stroke();

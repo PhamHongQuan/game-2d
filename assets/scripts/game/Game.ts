@@ -21,7 +21,7 @@ import { setWorldSeed, inDeepWater } from './World';
 import { SKILLS, Skill, getSkillDef, rollDamage } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
-import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, KIEP_COL, KIEP_HOT, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
+import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
 import { BossMethods } from './GameBoss';
 import { DeathMethods } from './GameDeath';
 import { WorldMethods } from './GameWorld';
@@ -723,61 +723,6 @@ export class Game implements GameApi, CharHost {
         tween(this.root).delay(delay).call(() => { this.dmgSrc = src; f(); this.dmgSrc = ''; }).start();
     }
 
-    kiepBreakthrough(px: number, py: number) {
-        const fx = this.fx;
-        // các vòng kiếp quang mở rộng thay cho hình mây phóng to
-        fx.ring(px, py, 30, 620, KIEP_COL, 0.85, 12);
-        fx.ring(px, py, 60, 460, KIEP_HOT, 0.7, 8);
-        // cột sét chính, quầng sáng và sóng xung kích
-        fx.streak(px, py + 620, px, py, KIEP_HOT, 0.55, 14);
-        fx.streak(px, py + 620, px, py, KIEP_COL, 0.8, 8);
-        fx.ring(px, py, 30, 520, KIEP_COL, 0.9, 12);
-        fx.ring(px, py, 10, 340, WHITE, 0.6, 6);
-        fx.flash(px, py, 150, KIEP_HOT, 0.5);
-        fx.burst(px, py, KIEP_COL, 70, 520, 5, 1.2);
-        fx.burst(px, py, WHITE, 35, 380, 4, 0.9);
-        this.screenFlash(0.85, 255, 245, 255);
-        this.shake(20);
-        Audio.play('thunder');
-
-        // từng đợt sét dồn dập quanh nhân vật
-        const strike = (delay: number, n: number) => {
-            this.after(() => {
-                if (!this.root.isValid) return;
-                for (let i = 0; i < n; i++) {
-                    const top = px + (Math.random() - 0.5) * 180;
-                    const mid = px + (Math.random() - 0.5) * 120;
-                    const hitX = px + (Math.random() - 0.5) * 120;
-                    const hitY = py + (Math.random() - 0.5) * 60;
-                    fx.bolt([top, py + 620, mid, py + 300, hitX, hitY], i % 2 ? KIEP_HOT : KIEP_COL, 0.3 + Math.random() * 0.15, 4 + Math.random() * 3);
-                    fx.flash(hitX, hitY, 70 + Math.random() * 50, KIEP_HOT, 0.3);
-                }
-                fx.ring(px, py, 40, 300 + Math.random() * 160, KIEP_COL, 0.45, 6);
-                this.screenFlash(0.16, 210, 170, 255);
-                this.shake(10);
-            }, delay);
-        };
-        strike(0.12, 4);
-        strike(0.3, 5);
-        strike(0.5, 4);
-        strike(0.72, 6);
-        strike(0.95, 5);
-
-        // nhát cuối: sét trắng giáng thẳng, nổ lớn và sóng cuối
-        this.after(() => {
-            if (!this.root.isValid) return;
-            fx.ring(px, py, 80, 820, KIEP_COL, 0.6, 10);
-            fx.bolt([px, py + 700, px - 30, py + 360, px, py], KIEP_HOT, 0.4, 10);
-            fx.bolt([px - 40, py + 700, px + 45, py + 320, px, py + 8], WHITE, 0.35, 6);
-            fx.ring(px, py, 20, 640, WHITE, 0.7, 14);
-            fx.flash(px, py, 240, WHITE, 0.5);
-            fx.burst(px, py, KIEP_HOT, 90, 650, 6, 1.1);
-            this.screenFlash(0.35, 255, 255, 255);
-            this.shake(24);
-            Audio.play('lightning');
-        }, 1.12);
-    }
-
     breakthrough() {
         if (this.avatar) {
             this.avatar.setRealm(this.realm);
@@ -789,7 +734,7 @@ export class Game implements GameApi, CharHost {
         const c = this.realmCols[this.realm];
         this.showBanner('ĐỘT PHÁ ' + R.name.toUpperCase(), R.desc, c);
         Audio.play('breakthrough');
-        if (this.realm >= 2) Audio.play('lightning');
+        if (this.realm >= 2 && this.realm < 8) Audio.play('lightning');
         this.flashT = 0.6;
         this.flashColor.set(c.r, c.g, c.b, 255);
         this.levelUpDelay = 1.4;
@@ -797,20 +742,21 @@ export class Game implements GameApi, CharHost {
         const px = this.px, py = this.py;
         // đột phá chỉ dùng vòng tròn mở rộng, không dùng hình phóng to
         const r = this.realm;
-        if (r === 8) { // Độ Kiếp: bão lôi nhiều lớp
+        this.fx.ring(px, py, 16, 240 + r * 24, c, 0.7, 10);
+        this.fx.ring(px, py, 10, 170 + r * 18, WHITE, 0.55, 5);
+        this.after(() => {
+            if (!this.root.isValid) return;
+            this.fx.ring(px, py, 24, 340 + r * 26, c, 0.9, 4);
+        }, 0.16);
+        if (r === 8) { // Độ Kiếp: thiên quang giáng xuống, kiếp vân xoáy quanh thân, không sét
+            this.fx.pillar(px, py, this.h / this.zoom, 90, c, 1.3);
+            this.fx.vortex(px, py, 280, c, 1.5, 5);
+            this.fx.ring(px, py, 20, 520, WHITE, 0.9, 8, true);
             this.levelUpDelay = 1.7;
-            this.kiepBreakthrough(px, py);
-        } else {
-            this.fx.ring(px, py, 16, 240 + r * 24, c, 0.7, 10);
-            this.fx.ring(px, py, 10, 170 + r * 18, WHITE, 0.55, 5);
-            this.after(() => {
-                if (!this.root.isValid) return;
-                this.fx.ring(px, py, 24, 340 + r * 26, c, 0.9, 4);
-            }, 0.16);
         }
         this.fx.burst(px, py, c, 40, 380, 4, 1.0);
-        // thiên kiếp giáng xuống từ Kết Đan trở lên
-        if (this.realm >= 2) {
+        // thiên kiếp giáng xuống từ Kết Đan trở lên; Độ Kiếp đột phá êm, không sét
+        if (this.realm >= 2 && this.realm < 8) {
             const bc = hex('#e6f2ff'); // màu riêng: tia thiên lôi
             for (let i = 0; i < 3 + this.realm; i++) {
                 const ox = (Math.random() - 0.5) * 160;

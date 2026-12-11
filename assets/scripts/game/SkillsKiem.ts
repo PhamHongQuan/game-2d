@@ -4,7 +4,7 @@ import { Art } from './Art';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import type { GameApi, Enemy } from './Types';
-import { TAU, OPAQUE, THUNDER, SLASH, SPARK, ROCK, CIRCLE, CSLASH, SMOKE, RUNEBURST, SHIELD, LOI_TIA, KIEM_HA, HUYET_AN, HUYET_GIOT, boltSprites, angDiff, Skill } from './SkillBase';
+import { TAU, OPAQUE, THUNDER, SLASH, SPARK, CSLASH, RUNEBURST, SHIELD, LOI_TIA, KIEM_HA, HUYET_AN, HUYET_GIOT, DOAN_HON_AN, DOAN_HON, THOI_KHONG_BANG, LOI_KIEM, boltSprites, angDiff, Skill } from './SkillBase';
 
 // ======================= KIẾM TU =======================
 
@@ -261,10 +261,8 @@ export class VanKiem extends Skill {
             fx.ring(tx, ty, 4, R * 0.7, this.blade, 0.24, 3, true);
             fx.burst(tx, ty, this.blade, 10, 260, 3, 0.45);
             fx.burst(tx, ty, this.dirt, 8, 200, 2.5, 0.5);
-            fx.spr(ROCK, tx, ty + 10, 128, 0.45);
-            fx.spr(CIRCLE, tx, ty, 96, 0.3, { s1: R / 30 });
-            fx.spr(SMOKE, tx - 30, ty + 8, 60, 0.55, { vx: -50, vy: 10 });
-            fx.spr(SMOKE, tx + 30, ty + 8, 60, 0.55, { vx: 50, vy: 10 });
+            fx.pillar(tx, ty, 170, R * 0.35, this.blade, 0.28);
+            fx.vortex(tx, ty, R * 0.9, this.mark, 0.45, 3);
             g.shake(3);
             Audio.play('impact');
         });
@@ -351,7 +349,8 @@ export class LoiKiem extends Skill {
         const fx0 = first.x, fy0 = first.y;
         const own = Sprites.has(LOI_TIA[0]);
         if (!own) fx.bolt([fx0 + (Math.random() - 0.5) * 60, fy0 + 480, fx0 + (Math.random() - 0.5) * 40, fy0 + 240, fx0, fy0], this.sky, 0.3, 3);
-        fx.spr(THUNDER, fx0, fy0 + 60, 160, 0.35);
+        const sky = Sprites.has(LOI_KIEM[0]) ? LOI_KIEM : THUNDER;
+        fx.spr(sky, fx0, fy0 + 60, 160, 0.35);
         fx.ring(fx0, fy0, 8, 70, this.col, 0.3, 4, true);
         fx.pillar(fx0, fy0, 420, 22, this.col, 0.3);
         let cur: Enemy | null = first;
@@ -362,7 +361,7 @@ export class LoiKiem extends Skill {
             g.damageEnemy(cur, dmg);
             fx.flash(x, y + 4, 24, this.col, 0.18);
             fx.burst(x, y, this.col, 5, 150, 2.5, 0.3);
-            if (c > 0) fx.spr(THUNDER, x, y + 24, 80, 0.3);
+            if (c > 0) fx.spr(sky, x, y + 24, 80, 0.3);
             fx.spr(SPARK, x, y, 64, 0.2, { tint: this.col });
             let best: Enemy | null = null, bd = 1e9;
             for (const e of g.enemiesInRadius(x, y, range)) {
@@ -430,6 +429,8 @@ export class KiemVuc extends Skill {
         if (this.tick > 0) return;
         this.tick = 0.5;
         const dmg = 4.6 + 2.8 * (lv - 1);
+        // kiếm vực đập theo nhịp sát thương: sóng sáng nở từ tâm ra mép vùng
+        g.fx.ring(g.px, g.py, R * 0.3, R, this.c2, 0.4, 3);
         let cuts = 0;
         for (const e of g.enemiesInRadius(g.px, g.py, R)) {
             e.slowT = 0.6;
@@ -558,6 +559,8 @@ export class KiemHa extends Skill {
             if (along < 0 || along > len + e.radius || across > half + e.radius) continue;
             g.damageEnemy(e, dmg, ux * 240, uy * 240);
         }
+        // lõi sáng chạy dọc dải kiếm, dưới lớp lửa pixel
+        g.fx.streak(g.px, g.py, g.px + ux * len, g.py + uy * len, this.col, 0.35, half * 0.5);
         // vệt chém pixel dọc theo dải kiếm, mỗi đoạn lệch nhẹ để trông như lửa cuộn
         const n = Math.ceil(len / 64), own = Sprites.has(KIEM_HA[0]);
         for (let i = 0; i <= n; i++) {
@@ -613,7 +616,9 @@ export class HuyetKiem extends Skill {
                     if (Sprites.has(HUYET_GIOT)) g.fx.spr(HUYET_GIOT, sx, sy, 16, 0.5, { vx: (g.px - sx) * 1.6, vy: (g.py + 6 - sy) * 1.6 });
                     else g.fx.particle(sx, sy, (g.px - sx) * 1.6, (g.py + 6 - sy) * 1.6, 0.5, 5, this.col, 0);
                 }
-                g.fx.spr(CIRCLE, g.px, g.py, 64, 0.3, { tint: hex('#ff8fa0') });
+                // máu về tới thân: vòng đỏ dưới chân và cột sáng mảnh
+                g.fx.ring(g.px, g.py, 6, 44, this.col, 0.3, 3, true);
+                g.fx.pillar(g.px, g.py, 80, 14, this.col, 0.3);
             }
             return;
         }
@@ -658,7 +663,12 @@ export class DoanHon extends Skill {
             Audio.play('impact', 2); // tiếng nổ mạnh khi chém
             Audio.play('slash');
             // vệt chém lớn ngang quái
-            g.fx.spr(CSLASH, e.x, e.y, 150, 0.35, { rot: Math.random() * 360, tint: this.col });
+            const rot = Math.random() * 360;
+            if (Sprites.has(DOAN_HON[0])) g.fx.spr(DOAN_HON, e.x, e.y, 160, 0.4, { rot });
+            else g.fx.spr(CSLASH, e.x, e.y, 150, 0.35, { rot, tint: this.col });
+            // hồn bị chém đứt bốc thành cột sáng
+            g.fx.pillar(e.x, e.y, 300, 40, this.col, 0.45);
+            g.fx.ring(e.x, e.y, 10, 120, this.col, 0.35, 5, true);
             g.shake(6);
             this.target = null;
             return;
@@ -671,7 +681,8 @@ export class DoanHon extends Skill {
         this.timer = this.cd = (8 - 0.3 * (this.level - 1)) * g.stats.cdMult;
         Audio.play('magnet', 0.6); // bắt đầu tụ lực
         // ký hiệu tụ lực dưới chân quái, kéo dài suốt thời gian chờ
-        g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
+        if (Sprites.has(DOAN_HON_AN[0])) g.fx.spr(DOAN_HON_AN, t.x, t.y, 120, this.total, { loop: true, fps: 8, ground: true });
+        else g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
     }
 
     /** mục tiêu có sinh lực hiện tại cao nhất trong tầm định vị; từ cấp 3 tầm nhân x1.5 (cấp này chỉ có tầm, không có nâng khác) */
@@ -697,7 +708,8 @@ export class ThoiKhong extends Skill {
             f.sfx -= dt;
             if (f.sfx <= 0) {
                 f.sfx = 0.3;
-                g.fx.spr(SHIELD, f.e.x, f.e.y - f.e.radius * 0.5, f.e.radius * 3, 0.35, { tint: this.col });
+                if (Sprites.has(THOI_KHONG_BANG)) g.fx.spr(THOI_KHONG_BANG, f.e.x, f.e.y, f.e.radius * 3, 0.35);
+                else g.fx.spr(SHIELD, f.e.x, f.e.y - f.e.radius * 0.5, f.e.radius * 3, 0.35, { tint: this.col });
             }
         }
         this.timer -= dt;
@@ -715,9 +727,10 @@ export class ThoiKhong extends Skill {
             g.damageEnemy(e, 5.5 + 1.8 * (lv - 1));
             g.fx.particle(e.x, e.y, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.4, 3, this.col, 2);
         }
-        // phát chiêu: sóng thời gian nở từ người chơi
-        // phát chiêu: đám sương lạnh toả ra từ người chơi
-        g.fx.spr(SMOKE, g.px, g.py, R * 2, 0.9, { tint: new Color(160, 220, 255, 170) });
+        // phát chiêu: sóng thời gian nở từ người chơi, xoáy ngược chiều quanh thân
+        g.fx.ring(g.px, g.py, 20, R, this.col, 0.6, 6, true);
+        g.fx.ring(g.px, g.py, 10, R * 0.6, this.col, 0.45, 4, true);
+        g.fx.vortex(g.px, g.py, R * 0.55, this.col, 0.8, 4);
         g.shake(5);
         Audio.play('magnet', 0.9); // Spirit — tiếng linh khí rít, hợp với thời không đình trệ
     }

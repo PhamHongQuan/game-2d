@@ -56,10 +56,10 @@ NEW = set()  # khung đã có hình mới
 
 # cỡ khung cho hình mới không có trong atlas cũ: bằng nửa cỡ hiển thị trong code (cùng mật độ pixel với nhân vật 32px hiện 64px)
 NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16, 'aura_5': 64,
-            'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8': 48,
+            'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8_tran': 128,
             # hình riêng công pháp (art/CONG_PHAP.md)
-            'fx_kiem_avatar': 128,
-            'skill_kiem_vuc': 96, 'skill_loi_tia': 32, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
+            'fx_kiem_avatar': 128, 'skill_doan_hon_an': 64, 'skill_doan_hon': 96, 'skill_thoi_khong_bang': 48,
+            'skill_kiem_vuc': 128, 'skill_loi_tia': 48, 'skill_loi_kiem': 96, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
             # icon công pháp Phù Tu (art/single/icon_*.png)
             'icon_hoa_phu': 48, 'icon_bang_phong_phu': 48, 'icon_loi_phu_dan': 48,
             'icon_tho_phu_tran': 48, 'icon_moc_phu_hoi_xuan': 48, 'icon_ngu_hanh_tuong_sinh': 48,

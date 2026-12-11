@@ -499,71 +499,19 @@ export class PreviewScreen implements GameApi {
         this.drawSelection();
     }
 
-    /** hiệu ứng đột phá giống gameplay: chỉ vòng tròn mở rộng; Độ Kiếp có màn bão lôi riêng */
+    /** hiệu ứng đột phá giống gameplay: vòng tròn mở rộng; Độ Kiếp thêm thiên quang và kiếp vân xoáy, không sét */
     playBreakthrough(k: number, c: Color) {
         this.btQueue.length = 0;
-        if (k === 8) {
-            this.kiepPreview(c);
-            return;
-        }
         this.fx.ring(0, 0, 16, 240 + k * 24, c, 0.7, 10);
         this.fx.ring(0, 0, 10, 170 + k * 18, WHITE, 0.55, 5);
         this.fx.ring(0, 0, 24, 340 + k * 26, c, 0.9, 4);
+        if (k === 8) {
+            this.fx.pillar(0, 0, 600, 90, c, 1.3);
+            this.fx.vortex(0, 0, 280, c, 1.5, 5);
+            this.fx.ring(0, 0, 20, 520, WHITE, 0.9, 8, true);
+        }
         this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
         this.shake(8);
-    }
-
-    scheduleBt(delay: number, fn: () => void) {
-        this.btQueue.push({ at: this.time + delay, fn });
-    }
-
-    /** Độ Kiếp: nhiều lớp mây, sét dồn dập, sóng xung kích và nhát cuối */
-    kiepPreview(c: Color) {
-        const kc = PAL.violet;
-        const kh = hex('#faf0ff');
-        // các vòng kiếp quang mở rộng thay cho hình mây phóng to
-        this.fx.ring(0, 0, 30, 620, kc, 0.85, 12);
-        this.fx.ring(0, 0, 60, 460, kh, 0.7, 8);
-        this.fx.streak(0, 500, 0, 0, kh, 0.55, 14);
-        this.fx.streak(0, 500, 0, 0, kc, 0.8, 8);
-        this.fx.ring(0, 0, 30, 420, c, 0.9, 12);
-        this.fx.ring(0, 0, 10, 300, WHITE, 0.6, 6);
-        this.fx.flash(0, 0, 150, kh, 0.5);
-        this.fx.burst(0, 0, kc, 70, 480, 5, 1.2);
-        this.fx.burst(0, 0, WHITE, 35, 360, 4, 0.9);
-        this.shake(20);
-        Audio.play('thunder');
-
-        const strike = (delay: number, n: number) => {
-            this.scheduleBt(delay, () => {
-                for (let i = 0; i < n; i++) {
-                    const top = (Math.random() - 0.5) * 180;
-                    const mid = (Math.random() - 0.5) * 120;
-                    const hx = (Math.random() - 0.5) * 120;
-                    const hy = (Math.random() - 0.5) * 60;
-                    this.fx.bolt([top, 500, mid, 260, hx, hy], i % 2 ? kh : kc, 0.3 + Math.random() * 0.15, 4 + Math.random() * 3);
-                    this.fx.flash(hx, hy, 70 + Math.random() * 50, kh, 0.3);
-                }
-                this.fx.ring(0, 0, 40, 280 + Math.random() * 140, kc, 0.45, 6);
-                this.shake(10);
-            });
-        };
-        strike(0.12, 4);
-        strike(0.3, 5);
-        strike(0.5, 4);
-        strike(0.72, 6);
-        strike(0.95, 5);
-
-        this.scheduleBt(1.12, () => {
-            this.fx.ring(0, 0, 80, 820, kc, 0.6, 10);
-            this.fx.bolt([0, 520, -30, 260, 0, 0], kh, 0.4, 10);
-            this.fx.bolt([-40, 520, 45, 250, 0, 8], WHITE, 0.35, 6);
-            this.fx.ring(0, 0, 20, 560, WHITE, 0.7, 14);
-            this.fx.flash(0, 0, 240, WHITE, 0.5);
-            this.fx.burst(0, 0, kh, 90, 600, 6, 1.1);
-            this.shake(24);
-            Audio.play('lightning');
-        });
     }
 
     /** điểm nhấn ngoại hình mới có ở cảnh giới k */
