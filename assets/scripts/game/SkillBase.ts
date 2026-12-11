@@ -32,6 +32,23 @@ export const THO_PHU_FX = ['skill_tho_phu_0', 'skill_tho_phu_1', 'skill_tho_phu_
 export const DOC_PHU_FX = ['skill_doc_phu_0', 'skill_doc_phu_1', 'skill_doc_phu_2', 'skill_doc_phu_3'];
 export const THAI_HU_FX = ['skill_thai_hu_0', 'skill_thai_hu_1', 'skill_thai_hu_2', 'skill_thai_hu_3'];
 export const BAO_PHU_FX = ['skill_bao_phu_0', 'skill_bao_phu_1', 'skill_bao_phu_2', 'skill_bao_phu_3'];
+// hiệu ứng pixel CC0 tải về (art/src/cc0_fx/SOURCES.txt); chưa đóng vào atlas thì chiêu vẽ bằng code như cũ
+// chỉ lấy các khung sáng đầu: khung cuối là khói tím sẫm thành vệt đen trên nền đất, khói to chạm mép khung lộ góc vuông
+const seq = (name: string, n: number): string[] => Array.from({ length: n }, (_, i) => name + '_' + i);
+export const NO_LUA = seq('fx_no_lua', 5);
+export const NO_LUA_LON = seq('fx_no_lua_lon', 4);
+export const NO_BANG = seq('fx_no_bang', 5);
+export const NO_DOC = seq('fx_no_doc', 5);
+export const NO_VANG = seq('fx_no_vang', 4);
+export const PHEP_DOC = seq('fx_phep_doc', 7);
+export const PHEP_BANG = seq('fx_phep_bang', 7);
+export const PHEP_THANH = seq('fx_phep_thanh', 9);
+export const PHEP_TIM = seq('fx_phep_tim', 8);
+export const GAI_DA = seq('fx_gai_da', 9);
+export const KIM_QUANG = seq('fx_kim_quang', 5);
+export const NO_SAO = seq('fx_no_sao', 6);
+/** lá phù cắt từ proj_phu, đứng thẳng, mũi lên */
+export const PHU_LA = 'proj_phu_la';
 
 /** tia sét bằng hình: mỗi đoạn giữa 2 điểm lát các ô sét ngang (dải LOI_TIA) xoay theo hướng đoạn */
 export function boltSprites(g: GameApi, pts: number[], life: number, w: number) {
@@ -90,7 +107,10 @@ export function phuThrow(g: GameApi, x0: number, y0: number, x1: number, y1: num
     if (Sprites.has('proj_phu')) {
         const dx = x1 - x0, dy = y1 - y0;
         const rot = Math.atan2(dy, dx) * 180 / Math.PI - 90;
-        g.fx.spr('proj_phu', x0, y0, 28, life, { rot, tint: col, vx: dx / delay, vy: dy / delay });
+        // lá phù đứng thẳng: giữ màu gốc để nhìn rõ chữ đỏ trên giấy vàng
+        // chỉ mờ đi sau khi chạm đích, lúc bay vẫn rõ
+        if (Sprites.has(PHU_LA)) g.fx.spr(PHU_LA, x0, y0, 40, life, { rot, vx: dx / delay, vy: dy / delay, fadeOut: 0.12 / life });
+        else g.fx.spr('proj_phu', x0, y0, 28, life, { rot, tint: col, vx: dx / delay, vy: dy / delay });
     }
     g.fx.add(life, (gr, k) => {
         if (Sprites.has('proj_phu')) return;

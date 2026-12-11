@@ -82,16 +82,16 @@ export class KiemKhi extends Skill {
                 if (cuts++ < 8) fx.spr(SLASH, e.x, e.y + 6, 44, 0.2, { rot: deg + 90 + (Math.random() - 0.5) * 50, tint: this.col });
             }
         }
-        // chém 3 hướng: thêm vòng kiếm khí xoáy quanh thân
-        if (dirs >= 3) fx.spr(CSLASH, cx, cy, Math.round(R * 2 * 32 / 26), 0.36, { tint: this.col2, s1: 1.1 });
         g.shake(1.5);
         Audio.play('slash');
     }
 }
 
-/** Hộ Thể Kiếm Trận — kiếm bay vòng quanh người, kéo theo vệt kiếm quang */
+/** Hộ Thể Kiếm Trận — kiếm bay vòng quanh người, lần lượt phóng vào địch rồi nổ, kiếm đã phóng phải chờ hồi lại */
+interface HoSlot { st: 0 | 1 | 2; t: number; x: number; y: number; tgt: Enemy | null; tx: number; ty: number; }
 export class HoThe extends Skill {
     private nodes: Node[] = [];
+    private slots: HoSlot[] = [];
     private gfx: Graphics | null = null;
     private angle = 0;
     private col = hex('#ffd76a');
@@ -101,8 +101,7 @@ export class HoThe extends Skill {
         const lv = this.level;
         const n = Math.min(9, 1 + lv + g.stats.projBonus);
         if (!this.gfx) {
-            const gn = mkNode('HoTheTrail', g.projLayer);
-            gn.setSiblingIndex(0);
+            const gn = mkNode('HoTheTrail', g.underLayer);
             this.gfx = gn.addComponent(Graphics);
         }
         while (this.nodes.length < n) {
@@ -110,39 +109,90 @@ export class HoThe extends Skill {
             if (Sprites.has('proj_sword')) Sprites.make(node, 'proj_sword', 72, 72);
             else Art.projectile(node.addComponent(Graphics), 'orbit');
             this.nodes.push(node);
+            this.slots.push({ st: 0, t: 0, x: 0, y: 0, tgt: null, tx: 0, ty: 0 });
         }
         this.angle += dt * (2.6 + 0.2 * lv);
         const R = (70 + 4 * lv) * g.stats.areaMult;
+        // vòng nhìn nghiêng thành elip để kiếm đứng có chiều sâu
+        const RY = R * 0.5;
         const dmg = 6.4 + 2.8 * (lv - 1);
         const cx = g.px, cy = g.py + 6;
+        // phóng kiếm: mỗi nhịp một thanh đang trên vòng bay vào địch gần nhất
+        this.timer -= dt;
+        if (this.timer <= 0) {
+            const t = g.nearestEnemy(cx, cy, 380);
+            let pick = -1, best = 1e9;
+            if (t) for (let i = 0; i < n; i++) {
+                if (this.slots[i].st !== 0) continue;
+                const a = this.angle + i * TAU / n;
+                const d = (cx + Math.cos(a) * R - t.x) ** 2 + (cy + Math.sin(a) * RY - t.y) ** 2;
+                if (d < best) { best = d; pick = i; }
+            }
+            if (t && pick >= 0) {
+                const a = this.angle + pick * TAU / n;
+                const sl = this.slots[pick];
+                sl.st = 1; sl.t = 1.2; sl.tgt = t;
+                sl.x = cx + Math.cos(a) * R; sl.y = cy + Math.sin(a) * RY;
+                sl.tx = t.x; sl.ty = t.y;
+                this.timer = this.cd = (lv >= 6 ? 0.65 : 0.9) * g.stats.cdMult;
+                g.fx.spr(SPARK, sl.x, sl.y, 40, 0.15, { tint: this.col2 });
+                Audio.play('shoot');
+            } else this.timer = 0.15;
+        }
         const gr = this.gfx;
         gr.clear();
         // vòng kiếm khí mờ
         this.tmp.set(this.col.r, this.col.g, this.col.b, 34);
         gr.strokeColor = this.tmp;
         gr.lineWidth = 2;
-        gr.circle(cx, cy, R);
+        gr.ellipse(cx, cy, R, RY);
         gr.stroke();
         const TAIL = 0.75, SEG = 6;
+        // thời gian một thanh kiếm đã phóng mọc lại trên vòng, giảm theo cấp
+        const regen = (5.2 - 0.5 * (lv - 1)) * g.stats.cdMult;
         for (let i = 0; i < n; i++) {
+            const node = this.nodes[i];
+            const sl = this.slots[i];
+            if (sl.st === 1) { this.fly(sl, node, dt, g, regen); continue; }
+            if (sl.st === 2) {
+                sl.t -= dt;
+                if (sl.t > 0) { node.active = false; continue; }
+                sl.st = 0; sl.t = 0.25;
+            }
+            node.active = true;
             const a = this.angle + i * TAU / n;
-            const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+            const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * RY;
+            // depth: 0 ở xa nhất phía sau, 1 ở gần nhất phía trước
+            const depth = (1 - Math.sin(a)) / 2;
             // vệt kiếm quang: cung phía sau lưỡi kiếm, mảnh và mờ dần
             for (let s = 0; s < SEG; s++) {
                 const a0 = a - TAU * 0.012 - TAIL * s / SEG, a1 = a - TAU * 0.012 - TAIL * (s + 1) / SEG;
                 const f = 1 - s / SEG;
-                this.tmp.set(this.col2.r, this.col2.g, this.col2.b, 150 * f);
+                this.tmp.set(this.col2.r, this.col2.g, this.col2.b, 150 * f * (0.5 + 0.5 * depth));
                 gr.strokeColor = this.tmp;
                 gr.lineWidth = 1 + 6 * f;
-                gr.moveTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R);
-                gr.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R);
+                gr.moveTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * RY);
+                gr.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * RY);
                 gr.stroke();
             }
-            const node = this.nodes[i];
+            // nửa sau đi vào lớp dưới nhân vật, nửa trước nằm trên
+            const parent = depth < 0.5 ? g.underLayer : g.projLayer;
+            if (node.parent !== parent) node.setParent(parent);
             node.setPosition(x, y);
-            // trường kiếm gốc mũi chĩa LÊN (90°) -> xoay để mũi theo hướng bay (tiếp tuyến a + 90°)
-            node.angle = a * 180 / Math.PI + (Sprites.ready ? 0 : 90);
-            const list = g.enemiesInRadius(x, y, 14);
+            // kiếm vừa mọc lại thì phóng to dần
+            const grow = sl.t > 0 ? 1 - sl.t / 0.25 : 1;
+            if (sl.t > 0) sl.t -= dt;
+            const sc = (0.78 + 0.3 * depth) * grow;
+            node.setScale(sc, sc);
+            // ảnh kiếm gốc đã mũi chĩa lên
+            node.angle = 0;
+            const sp = node.getComponentInChildren(Sprite);
+            if (sp) {
+                const v = 150 + 105 * depth;
+                this.tmp.set(v, v, v, 255);
+                sp.color = this.tmp;
+            }
+            const list = g.enemiesInRadius(x, y, 18);
             for (const e of list) {
                 if ((e.hitT['ho'] || 0) > g.time) continue;
                 e.hitT['ho'] = g.time + 0.4;
@@ -152,9 +202,49 @@ export class HoThe extends Skill {
             }
         }
     }
+    /** kiếm đang bay: bám theo mục tiêu, chạm địch hoặc hết giờ thì nổ */
+    private fly(sl: HoSlot, node: Node, dt: number, g: GameApi, regen: number) {
+        if (sl.tgt && sl.tgt.alive) { sl.tx = sl.tgt.x; sl.ty = sl.tgt.y; }
+        const dx = sl.tx - sl.x, dy = sl.ty - sl.y;
+        const d = Math.hypot(dx, dy);
+        const step = 680 * dt;
+        sl.t -= dt;
+        if (d <= step + 10 || sl.t <= 0) {
+            if (d <= step + 10) { sl.x = sl.tx; sl.y = sl.ty; }
+            this.boom(sl.x, sl.y, g);
+            sl.st = 2; sl.t = regen; sl.tgt = null;
+            node.active = false;
+            return;
+        }
+        sl.x += dx / d * step; sl.y += dy / d * step;
+        if (node.parent !== g.projLayer) node.setParent(g.projLayer);
+        node.active = true;
+        node.setPosition(sl.x, sl.y);
+        node.setScale(1, 1);
+        // ảnh kiếm mũi chĩa lên nên trừ 90 độ để mũi theo hướng bay
+        node.angle = Math.atan2(dy, dx) * 180 / Math.PI - 90;
+        const sp = node.getComponentInChildren(Sprite);
+        if (sp) sp.color = this.col2;
+        g.fx.particle(sl.x, sl.y, 0, 0, 0.22, 2.5, this.col, 4);
+    }
+    private boom(x: number, y: number, g: GameApi) {
+        const lv = this.level;
+        const r = (52 + (lv >= 4 ? 14 : 0)) * g.stats.areaMult;
+        const dmg = 18 + 7 * (lv - 1) + (lv >= 5 ? 6 : 0);
+        for (const e of g.enemiesInRadius(x, y, r)) {
+            const a = Math.atan2(e.y - y, e.x - x);
+            g.damageEnemy(e, dmg, Math.cos(a) * 180, Math.sin(a) * 180);
+        }
+        g.fx.spr(SPARK, x, y + 6, r * 1.4, 0.22, { tint: this.col2 });
+        g.fx.ring(x, y, 8, r, this.col, 0.3, 4);
+        g.fx.burst(x, y, this.col, 10, 220, 2.5, 0.35);
+        g.shake(1.2);
+        Audio.play('impact', 0.7);
+    }
     destroy() {
         for (const n of this.nodes) if (n.isValid) n.destroy();
         this.nodes.length = 0;
+        this.slots.length = 0;
         if (this.gfx && this.gfx.node.isValid) this.gfx.node.destroy();
         this.gfx = null;
     }
@@ -549,25 +639,35 @@ export class KiemHa extends Skill {
         this.timer = this.cd = (3.0 - 0.2 * (lv - 1) - (lv >= 6 ? 0.4 : 0)) * g.stats.cdMult;
         const len = (340 + 30 * (lv - 1)) * g.stats.areaMult;
         const half = 26 + 3 * (lv - 1);
-        const a = Math.atan2(t.y - g.py, t.x - g.px);
-        const ux = Math.cos(a), uy = Math.sin(a);
+        const base = Math.atan2(t.y - g.py, t.x - g.px);
         const dmg = 23.9 + 8.3 * (lv - 1) + (lv >= 6 ? 14 : 0);
-        for (const e of g.enemiesInRadius(g.px, g.py, len + 40)) {
-            const vx = e.x - g.px, vy = e.y - g.py;
-            const along = vx * ux + vy * uy;
-            const across = Math.abs(-vx * uy + vy * ux);
-            if (along < 0 || along > len + e.radius || across > half + e.radius) continue;
-            g.damageEnemy(e, dmg, ux * 240, uy * 240);
-        }
-        // lõi sáng chạy dọc dải kiếm, dưới lớp lửa pixel
-        g.fx.streak(g.px, g.py, g.px + ux * len, g.py + uy * len, this.col, 0.35, half * 0.5);
-        // vệt chém pixel dọc theo dải kiếm, mỗi đoạn lệch nhẹ để trông như lửa cuộn
-        const n = Math.ceil(len / 64), own = Sprites.has(KIEM_HA[0]);
-        for (let i = 0; i <= n; i++) {
-            const d = len * i / n;
-            // hình riêng: đoạn dải kiếm lửa (cháy lặp khung); chưa có: vệt chém nhuộm cam
-            if (own) g.fx.spr(KIEM_HA, g.px + ux * d, g.py + uy * d, 72 + 4 * lv, 0.4, { rot: a * 180 / Math.PI, loop: true, fps: 14 });
-            else g.fx.spr(SLASH, g.px + ux * d, g.py + uy * d, 70 + 4 * lv, 0.3, { rot: a * 180 / Math.PI, tint: this.col });
+        const own = Sprites.has(KIEM_HA[0]);
+        // số dải kiếm: 1, lv3 thành 2, lv6 thành 3, xoè quạt. Mỗi quái chỉ trúng một lần dù các dải chồng nhau gần người
+        const lines = 1 + (lv >= 3 ? 1 : 0) + (lv >= 6 ? 1 : 0);
+        const hit = new Set<Enemy>();
+        const near = g.enemiesInRadius(g.px, g.py, len + 40);
+        for (let k = 0; k < lines; k++) {
+            const a = base + (k - (lines - 1) / 2) * 0.32;
+            const ux = Math.cos(a), uy = Math.sin(a);
+            for (const e of near) {
+                if (hit.has(e)) continue;
+                const vx = e.x - g.px, vy = e.y - g.py;
+                const along = vx * ux + vy * uy;
+                const across = Math.abs(-vx * uy + vy * ux);
+                if (along < 0 || along > len + e.radius || across > half + e.radius) continue;
+                hit.add(e);
+                g.damageEnemy(e, dmg, ux * 240, uy * 240);
+            }
+            // lõi sáng chạy dọc dải kiếm, dưới lớp lửa pixel
+            g.fx.streak(g.px, g.py, g.px + ux * len, g.py + uy * len, this.col, 0.35, half * 0.5);
+            // vệt chém pixel dọc theo dải kiếm, mỗi đoạn lệch nhẹ để trông như lửa cuộn
+            const n = Math.ceil(len / 64);
+            for (let i = 0; i <= n; i++) {
+                const d = len * i / n;
+                // hình riêng: đoạn dải kiếm lửa (cháy lặp khung); chưa có: vệt chém nhuộm cam
+                if (own) g.fx.spr(KIEM_HA, g.px + ux * d, g.py + uy * d, 72 + 4 * lv, 0.4, { rot: a * 180 / Math.PI, loop: true, fps: 14 });
+                else g.fx.spr(SLASH, g.px + ux * d, g.py + uy * d, 70 + 4 * lv, 0.3, { rot: a * 180 / Math.PI, tint: this.col });
+            }
         }
         g.shake(4);
         Audio.play('shoot');

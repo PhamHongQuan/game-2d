@@ -10,6 +10,7 @@ export interface SprOpts {
     vx?: number; vy?: number;
     tint?: Color;
     fadeIn?: number; // phần đời dùng để hiện dần (0..1)
+    fadeOut?: number; // phần cuối đời dùng để mờ dần (mặc định 0,4)
     loop?: boolean; // lặp khung hình thay vì chạy 1 lượt
     fps?: number;
     ground?: boolean; // nằm phẳng trên mặt đất (lớp `ground`, nén phối cảnh), xoay trong mặt phẳng đất
@@ -30,7 +31,7 @@ interface SprFx {
     sp: Sprite; frames: string[]; x: number; y: number; size: number;
     t: number; life: number; rot: number; spin: number; s1: number;
     vx: number; vy: number; r: number; g: number; b: number;
-    fadeIn: number; loop: boolean; fps: number; fi: number; dim: number;
+    fadeIn: number; fadeOut: number; loop: boolean; fps: number; fi: number; dim: number;
 }
 
 export interface FxEffect {
@@ -188,7 +189,7 @@ export class Fx {
             rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1,
             vx: o && o.vx || 0, vy: o && o.vy || 0,
             r: c ? c.r : 255, g: c ? c.g : 255, b: c ? c.b : 255,
-            fadeIn: o && o.fadeIn || 0, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1, dim: this.dim,
+            fadeIn: o && o.fadeIn || 0, fadeOut: o && o.fadeOut || 0.4, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1, dim: this.dim,
         });
         this.sprCount++;
         this.applySpr(this.sprs[this.sprs.length - 1]);
@@ -205,7 +206,7 @@ export class Fx {
         node.setPosition(f.x, f.ground ? f.y / FLAT : f.y); // lớp đất bị nén dọc: bù lại để đứng đúng toạ độ thế giới
         node.setScale(sc, sc, 1);
         node.angle = f.rot + f.spin * f.t;
-        let a = k > 0.6 ? (1 - k) / 0.4 : 1;
+        let a = k > 1 - f.fadeOut ? (1 - k) / f.fadeOut : 1;
         if (f.fadeIn > 0 && k < f.fadeIn) a = Math.min(a, k / f.fadeIn);
         this.tmp.set(f.r, f.g, f.b, 255 * f.dim * Math.max(0, Math.min(1, a)));
         f.sp.color = this.tmp;

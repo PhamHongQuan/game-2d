@@ -26,7 +26,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'ho_the', name: 'Hộ Thể Kiếm Trận', short: 'HT', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: KT,
-        desc: ['2 thanh kiếm bay vòng quanh thân, chém kẻ địch tiếp cận.', '+1 kiếm, +sát thương.', '+1 kiếm, quay nhanh hơn.', '+1 kiếm, +sát thương.', '+1 kiếm, +bán kính.', '+1 kiếm, sát thương tăng mạnh.'],
+        desc: ['2 thanh kiếm bay vòng quanh thân, lần lượt phóng vào kẻ địch rồi nổ. Kiếm đã phóng cần thời gian để mọc lại.', '+1 kiếm, +sát thương nổ, kiếm mọc lại nhanh hơn.', '+1 kiếm, kiếm mọc lại nhanh hơn.', '+1 kiếm, +phạm vi nổ, kiếm mọc lại nhanh hơn.', '+1 kiếm, +sát thương nổ, kiếm mọc lại nhanh hơn.', '+1 kiếm, phóng dồn dập hơn, kiếm mọc lại nhanh hơn.'],
         make: (d) => new HoThe(d),
     },
     {
@@ -46,7 +46,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'kiem_ha', name: 'Kiếm Hà Liệt Diễm', short: 'KH', kind: 'active', maxLevel: 6, color: '#ff9a5a', chars: KT,
-        desc: ['Phóng dải kiếm hoả về phía kẻ địch gần nhất, xuyên qua mọi thứ.', '+Sát thương, dải kiếm dài hơn.', 'Hồi chiêu nhanh hơn.', '+Sát thương, dải kiếm rộng hơn.', 'Hồi chiêu nhanh hơn, dải kiếm dài hơn.', 'Kiếm hà đại thành: sát thương tăng mạnh, hồi chiêu nhanh hơn.'],
+        desc: ['Phóng dải kiếm hoả về phía kẻ địch gần nhất, xuyên qua mọi thứ.', '+Sát thương, dải kiếm dài hơn.', '+1 dải kiếm, hồi chiêu nhanh hơn.', '+Sát thương, dải kiếm rộng hơn.', 'Hồi chiêu nhanh hơn, dải kiếm dài hơn.', '+1 dải kiếm, +sát thương, hồi chiêu nhanh hơn.'],
         make: (d) => new KiemHa(d),
     },
     {
@@ -93,7 +93,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'moc_phu_hoi_xuan', name: 'Mộc Phù Hồi Xuân', short: 'DP', kind: 'active', maxLevel: 6, color: '#6fe39a', chars: PT,
-        desc: ['Gieo độc lên mục tiêu. Mỗi nhịp độc gây sát thương và hồi máu cho mình. Nạn nhân chết thì độc lan sang con khác.', '+Sát thương, +hồi máu, +thời gian độc.', 'Hồi chiêu nhanh hơn.', 'Độc lan sang nhiều mục tiêu hơn.', '+Sát thương, +hồi máu.', 'Mộc phù đại thành: độc lan mạnh hơn, hút sinh lực mạnh hơn.'],
+        desc: ['Gieo độc lên mục tiêu. Mỗi nhịp độc gây sát thương và hồi máu cho mình. Nạn nhân chết thì độc lan sang con khác.', '+Sát thương, +hồi máu.', 'Hồi chiêu nhanh hơn.', 'Độc lan sang nhiều mục tiêu hơn.', '+Sát thương, +hồi máu.', 'Mộc phù đại thành: độc lan mạnh hơn, hút sinh lực mạnh hơn.'],
         make: (d) => new DocPhu(d),
     },
     {
@@ -103,7 +103,7 @@ export const SKILLS: SkillDef[] = [
     },
     {
         id: 'van_phu_te_phat', name: 'Vạn Phù Tề Phát', short: 'VP', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: PT,
-        desc: ['Phóng một làn phù hình quạt, mỗi lá nổ nhỏ và gắn Phù Ấn.', '+Sát thương, +phạm vi nổ.', 'Thêm 1 lá phù.', 'Hồi chiêu nhanh hơn, +sát thương.', 'Thêm 1 lá phù, +tầm phóng.', 'Vạn phù đại thành: thêm 2 lá, sát thương tăng mạnh.'],
+        desc: ['Phù bay lên xếp quạt trên đầu rồi lần lượt lao vào kẻ địch, mỗi lá nổ nhỏ và gắn Phù Ấn.', '+Sát thương, +phạm vi nổ.', 'Thêm 1 lá phù.', 'Hồi chiêu nhanh hơn, +sát thương.', 'Thêm 1 lá phù, +phạm vi nổ.', 'Vạn phù đại thành: thêm 2 lá, sát thương tăng mạnh.'],
         make: (d) => new VanPhuTePhat(d),
     },
     {

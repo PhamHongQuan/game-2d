@@ -73,6 +73,9 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'skill_oan_hon': 32, 'skill_huyet_no_an': 40, 'skill_huyet_tran': 96,
             'skill_ta_anh': 40, 'skill_ma_huyet_phun': 64, 'skill_ma_hoa': 56,
             'skill_hon_doat': 56, 'skill_ma_ult': 96,
+            # hiệu ứng CC0 tải về (art/src/cc0_fx/SOURCES.txt): giữ đúng cỡ gốc để không vỡ hạt
+            'fx_no_lua': 48, 'fx_no_lua_lon': 64, 'fx_no_bang': 48, 'fx_no_doc': 48, 'fx_no_vang': 48,
+            'fx_phep_doc': 48, 'fx_phep_bang': 48, 'fx_phep_thanh': 48, 'fx_phep_tim': 48, 'fx_gai_da': 64, 'fx_kim_quang': 128, 'fx_no_sao': 64, 'proj_phu_la': 48,
             'proj_ma_viem': 32, 'proj_ma_shadow': 32, 'proj_ma_blade': 48, 'proj_ma_blade_fan': 128,
             'icon_huyet_trao': 48, 'icon_ma_viem': 48, 'icon_huyet_bao': 48,
             'icon_oan_hon': 48, 'icon_huyet_no_an': 48, 'icon_huyet_tran': 48,

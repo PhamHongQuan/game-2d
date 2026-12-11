@@ -1,4 +1,5 @@
-import { hex } from '../core/UI';
+import { Node, Sprite, Color } from 'cc';
+import { hex, mkNode } from '../core/UI';
 import { Sprites } from './Sprites';
 import type { SprOpts } from './Fx';
 import { Audio } from '../core/Audio';
@@ -52,16 +53,14 @@ export class HuyetTrao extends Skill {
         const heal = 0.3 + 0.1 * lv;
         const dirs = lv >= 5 ? 2 : 1;
         const cx = g.px, cy = g.py + 4;
+        // vuốt cỡ cố định, đặt ở mép tầm đánh: lên cấp thì vươn xa hơn chứ không phình to cả màn hình
+        const reach = R * 0.62;
+        const size = 104 + 3 * lv;
         for (let d = 0; d < dirs; d++) {
             const a = base + d * Math.PI;
             const deg = a * 180 / Math.PI;
-            maSkillFx(g, 'skill_huyet_trao', CSLASH, cx, cy, Math.round(R * 2.2), 0.25,
+            maSkillFx(g, 'skill_huyet_trao', CSLASH, cx + Math.cos(a) * reach, cy + Math.sin(a) * reach, size, 0.22,
                 { rot: deg }, { rot: deg, tint: this.col });
-            for (let i = 0; i < 4; i++) {
-                const ta = a - half + 2 * half * i / 3;
-                g.fx.particle(cx + Math.cos(ta) * R * 0.8, cy + Math.sin(ta) * R * 0.8,
-                    Math.cos(ta) * 100, Math.sin(ta) * 100, 0.3, 2, this.col, 4);
-            }
             let hits = 0;
             for (const e of g.enemiesInRadius(cx, cy, R)) {
                 if (!e.alive) continue;
@@ -74,11 +73,9 @@ export class HuyetTrao extends Skill {
                 g.heal(heal * Math.min(hits, 3), true);
                 // máu bắn ra và vệt khói đỏ theo hướng vuốt
                 const bx = cx + Math.cos(a) * R * 0.7, by = cy + Math.sin(a) * R * 0.5;
-                g.fx.burst(bx, by, this.col, 6 + hits * 2, 170, 3, 0.35);
-                g.fx.spr(SMOKE, bx, by + 4, 54, 0.3, { tint: this.col });
+                g.fx.burst(bx, by, this.col, 3 + hits, 150, 2.5, 0.3);
             }
         }
-        g.shake(1);
         Audio.play('slash');
     }
 }
@@ -172,56 +169,75 @@ export class HuyetBao extends Skill {
     }
 }
 
-/** Oán Hồn — quái chết sinh oán hồn tấn công quái khác */
+/** Oán Hồn — quái chết sinh oán hồn bay đuổi theo quái khác, xuyên qua và cắn mọi con trên đường */
+interface Ghost { node: Node; sp: Sprite | null; x: number; y: number; tgt: Enemy | null; t: number; id: number; fxT: number; }
 export class OanHon extends Skill {
     private col = MA_ACCENT;
-    private spirits: { x: number; y: number; tx: number; ty: number; t: number; life: number; fxT: number }[] = [];
+    private spirits: Ghost[] = [];
+    private seq = 0;
+    private tmp = new Color();
     update(dt: number, g: GameApi) {
         const lv = this.level;
         const dmg = 6.8 + 3.4 * (lv - 1);
         const spd = 220 + 20 * lv;
         const maxSpirits = 3 + lv * 2;
-        // spawn từ maDeathQueue
+        const LIFE = 1.6;
+        const frames = Sprites.strip('skill_oan_hon');
         while (maDeathQueue.length > 0 && this.spirits.length < maxSpirits) {
             const p = maDeathQueue.shift()!;
             const tgt = g.nearestEnemy(p.x, p.y, 300);
             if (!tgt) continue;
-            this.spirits.push({ x: p.x, y: p.y, tx: tgt.x, ty: tgt.y, t: 0, life: 1.2, fxT: 0 });
-            g.fx.ring(p.x, p.y, 4, 56, this.col, 0.35, 2, true);
+            const node = mkNode('OanHon', g.projLayer);
+            const sp = frames ? Sprites.make(node, frames[0], 46, 46) : null;
+            this.spirits.push({ node, sp, x: p.x, y: p.y + 10, tgt, t: 0, id: this.seq++, fxT: 0 });
+            g.fx.spr(SMOKE, p.x, p.y + 10, 50, 0.35, { tint: this.col });
         }
         maDeathQueue.length = 0;
-        // update spirits
         for (let i = this.spirits.length - 1; i >= 0; i--) {
             const s = this.spirits[i];
             s.t += dt;
-            if (s.t >= s.life) { this.spirits.splice(i, 1); continue; }
-            const p = s.t / s.life;
-            const cx = s.x + (s.tx - s.x) * p;
-            const cy = s.y + (s.ty - s.y) * p;
-            // oán hồn fx
+            if (s.t >= LIFE) { s.node.destroy(); this.spirits.splice(i, 1); continue; }
+            // bám mục tiêu, mục tiêu chết thì đổi sang con gần nhất
+            if (!s.tgt || !s.tgt.alive) s.tgt = g.nearestEnemy(s.x, s.y, 300);
+            let vx = 0;
+            if (s.tgt) {
+                const dx = s.tgt.x - s.x, dy = s.tgt.y + 8 - s.y, d = Math.hypot(dx, dy) || 1;
+                vx = dx / d;
+                s.x += dx / d * spd * dt; s.y += dy / d * spd * dt;
+            } else s.y += 40 * dt;
+            // con ma hiện liền mạch: lớn dần khi bốc lên từ xác, lắc lư, mờ đi cuối đời
+            const grow = Math.min(1, s.t / 0.25);
+            const face = vx < 0 ? -1 : 1;
+            s.node.setPosition(s.x, s.y + Math.sin(s.t * 10 + s.id) * 3);
+            s.node.setScale(face * grow, grow);
+            if (s.sp && frames) {
+                Sprites.set(s.sp, frames[Math.floor(s.t * 10) % frames.length]);
+                this.tmp.set(255, 255, 255, 230 * Math.min(1, (LIFE - s.t) / 0.3));
+                s.sp.color = this.tmp;
+            }
             s.fxT -= dt;
             if (s.fxT <= 0) {
-                s.fxT = 0.16;
-                if (!maSkillFx(g, 'skill_oan_hon', null, cx, cy, 30, 0.3, { loop: true, fps: 14 })) {
-                    g.fx.particle(cx, cy, (Math.random() - 0.5) * 40, 30 + Math.random() * 20, 0.3, 2, this.col, 5);
-                }
+                s.fxT = s.sp ? 0.08 : 0.04;
+                g.fx.particle(s.x - face * 12, s.y - 6, -face * 20, 10, 0.35, 2, this.col, 3);
             }
-            // hit enemies near path
-            for (const e of g.enemiesInRadius(cx, cy, 20)) {
-                if ((e.hitT['oh' + i] || 0) > g.time) continue;
-                e.hitT['oh' + i] = g.time + 0.5;
+            for (const e of g.enemiesInRadius(s.x, s.y, 22)) {
+                if ((e.hitT['oh' + s.id] || 0) > g.time) continue;
+                e.hitT['oh' + s.id] = g.time + 0.5;
                 g.damageEnemy(e, dmg);
                 g.fx.spr(SMOKE, e.x, e.y, 36, 0.2, { tint: this.col });
             }
         }
     }
-    destroy() { this.spirits.length = 0; }
+    destroy() {
+        for (const s of this.spirits) if (s.node.isValid) s.node.destroy();
+        this.spirits.length = 0;
+    }
 }
 
 /** Huyết Nổ Ấn — đánh dấu quái, nổ dây chuyền */
 export class HuyetNoAn extends Skill {
     private col = MA_BLOOD;
-    private marks: { e: Enemy; t: number; pulse: number }[] = [];
+    private marks: { e: Enemy; t: number; node: Node; sp: Sprite; age: number }[] = [];
     update(dt: number, g: GameApi) {
         this.timer -= dt;
         const lv = this.level;
@@ -238,9 +254,8 @@ export class HuyetNoAn extends Skill {
             for (const e of list) {
                 if (marked >= n) break;
                 if (!e.alive) continue;
-                this.marks.push({ e, t: g.time + markDur, pulse: 0.5 });
-                maSkillFx(g, 'skill_huyet_no_an', RUNEBURST, e.x, e.y, 32, 0.35,
-                    { spin: 90, loop: true, fps: 10 }, { tint: this.col });
+                this.addMark(g, e, g.time + markDur);
+                g.fx.spr(SPARK, e.x, e.y + e.radius + 18, 30, 0.2, { tint: this.col });
                 marked++;
             }
             Audio.play('rune', 0.5);
@@ -252,15 +267,18 @@ export class HuyetNoAn extends Skill {
             const m = this.marks[i];
             if (m.t < g.time || !m.e.alive) {
                 if (!m.e.alive) this.explode(g, m.e.x, m.e.y, dmg, blastR);
+                m.node.destroy();
                 this.marks.splice(i, 1);
             } else {
-                // hiệu ứng dấu trên quái
-                m.pulse -= dt;
-                if (m.pulse <= 0) {
-                    m.pulse = 0.55;
-                    maSkillFx(g, 'skill_huyet_no_an', RUNEBURST, m.e.x, m.e.y + 8, 28, 0.65,
-                        { spin: 60, loop: true, fps: 10 }, { tint: this.col });
-                }
+                // ấn máu lơ lửng trên đầu quái, đi theo nó, đập như tim, sắp hết giờ thì nháy nhanh
+                m.age += dt;
+                const left = m.t - g.time;
+                const beat = 1 + 0.15 * Math.max(0, Math.sin(m.age * (left < 1 ? 18 : 7)));
+                m.node.setPosition(m.e.x, m.e.y + m.e.radius + 20);
+                m.node.setScale(beat, beat);
+                m.node.angle = m.age * 60;
+                const fr = Sprites.strip('skill_huyet_no_an');
+                if (fr) Sprites.set(m.sp, fr[Math.floor(m.age * 10) % fr.length]);
             }
         }
     }
@@ -273,8 +291,18 @@ export class HuyetNoAn extends Skill {
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
             this.explode(g, m.e.x, m.e.y, dmg, blastR);
+            m.node.destroy();
             this.marks.splice(i, 1);
         }
+    }
+
+    private addMark(g: GameApi, e: Enemy, until: number) {
+        const fr = Sprites.strip('skill_huyet_no_an');
+        const node = mkNode('HuyetAn', g.projLayer);
+        const sp = Sprites.make(node, fr ? fr[0] : 'fx_runes_0', 34, 34);
+        if (!fr) sp.color = this.col;
+        node.setPosition(e.x, e.y + e.radius + 20);
+        this.marks.push({ e, t: until, node, sp, age: 0 });
     }
 
     private explode(g: GameApi, x: number, y: number, dmg: number, blastR: number) {
@@ -286,7 +314,10 @@ export class HuyetNoAn extends Skill {
         g.shake(1.5);
         Audio.play('impact', 0.5);
     }
-    destroy() { this.marks.length = 0; }
+    destroy() {
+        for (const m of this.marks) if (m.node.isValid) m.node.destroy();
+        this.marks.length = 0;
+    }
 }
 
 /** Huyết Trận — vòng trận huyết, giữ chân quái + hồi máu cho Ma Tu bên trong */
@@ -354,36 +385,69 @@ export class HuyetTran extends Skill {
     }
 }
 
-/** Tà Ảnh — phân thân bóng tối lặp lại đánh cơ bản ở 60% sát thương */
+/** Tà Ảnh — phân thân bóng tối luôn đứng cạnh Ma Tu, lặp lại đánh cơ bản ở 60% sát thương */
 export class TaAnh extends Skill {
     private col = MA_DARK;
-    private shadowX = 0;
-    private shadowY = 0;
+    private node: Node | null = null;
+    private sp: Sprite | null = null;
+    private x = 0;
+    private y = 0;
+    private face = 1;
+    private flashT = 0;
+    private animT = 0;
+    private tmp = new Color();
     update(dt: number, g: GameApi) {
+        this.follow(dt, g);
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
         this.timer = this.cd = (1.6 - 0.1 * (lv - 1)) * g.stats.cdMult;
         const t = g.nearestEnemy(g.px, g.py, 400);
         if (!t) { this.timer = 0.1; return; }
-        // shadow follows player with offset
-        const off = 40;
-        this.shadowX = g.px + (Math.random() - 0.5) * off;
-        this.shadowY = g.py + (Math.random() - 0.5) * off;
-        const sx = this.shadowX, sy = this.shadowY;
+        const sx = this.x, sy = this.y + 10;
         const a = Math.atan2(t.y - sy, t.x - sx);
+        this.face = Math.cos(a) < 0 ? -1 : 1;
+        this.flashT = 0.25;
         const dmg = (6.8 + 2.5 * (lv - 1)) * 0.6;
         const n = 1 + (lv >= 4 ? 1 : 0);
         for (let i = 0; i < n; i++) {
             const aa = a + (i - (n - 1) / 2) * 0.2;
             g.spawnProjectile({ kind: 'ma_shadow', x: sx, y: sy, angle: aa, speed: 500, dmg, pierce: 0, life: 1.0, radius: 8 });
         }
-        // shadow flash
-        maSkillFx(g, 'skill_ta_anh', SMOKE, sx, sy, 48, 0.3,
-            { loop: true, fps: 12 }, { tint: this.col });
         g.fx.particle(sx, sy, 0, 20, 0.3, 2, MA_ACCENT, 4);
         // vệt bóng lao theo hướng bắn
         g.fx.streak(sx, sy, sx + Math.cos(a) * 60, sy + Math.sin(a) * 60, this.col, 0.18, 3);
+    }
+
+    /** phân thân bám sau lưng Ma Tu, hơi trễ nhịp như cái bóng; lúc ra đòn thì loé sáng và nhô tới */
+    private follow(dt: number, g: GameApi) {
+        const frames = Sprites.strip('skill_ta_anh');
+        if (!this.node) {
+            this.node = mkNode('TaAnh', g.projLayer);
+            this.sp = Sprites.make(this.node, frames ? frames[0] : 'fx_smoke_0', 62, 62);
+            this.x = g.px; this.y = g.py;
+        }
+        const tx = g.px - this.face * 40, ty = g.py + 4;
+        const k = Math.min(1, dt * 6);
+        this.x += (tx - this.x) * k; this.y += (ty - this.y) * k;
+        this.animT += dt;
+        this.flashT = Math.max(0, this.flashT - dt);
+        const f = this.flashT / 0.25;
+        this.node.setPosition(this.x + this.face * 8 * f, this.y + 22 + Math.sin(this.animT * 3) * 2);
+        const sc = 1 + 0.12 * f;
+        this.node.setScale(this.face * sc, sc);
+        if (this.sp) {
+            if (frames) Sprites.set(this.sp, frames[Math.floor(this.animT * 8) % frames.length]);
+            // bóng mờ khi đứng chờ, đậm và ánh tím khi ra đòn
+            this.tmp.set(200 + 55 * f, 170 + 60 * f, 255, 190 + 65 * f);
+            this.sp.color = this.tmp;
+        }
+    }
+
+    destroy() {
+        if (this.node && this.node.isValid) this.node.destroy();
+        this.node = null;
+        this.sp = null;
     }
 }
 

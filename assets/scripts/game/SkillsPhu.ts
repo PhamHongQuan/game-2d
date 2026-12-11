@@ -1,9 +1,10 @@
-import { hex } from '../core/UI';
+import { Node, Sprite, Color, Graphics } from 'cc';
+import { hex, mkNode } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import type { GameApi, Enemy } from './Types';
 import { FLAT } from './Fx';
-import { TAU, SPARK, ROCK, RUNEBURST, SHIELD, RUNES, HOA_PHU_FX, BANG_PHU_FX, THO_PHU_FX, DOC_PHU_FX, THAI_HU_FX, BAO_PHU_FX, slowEnemy, addPhuMark, phuMarks, clearPhuMarks, phuThrow, bossFirst, bossOrDensest, nextTarget, Skill } from './SkillBase';
+import { TAU, SPARK, ROCK, RUNEBURST, SHIELD, RUNES, HOA_PHU_FX, BANG_PHU_FX, THO_PHU_FX, DOC_PHU_FX, THAI_HU_FX, BAO_PHU_FX, NO_LUA, NO_LUA_LON, NO_BANG, NO_VANG, PHEP_BANG, PHEP_THANH, PHEP_TIM, GAI_DA, KIM_QUANG, NO_SAO, PHU_LA, slowEnemy, addPhuMark, phuMarks, clearPhuMarks, phuThrow, bossFirst, bossOrDensest, nextTarget, Skill } from './SkillBase';
 
 // ======================= PHÙ TU =======================
 
@@ -38,9 +39,12 @@ export class HoaPhu extends Skill {
                 // hình riêng giữ màu gốc, nhuộm thêm sẽ đục
                 if (Sprites.has(HOA_PHU_FX[0])) g.fx.spr(HOA_PHU_FX, tx, ty, Math.round(R * 2.2), 0.4);
                 else g.fx.ring(tx, ty, 4, R * 0.8, this.col, 0.26, 5, true);
-                g.fx.ring(tx, ty, 6, R, this.core, 0.3, 3, true);
+                if (Sprites.has(NO_LUA[0])) g.fx.spr(NO_LUA, tx, ty + 6, Math.round(R * 1.8), 0.5);
+                else {
+                    g.fx.ring(tx, ty, 6, R, this.core, 0.3, 3, true);
+                    g.fx.flash(tx, ty, R * 0.7, this.core, 0.16);
+                }
                 g.fx.burst(tx, ty, this.col, 6, 120, 2.5, 0.4);
-                g.fx.flash(tx, ty, R * 0.7, this.core, 0.16);
             });
         }
         g.shake(0.6);
@@ -123,17 +127,24 @@ export class HanBangPhu extends Skill {
                 else slowEnemy(e, 0.6, 1.1);
                 g.fx.spr(SPARK, e.x, e.y + 4, 32, 0.2, { tint: this.core });
             }
-            g.fx.spr(SHIELD, tx, ty, R * 2, 0.4, { tint: this.col });
-            g.fx.ring(tx, ty, 4, R * 1.15, this.col, 0.5, 2, true);
+            const iceFx = Sprites.has(NO_BANG[0]);
+            if (iceFx) g.fx.spr(PHEP_BANG, tx, ty, Math.round(R * 2.4), 0.6, { ground: true });
+            else {
+                g.fx.spr(SHIELD, tx, ty, R * 2, 0.4, { tint: this.col });
+                g.fx.ring(tx, ty, 4, R * 1.15, this.col, 0.5, 2, true);
+            }
             // mảnh băng loé quanh vòng đóng băng
             for (let i = 0; i < 8; i++) {
                 const a2 = i * TAU / 8;
                 g.fx.spr(SPARK, tx + Math.cos(a2) * R * 0.8, ty + Math.sin(a2) * R * FLAT, 28, 0.3, { tint: this.core });
             }
             if (Sprites.has(BANG_PHU_FX[0])) g.fx.spr(BANG_PHU_FX, tx, ty, Math.round(R * 2.2), 0.5);
-            // hàn khí bốc lên thành cột rồi tan
-            g.fx.pillar(tx, ty, 150, R * 0.3, this.col, 0.35);
-            g.fx.ring(tx, ty, 6, R, this.core, 0.35, 3, true);
+            if (iceFx) g.fx.spr(NO_BANG, tx, ty + 8, Math.round(R * 1.7), 0.55);
+            else {
+                // hàn khí bốc lên thành cột rồi tan
+                g.fx.pillar(tx, ty, 150, R * 0.3, this.col, 0.35);
+                g.fx.ring(tx, ty, 6, R, this.core, 0.35, 3, true);
+            }
             g.fx.burst(tx, ty, this.core, 12, 180, 2.5, 0.5);
             g.shake(1.4);
             Audio.play('magnet', 0.6);
@@ -158,9 +169,12 @@ export class BatQuaiPhuTran extends Skill {
         const dur = 5 + 0.4 * lv;
         this.field = { left: dur, tick: 0, r: R, dmg: 4.2 + 1.5 * (lv - 1), heal: 0.25 + 0.1 * lv, lv };
         if (Sprites.has(RUNES[0])) g.fx.spr(RUNES, g.px, g.py, Math.round(R * 2), 0.7, { tint: this.col, loop: true, fps: 8, spin: 60, ground: true });
-        g.fx.ring(g.px, g.py, 8, R, this.core, 0.5, 4, true);
-        // trận khai mở: cột kim quang dưới chân
-        g.fx.pillar(g.px, g.py, 220, 26, this.col, 0.4);
+        if (Sprites.has(PHEP_THANH[0])) g.fx.spr(PHEP_THANH, g.px, g.py, Math.round(R * 2.2), 0.7, { ground: true });
+        else {
+            g.fx.ring(g.px, g.py, 8, R, this.core, 0.5, 4, true);
+            // trận khai mở: cột kim quang dưới chân
+            g.fx.pillar(g.px, g.py, 220, 26, this.col, 0.4);
+        }
         // tám điểm sáng bám vành trận bát quái
         for (let i = 0; i < 8; i++) {
             const a = i * TAU / 8;
@@ -214,10 +228,15 @@ export class BatQuaiPhuTran extends Skill {
             g.damageEnemy(e, f.dmg * 2);
             addPhuMark(e, g, 1, 5);
         }
-        g.fx.ring(g.px, g.py, 10, f.r, this.core, 0.45, 5, true);
-        g.fx.pillar(g.px, g.py, 260, 34, this.col, 0.4);
+        if (Sprites.has(NO_VANG[0])) {
+            g.fx.spr(PHEP_THANH, g.px, g.py, Math.round(f.r * 2.4), 0.6, { ground: true });
+            g.fx.spr(NO_VANG, g.px, g.py + 10, Math.round(f.r * 1.4), 0.6);
+        } else {
+            g.fx.ring(g.px, g.py, 10, f.r, this.core, 0.45, 5, true);
+            g.fx.pillar(g.px, g.py, 260, 34, this.col, 0.4);
+            g.fx.flash(g.px, g.py, f.r * 0.6, this.core, 0.18);
+        }
         g.fx.burst(g.px, g.py, this.col, 20, 300, 3, 0.6);
-        g.fx.flash(g.px, g.py, f.r * 0.6, this.core, 0.18);
         g.shake(2);
         Audio.play('impact', 0.6);
         this.field = null;
@@ -278,10 +297,19 @@ export class ThoPhuTran extends Skill {
         }
         if (Sprites.has(THO_PHU_FX[0])) g.fx.spr(THO_PHU_FX, t.x, t.y, Math.round(t.r * 2.2), 0.55, { ground: true });
         else g.fx.spr(ROCK, t.x, t.y + 10, 128, 0.5);
-        g.fx.ring(t.x, t.y, 8, t.r, this.core, 0.4, 4, true);
-        g.fx.ring(t.x, t.y, 4, t.r * 1.2, this.dust, 0.5, 6, true);
-        // đá vụn bắn lên theo cột đất
-        g.fx.pillar(t.x, t.y, 120, t.r * 0.35, this.col, 0.3);
+        if (Sprites.has(GAI_DA[0])) {
+            // gai đá đâm lên quanh tâm trấn
+            // gai nằm ở nửa dưới khung: đặt tâm khung cao hơn một nửa cỡ để chân gai đúng tâm vòng trấn
+            const big = Math.round(t.r * 1.6), side = Math.round(t.r * 1.0);
+            g.fx.spr(GAI_DA, t.x - t.r * 0.5, t.y + side * 0.5 - 2, side, 0.55);
+            g.fx.spr(GAI_DA, t.x + t.r * 0.5, t.y + side * 0.5 - 2, side, 0.55);
+            g.fx.spr(GAI_DA, t.x, t.y + big * 0.5 - t.r * 0.1, big, 0.6);
+        } else {
+            g.fx.ring(t.x, t.y, 8, t.r, this.core, 0.4, 4, true);
+            g.fx.ring(t.x, t.y, 4, t.r * 1.2, this.dust, 0.5, 6, true);
+            // đá vụn bắn lên theo cột đất
+            g.fx.pillar(t.x, t.y, 120, t.r * 0.35, this.col, 0.3);
+        }
         for (let i = 0; i < 4; i++) {
             const a2 = Math.random() * TAU, r2 = Math.random() * t.r * 0.8;
             g.fx.spr(ROCK, t.x + Math.cos(a2) * r2, t.y + Math.sin(a2) * r2 * FLAT, 38, 0.5);
@@ -294,14 +322,22 @@ export class ThoPhuTran extends Skill {
     destroy() { this.traps.length = 0; }
 }
 
-/** Mộc Phù Hồi Xuân — gieo độc hút sinh lực: mỗi nhịp độc gây sát thương và hồi máu cho người chơi, lan sang quái gần khi nạn nhân chết. */
+/** Mộc Phù Hồi Xuân — phù nổ thành hạt giống bám lên mục tiêu, dây leo quấn quanh thân, mỗi nhịp hút sinh lực thành đốm sáng bay về người chơi. Nạn nhân chết thì hạt giống nảy sang quái gần. */
+interface MocPoison { e: Enemy; left: number; tick: number; dmg: number; spread: boolean; age: number; ph: number; }
 export class DocPhu extends Skill {
     private col = hex('#8ccf6a');
     private core = hex('#d8f0b0');
-    private poisons: { e: Enemy; left: number; tick: number; dmg: number; spread: boolean }[] = [];
+    private poisons: MocPoison[] = [];
+    private gfx: Graphics | null = null;
+    private VINE0 = hex('#2a6b26');
+    private VINE1 = hex('#5cc23c');
+    private LEAF = hex('#a8e878');
+    private ORB = hex('#6fd04a');
+    private ORB_CORE = hex('#ecffd8');
 
     update(dt: number, g: GameApi) {
         this.updatePoisons(dt, g);
+        this.drawVines(g);
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
@@ -309,12 +345,36 @@ export class DocPhu extends Skill {
         if (!t) { this.timer = 0.15; return; }
         this.timer = this.cd = (5.4 - 0.35 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('cast', 0.18);
-        this.poison(g, t, 6 + 0.5 * lv, 6 + 2.2 * (lv - 1), true);
-        addPhuMark(t, g, 1, 6);
-        if (Sprites.has(DOC_PHU_FX[0])) g.fx.spr(DOC_PHU_FX, t.x, t.y, 80, 0.5, { ground: true });
-        else g.fx.spr(RUNEBURST, t.x, t.y, 72, 0.5, { tint: this.col });
-        g.fx.ring(t.x, t.y, 4, 36, this.col, 0.3, 3, true);
+        // lá phù bay tới, nổ thành ba hạt giống nảy lên rồi bám vào mục tiêu
+        phuThrow(g, g.px, g.py + 8, t.x, t.y, this.col, 0.22, () => {
+            if (Sprites.has(DOC_PHU_FX[0])) g.fx.spr(DOC_PHU_FX, t.x, t.y, 90, 0.5, { ground: true });
+            else g.fx.spr(RUNEBURST, t.x, t.y, 80, 0.5, { tint: this.col });
+            g.fx.burst(t.x, t.y + 8, this.col, 6, 90, 2, 0.35);
+            for (let i = 0; i < 3; i++) this.seed(g, t.x, t.y + 10, t, 0.18 + i * 0.05, (i - 1) * 26);
+            g.fx.add(0.3, () => { }, () => {
+                if (!t.alive) return;
+                this.poison(g, t, 6 + 0.5 * lv, 6 + 2.2 * (lv - 1), true);
+                addPhuMark(t, g, 1, 6);
+            });
+        });
         Audio.play('magnet', 0.5);
+    }
+
+    /** hạt giống pixel nảy theo đường vòng cung, đáp đúng thân mục tiêu dù nó đang chạy */
+    private seed(g: GameApi, x0: number, y0: number, e: Enemy, life: number, side: number) {
+        const P = 3;
+        g.fx.add(life, (gr, k) => {
+            const x1 = e.x, y1 = e.y + e.radius * 0.3;
+            const x = x0 + (x1 - x0) * k + side * Math.sin(k * Math.PI) * 0.6;
+            const y = y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 34;
+            const sx = Math.round(x / P) * P, sy = Math.round(y / P) * P;
+            gr.fillColor = g.fx.col(this.VINE0, 255);
+            gr.rect(sx - P, sy - P * 1.5, P * 2, P * 3);
+            gr.fill();
+            gr.fillColor = g.fx.col(this.LEAF, 255);
+            gr.rect(sx - P, sy, P, P);
+            gr.fill();
+        }, () => { if (e.alive) g.fx.spr(SPARK, e.x, e.y + e.radius * 0.3, 22, 0.15, { tint: this.core }); });
     }
 
     private poison(g: GameApi, e: Enemy, dur: number, dmg: number, spread: boolean) {
@@ -324,8 +384,62 @@ export class DocPhu extends Skill {
             p.dmg = Math.max(p.dmg, dmg);
             return;
         }
-        this.poisons.push({ e, left: dur, tick: 0, dmg, spread });
-        g.fx.spr(SPARK, e.x, e.y, 28, 0.2, { tint: this.core });
+        this.poisons.push({ e, left: dur, tick: 0, dmg, spread, age: 0, ph: Math.random() * TAU });
+    }
+
+    /** dây leo pixel quấn xoắn quanh thân nạn nhân: nửa sau tối, nửa trước sáng, có lá nhú */
+    private drawVines(g: GameApi) {
+        if (!this.gfx) {
+            this.gfx = mkNode('MocVines', g.projLayer).addComponent(Graphics);
+        }
+        const gr = this.gfx;
+        gr.clear();
+        const P = 3;
+        const snap = (v: number) => Math.round(v / P) * P;
+        for (const p of this.poisons) {
+            const e = p.e;
+            if (!e.alive) continue;
+            const grow = Math.min(1, p.age / 0.4);
+            const a = 255;
+            const R = e.radius * 0.9, feet = e.y - e.radius * 0.5;
+            const N = Math.ceil(e.radius * 2.2 * grow / P);
+            for (let strand = 0; strand < 2; strand++) {
+                for (let i = 0; i < N; i++) {
+                    const ang = p.ph + strand * Math.PI + i * 0.32 + p.age * 1.6;
+                    const taper = 1 - 0.3 * i / Math.max(1, N);
+                    const x = snap(e.x + Math.cos(ang) * R * taper), y = snap(feet + i * P);
+                    const front = Math.sin(ang) < 0;
+                    gr.fillColor = g.fx.col(front ? this.VINE1 : this.VINE0, front ? a : a * 0.75);
+                    gr.rect(x - P / 2, y, P, P);
+                    gr.fill();
+                    if (front && i % 4 === 2) {
+                        gr.fillColor = g.fx.col(this.LEAF, a);
+                        gr.rect(x + (Math.cos(ang) > 0 ? P / 2 : -P * 1.5), y + P, P, P);
+                        gr.fill();
+                    }
+                }
+            }
+        }
+    }
+
+    /** một đốm sinh lực bay vòng cung từ nạn nhân về người chơi đang di chuyển */
+    private orb(g: GameApi, x0: number, y0: number, delay: number) {
+        const life = 0.5;
+        const lift = 30 + Math.random() * 30, P = 3;
+        g.fx.add(delay + life, (gr, k) => {
+            const q = (k * (delay + life) - delay) / life;
+            if (q < 0) return;
+            const x1 = g.px, y1 = g.py + 18;
+            const x = x0 + (x1 - x0) * q, y = y0 + (y1 - y0) * q + Math.sin(q * Math.PI) * lift;
+            const sx = Math.round(x / P) * P, sy = Math.round(y / P) * P;
+            gr.fillColor = g.fx.col(this.ORB, 230);
+            gr.rect(sx - P * 1.5, sy - P / 2, P * 3, P);
+            gr.rect(sx - P / 2, sy - P * 1.5, P, P * 3);
+            gr.fill();
+            gr.fillColor = g.fx.col(this.ORB_CORE, 255);
+            gr.rect(sx - P / 2, sy - P / 2, P, P);
+            gr.fill();
+        }, () => g.fx.spr(SPARK, g.px, g.py + 18, 22, 0.15, { tint: this.core }));
     }
 
     private updatePoisons(dt: number, g: GameApi) {
@@ -335,15 +449,18 @@ export class DocPhu extends Skill {
             if (!p.e.alive) {
                 if (p.spread) {
                     const near = g.enemiesInRadius(p.e.x, p.e.y, 150).filter(o => o.alive && o !== p.e).slice(0, 2 + Math.floor(this.level / 2));
+                    // hạt giống nảy từ xác sang từng con kế bên
                     for (const o of near) {
+                        this.seed(g, p.e.x, p.e.y + 8, o, 0.3, 0);
                         this.poison(g, o, Math.max(1.5, p.left * 0.6), Math.max(1, Math.round(p.dmg * 0.6)), false);
                         addPhuMark(o, g, 1, 6);
                     }
-                    g.fx.ring(p.e.x, p.e.y, 10, 150, this.col, 0.4, 3, true);
+                    g.fx.burst(p.e.x, p.e.y + 8, this.col, 8, 120, 2.5, 0.4);
                 }
                 arr.splice(i, 1);
                 continue;
             }
+            p.age += dt;
             p.left -= dt;
             p.tick -= dt;
             if (p.tick > 0) continue;
@@ -351,14 +468,16 @@ export class DocPhu extends Skill {
             g.damageEnemy(p.e, p.dmg);
             // hút sinh lực: độc gây bao nhiêu thì hồi lại một phần, giữ Phù Tu đứng vững
             g.heal(0.9 + 0.25 * (this.level - 1), true);
-            g.fx.particle(p.e.x, p.e.y, (g.px - p.e.x) * 1.5, (g.py - p.e.y) * 1.5, 0.35, 2, this.core, 4);
-            g.fx.spr(SPARK, p.e.x + (Math.random() - 0.5) * 14, p.e.y + 4, 24, 0.18, { tint: this.col });
-            // bọt độc nổi lên quanh mục tiêu
-            g.fx.particle(p.e.x + (Math.random() - 0.5) * 22, p.e.y + 6, 0, 24 + Math.random() * 16, 0.5, 2.5, this.col, 2);
+            const n = g.fx.busy() ? 1 : 3;
+            for (let k = 0; k < n; k++) this.orb(g, p.e.x + (Math.random() - 0.5) * p.e.radius, p.e.y + p.e.radius * 0.5, k * 0.08);
         }
     }
 
-    destroy() { this.poisons.length = 0; }
+    destroy() {
+        this.poisons.length = 0;
+        if (this.gfx && this.gfx.node.isValid) this.gfx.node.destroy();
+        this.gfx = null;
+    }
 }
 
 /** Kim Quang Bạo Phù — kim quang nổ tại cụm quái, kích nổ Phù Ấn để tăng sát thương. */
@@ -377,7 +496,11 @@ export class KimQuangBaoPhu extends Skill {
         const tx = t.x, ty = t.y;
         const R = (95 + 8 * (lv - 1)) * g.stats.areaMult;
         const base = 26 + 9 * (lv - 1);
+        const kq = Sprites.has(KIM_QUANG[0]);
+        // tụ lực: vành kim quang hiện dưới đất trước khi nổ
+        if (kq) g.fx.spr(PHEP_THANH, tx, ty, Math.round(R * 2.4), 0.75, { ground: true });
         g.fx.add(0.2, (gr, k) => {
+            if (kq) return;
             gr.lineWidth = 2;
             gr.strokeColor = g.fx.col(this.col, 120 + 100 * k);
             const r = R * (1.1 - 0.2 * k);
@@ -392,57 +515,147 @@ export class KimQuangBaoPhu extends Skill {
                 g.damageEnemy(e, base * (1 + (0.2 + 0.01 * lv) * m), 0, 0);
                 clearPhuMarks(e);
             }
-            // kim quang xông thẳng lên trời
-            g.fx.pillar(tx, ty, 320, R * 0.4, this.col, 0.4);
-            g.fx.ring(tx, ty, 6, R, this.core, 0.4, 4, true);
-            g.fx.ring(tx, ty, 4, R * 1.2, this.col, 0.5, 2, true);
-            // tia kim quang bắn ra từ vành nổ
-            for (let i = 0; i < 8; i++) {
-                const a2 = i * TAU / 8;
-                g.fx.spr(SPARK, tx + Math.cos(a2) * R, ty + Math.sin(a2) * R * FLAT, 30, 0.28, { tint: this.core });
+            if (kq) {
+                // kim quang xông thẳng lên trời: chân chùm tia đặt đúng tâm nổ, nổ sao vàng ở gốc
+                const h = Math.round(R * 2.6);
+                g.fx.spr(KIM_QUANG, tx, ty + h / 2 - 6, h, 0.5);
+                g.fx.spr(NO_SAO, tx, ty + 8, Math.round(R * 1.4), 0.45);
+            } else {
+                // kim quang xông thẳng lên trời
+                g.fx.pillar(tx, ty, 320, R * 0.4, this.col, 0.4);
+                g.fx.ring(tx, ty, 6, R, this.core, 0.4, 4, true);
+                g.fx.ring(tx, ty, 4, R * 1.2, this.col, 0.5, 2, true);
+                // tia kim quang bắn ra từ vành nổ
+                for (let i = 0; i < 8; i++) {
+                    const a2 = i * TAU / 8;
+                    g.fx.spr(SPARK, tx + Math.cos(a2) * R, ty + Math.sin(a2) * R * FLAT, 30, 0.28, { tint: this.core });
+                }
+                g.fx.flash(tx, ty, R * 0.7, this.core, 0.22);
+                g.fx.burst(tx, ty, this.col, 14, 240, 3, 0.5);
             }
-            g.fx.flash(tx, ty, R * 0.7, this.core, 0.22);
-            g.fx.burst(tx, ty, this.col, 14, 240, 3, 0.5);
             g.shake(2);
             Audio.play('impact', 0.8);
         });
     }
 }
 
-/** Vạn Phù Tề Phát — phóng một làn phù hình quạt, mỗi lá nổ nhỏ tại điểm chạm. */
+/** Vạn Phù Tề Phát — phù bay lên xếp quạt trên đầu, lơ lửng một nhịp rồi lần lượt lao vào kẻ địch, nổ nhỏ tại điểm chạm. */
+interface PhuLeaf { node: Node; sp: Sprite; st: 0 | 1 | 2; t: number; launch: number; fan: number; x: number; y: number; tgt: Enemy | null; vx: number; vy: number; }
 export class VanPhuTePhat extends Skill {
     private col = hex('#ffd76a');
     private core = hex('#fff2b8');
+    private leaves: PhuLeaf[] = [];
+    private pool: PhuLeaf[] = [];
+    private shot = 0;
+    private dmg = 0;
+    private R = 0;
 
     update(dt: number, g: GameApi) {
+        this.updateLeaves(dt, g);
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
         const t = bossFirst(g, 460);
         if (!t) { this.timer = 0.15; return; }
         this.timer = this.cd = (4.4 - 0.3 * (lv - 1)) * g.stats.cdMult;
-        g.castPose?.('cast', 0.18);
-        const base = Math.atan2(t.y - g.py, t.x - g.px);
+        g.castPose?.('raise', 0.3);
         const n = 6 + lv;
-        const dmg = 11 + 3.8 * (lv - 1);
-        const R = (30 + 2 * lv) * g.stats.areaMult;
-        const dist = Math.max(110, Math.min(360, Math.hypot(t.x - g.px, t.y - g.py)));
+        this.dmg = 11 + 3.8 * (lv - 1);
+        this.R = (30 + 2 * lv) * g.stats.areaMult;
         for (let i = 0; i < n; i++) {
-            const a = base + (i - (n - 1) / 2) * 0.075;
-            const tx = g.px + Math.cos(a) * dist, ty = g.py + Math.sin(a) * dist;
-            phuThrow(g, g.px, g.py + 8, tx, ty, this.col, 0.12 + i * 0.015, () => {
-                for (const e of g.enemiesInRadius(tx, ty, R)) {
-                    g.damageEnemy(e, dmg);
-                    addPhuMark(e, g, 1, 6);
-                }
-                g.fx.ring(tx, ty, 4, R, this.core, 0.24, 2, true);
-                g.fx.flash(tx, ty, R * 0.6, this.col, 0.14);
-                g.fx.burst(tx, ty, this.col, 4, 110, 2, 0.32);
-            });
+            const lf = this.pool.pop() || this.makeLeaf(g);
+            lf.node.active = true;
+            lf.st = 0; lf.t = 0; lf.tgt = null;
+            // quạt trên đầu từ trái sang phải, lá trái phóng trước
+            lf.fan = Math.PI * (0.85 - 0.7 * i / (n - 1));
+            lf.launch = 0.5 + i * 0.05;
+            lf.x = g.px; lf.y = g.py + 8;
+            this.leaves.push(lf);
         }
-        g.fx.spr('fx_runes_0', g.px, g.py, 84, 0.3, { tint: this.col, spin: 120, ground: true });
-        g.shake(1.5);
-        Audio.play('shoot', 0.7);
+        g.fx.spr('fx_runes_0', g.px, g.py, 84, 0.4, { tint: this.col, spin: 120, ground: true });
+        Audio.play('magnet', 0.5);
+    }
+
+    private makeLeaf(g: GameApi): PhuLeaf {
+        const node = mkNode('VanPhuLa', g.projLayer);
+        const sp = Sprites.make(node, Sprites.has(PHU_LA) ? PHU_LA : 'proj_phu', 34, 34);
+        return { node, sp, st: 0, t: 0, launch: 0, fan: 0, x: 0, y: 0, tgt: null, vx: 0, vy: 0 };
+    }
+
+    private updateLeaves(dt: number, g: GameApi) {
+        const RISE = 0.3, FR = 64, SPEED = 720;
+        const cx = g.px, cy = g.py + 34;
+        for (let i = this.leaves.length - 1; i >= 0; i--) {
+            const lf = this.leaves[i];
+            lf.t += dt;
+            if (lf.st < 2) {
+                // bay lên chỗ trong quạt rồi lơ lửng, bám theo người
+                const sx = cx + Math.cos(lf.fan) * FR, sy = cy + Math.sin(lf.fan) * FR * 0.8;
+                const k = Math.min(1, lf.t / RISE), e = 1 - (1 - k) * (1 - k);
+                const bob = lf.st === 1 ? Math.sin(lf.t * 9 + lf.fan * 4) * 2 : 0;
+                lf.x = g.px + (sx - g.px) * e;
+                lf.y = g.py + 8 + (sy - g.py - 8) * e + bob;
+                if (k >= 1) lf.st = 1;
+                lf.node.setPosition(lf.x, lf.y);
+                lf.node.angle = lf.fan * 180 / Math.PI - 90;
+                const sc = 0.4 + 0.6 * e;
+                lf.node.setScale(sc, sc);
+                if (lf.t >= lf.launch) {
+                    lf.st = 2; lf.t = 0;
+                    lf.tgt = this.pick(g);
+                    const a = lf.tgt ? Math.atan2(lf.tgt.y - lf.y, lf.tgt.x - lf.x) : lf.fan;
+                    lf.vx = Math.cos(a) * SPEED; lf.vy = Math.sin(a) * SPEED;
+                    g.fx.spr(SPARK, lf.x, lf.y, 24, 0.15, { tint: this.core });
+                    Audio.play('shoot', 0.35);
+                }
+                continue;
+            }
+            // lao vào mục tiêu, bám theo nếu nó di chuyển
+            if (lf.tgt && lf.tgt.alive) {
+                const a = Math.atan2(lf.tgt.y - lf.y, lf.tgt.x - lf.x);
+                lf.vx = Math.cos(a) * SPEED; lf.vy = Math.sin(a) * SPEED;
+            }
+            lf.x += lf.vx * dt; lf.y += lf.vy * dt;
+            lf.node.setPosition(lf.x, lf.y);
+            lf.node.angle = Math.atan2(lf.vy, lf.vx) * 180 / Math.PI - 90;
+            lf.node.setScale(1, 1);
+            g.fx.particle(lf.x, lf.y, 0, 0, 0.2, 2, this.col, 4);
+            const reach = lf.tgt && lf.tgt.alive && Math.hypot(lf.tgt.x - lf.x, lf.tgt.y - lf.y) < lf.tgt.radius + 10;
+            if (reach || lf.t > 0.9) {
+                this.boom(g, lf.x, lf.y);
+                lf.node.active = false;
+                this.leaves.splice(i, 1);
+                this.pool.push(lf);
+            }
+        }
+    }
+
+    /** chia lá phù cho các kẻ địch gần nhất, lá sau nhắm con kế tiếp */
+    private pick(g: GameApi): Enemy | null {
+        const list = g.enemiesInRadius(g.px, g.py, 460).filter(e => e.alive);
+        if (!list.length) return null;
+        list.sort((p, q) => (p.x - g.px) ** 2 + (p.y - g.py) ** 2 - ((q.x - g.px) ** 2 + (q.y - g.py) ** 2));
+        return list[this.shot++ % Math.min(list.length, 6)];
+    }
+
+    private boom(g: GameApi, x: number, y: number) {
+        for (const e of g.enemiesInRadius(x, y, this.R)) {
+            g.damageEnemy(e, this.dmg);
+            addPhuMark(e, g, 1, 6);
+        }
+        if (Sprites.has(NO_VANG[0])) g.fx.spr(NO_VANG, x, y + 6, Math.round(this.R * 2.4), 0.4);
+        else {
+            g.fx.ring(x, y, 4, this.R, this.core, 0.24, 2, true);
+            g.fx.flash(x, y, this.R * 0.6, this.col, 0.14);
+        }
+        g.fx.burst(x, y, this.col, 4, 110, 2, 0.32);
+        Audio.play('impact', 0.3);
+    }
+
+    destroy() {
+        for (const lf of this.leaves.concat(this.pool)) if (lf.node.isValid) lf.node.destroy();
+        this.leaves.length = 0;
+        this.pool.length = 0;
     }
 }
 
@@ -488,8 +701,11 @@ export class ThaiHuPhu extends Skill {
                     g.damageEnemy(e, f.dmg * (this.level >= 6 ? 2.8 : 2.1));
                     addPhuMark(e, g, 1, 5);
                 }
-                g.fx.ring(f.x, f.y, 10, f.r, this.core, 0.4, 4, true);
-                g.fx.flash(f.x, f.y, f.r * 0.5, this.core, 0.2);
+                if (Sprites.has(PHEP_TIM[0])) g.fx.spr(PHEP_TIM, f.x, f.y, Math.round(f.r * 2.4), 0.6);
+                else {
+                    g.fx.ring(f.x, f.y, 10, f.r, this.core, 0.4, 4, true);
+                    g.fx.flash(f.x, f.y, f.r * 0.5, this.core, 0.2);
+                }
                 g.fx.burst(f.x, f.y, this.col, 14, 220, 3, 0.5);
                 arr.splice(i, 1);
                 continue;
@@ -569,9 +785,12 @@ export class BaoPhu extends Skill {
             clearPhuMarks(e);
         }
         if (Sprites.has(BAO_PHU_FX[0])) g.fx.spr(BAO_PHU_FX, m.x, m.y, Math.round(R * 2.2), 0.5);
-        g.fx.ring(m.x, m.y, 8, R, this.core, 0.4, 4, true);
-        g.fx.ring(m.x, m.y, 4, R * 1.2, this.col, 0.5, 6, true);
-        g.fx.flash(m.x, m.y, R * 0.6, this.core, 0.2);
+        if (Sprites.has(NO_LUA_LON[0])) g.fx.spr(NO_LUA_LON, m.x, m.y + 10, Math.round(R * 1.8), 0.6);
+        else {
+            g.fx.ring(m.x, m.y, 8, R, this.core, 0.4, 4, true);
+            g.fx.ring(m.x, m.y, 4, R * 1.2, this.col, 0.5, 6, true);
+            g.fx.flash(m.x, m.y, R * 0.6, this.core, 0.2);
+        }
         g.fx.burst(m.x, m.y, this.col, 12, 220, 3, 0.5);
         g.shake(2.5);
         Audio.play('impact', 0.7);
@@ -580,12 +799,16 @@ export class BaoPhu extends Skill {
     destroy() { this.marks.length = 0; }
 }
 
-/** Diệt Vương Phù — dồn linh lực vào một lá phù, phóng thẳng vào mục tiêu ưu tiên Yêu Vương, sát thương đơn mục tiêu theo phần trăm sinh lực. */
+/** Diệt Vương Phù — lá phù truy mệnh dán lên trán mục tiêu, trấn nó đứng im rồi bùng cháy, sát thương theo sinh lực. */
+interface DietSeal { e: Enemy; node: Node; sp: Sprite; st: 0 | 1; t: number; x: number; y: number; }
 export class DietVuongPhu extends Skill {
     private col = hex('#ff7a3a');
     private core = hex('#fff2c0');
+    private seals: DietSeal[] = [];
+    private tmp = new Color();
 
     update(dt: number, g: GameApi) {
+        this.updateSeals(dt, g);
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
@@ -593,34 +816,81 @@ export class DietVuongPhu extends Skill {
         if (!t) { this.timer = 0.2; return; }
         this.timer = this.cd = (9.5 - 0.5 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('raise', 0.3);
-        const e = t;
-        // vệt ngắm và phù văn tụ lực ở tay
-        g.fx.streak(g.px, g.py + 10, e.x, e.y, this.col, 0.22, 3);
+        const node = mkNode('DietVuongLa', g.projLayer);
+        const sp = Sprites.make(node, Sprites.has(PHU_LA) ? PHU_LA : 'proj_phu', 44, 44);
+        this.seals.push({ e: t, node, sp, st: 0, t: 0, x: g.px, y: g.py + 14 });
         g.fx.spr('fx_runes_0', g.px, g.py + 8, 80, 0.3, { tint: this.col, spin: 120 });
-        const dur = 0.24;
-        if (Sprites.has('proj_phu')) {
-            const dx = e.x - g.px, dy = e.y - (g.py + 10);
-            const rot = Math.atan2(dy, dx) * 180 / Math.PI - 90;
-            g.fx.spr('proj_phu', g.px, g.py + 10, 34, dur, { rot, tint: this.col, vx: dx / dur, vy: dy / dur });
-        }
-        g.fx.add(dur, () => {
-            if (!e.alive) return;
-            const x = e.x, y = e.y;
-            // ăn theo sinh lực mục tiêu để không bị lỗi thời khi Yêu Vương lên máu theo thời gian
-            const pct = 0.025 + 0.005 * (lv - 1);
-            const flat = 18.7 + 8.5 * (lv - 1);
-            g.damageEnemy(e, e.maxHp * pct + flat, 0, 0, e.boss ? 0.05 : e.elite ? 0.3 : 0);
-            addPhuMark(e, g, 2, 6);
-            if (Sprites.has('proj_bigphu')) g.fx.spr('proj_bigphu', x, y, 96, 0.4, { tint: this.col, rot: Math.random() * 360 - 180 });
-            // phù nổ thành cột lửa, sóng nằm sát đất
-            g.fx.pillar(x, y, 380, 44, this.col, 0.45);
-            g.fx.ring(x, y, 10, 96, this.core, 0.45, 5, true);
-            g.fx.ring(x, y, 6, 150, this.col, 0.55, 4, true);
-            g.fx.flash(x, y, 80, this.core, 0.25);
-            g.fx.burst(x, y, this.col, 24, 320, 4, 0.6);
-            g.shake(6);
-            Audio.play('impact');
-        });
         Audio.play('shoot', 0.8);
+    }
+
+    private updateSeals(dt: number, g: GameApi) {
+        const FLY = 760, HOLD = 0.8;
+        for (let i = this.seals.length - 1; i >= 0; i--) {
+            const s = this.seals[i];
+            const e = s.e;
+            s.t += dt;
+            // trán yêu quái: phía trên tâm thân một chút
+            const hx = e.x, hy = e.y + e.radius * 0.9;
+            if (s.st === 0) {
+                // bay tới trán, xoay mũi theo hướng bay
+                const dx = hx - s.x, dy = hy - s.y, d = Math.hypot(dx, dy);
+                const step = FLY * dt;
+                if (!e.alive || s.t > 1.2) { this.burn(g, s); this.seals.splice(i, 1); continue; }
+                if (d <= step + 4) {
+                    s.st = 1; s.t = 0; s.x = hx; s.y = hy;
+                    slowEnemy(e, e.boss ? 0.4 : 0.02, HOLD);
+                    // vòng phù văn đối xứng dưới chân, xoay chậm trong lúc trấn
+                    g.fx.spr('fx_runes_0', e.x, e.y, Math.round(e.radius * 3.2 + 50), HOLD + 0.2, { tint: this.col, spin: 80, ground: true, fadeIn: 0.15 });
+                    g.fx.spr(SPARK, hx, hy, 40, 0.2, { tint: this.core });
+                    Audio.play('pick', 0.8);
+                } else {
+                    s.x += dx / d * step; s.y += dy / d * step;
+                    s.node.angle = Math.atan2(dy, dx) * 180 / Math.PI - 90;
+                }
+                s.node.setPosition(s.x, s.y);
+                continue;
+            }
+            // dán trên trán: bám theo quái, lắc nhẹ, sáng dần từ vàng sang đỏ rực
+            const k = Math.min(1, s.t / HOLD);
+            s.x = hx; s.y = hy;
+            s.node.setPosition(hx + Math.sin(s.t * 40) * 1.5 * k, hy);
+            s.node.angle = Math.sin(s.t * 9) * 6;
+            const sc = 1 + 0.15 * k;
+            s.node.setScale(sc, sc);
+            this.tmp.set(255, 255 - 120 * k, 255 - 170 * k, 255);
+            s.sp.color = this.tmp;
+            if (Math.random() < dt * 14) g.fx.particle(hx + (Math.random() - 0.5) * 20, hy + 10, 0, 40 + Math.random() * 40, 0.4, 2, this.col, 1);
+            if (s.t < HOLD && e.alive) continue;
+            if (e.alive) {
+                const lv = this.level;
+                // ăn theo sinh lực mục tiêu để không bị lỗi thời khi Yêu Vương lên máu theo thời gian
+                const pct = 0.025 + 0.005 * (lv - 1);
+                const flat = 18.7 + 8.5 * (lv - 1);
+                g.damageEnemy(e, e.maxHp * pct + flat, 0, 0, e.boss ? 0.05 : e.elite ? 0.3 : 0);
+                addPhuMark(e, g, 2, 6);
+            }
+            this.burn(g, s);
+            g.shake(5);
+            Audio.play('impact');
+            this.seals.splice(i, 1);
+        }
+    }
+
+    /** lá phù bùng cháy tại chỗ rồi biến mất */
+    private burn(g: GameApi, s: DietSeal) {
+        if (Sprites.has(NO_LUA[0])) {
+            g.fx.spr(NO_SAO, s.x, s.y, 90, 0.3);
+            g.fx.spr(NO_LUA, s.x, s.y + 10, 120, 0.5);
+        } else {
+            g.fx.flash(s.x, s.y, 40, this.core, 0.2);
+            g.fx.ring(s.x, s.y, 6, 60, this.col, 0.35, 4);
+        }
+        g.fx.burst(s.x, s.y, this.col, 16, 240, 3, 0.5);
+        if (s.node.isValid) s.node.destroy();
+    }
+
+    destroy() {
+        for (const s of this.seals) if (s.node.isValid) s.node.destroy();
+        this.seals.length = 0;
     }
 }
