@@ -1,10 +1,12 @@
-import { UITransform } from 'cc';
-import { mkNode, hex } from '../core/UI';
+import { UITransform, Color } from 'cc';
+import { mkNode, mkGfx, hex } from '../core/UI';
 import { Sprites } from './Sprites';
 import { isSolid } from './Obstacles';
 import { hash2, collectDecor, biomeAt, waterTile, groundTile, meadowAt, DETAIL, BIOME_FOREST, BIOME_NAMES } from './World';
 import { PLAYER_FOOT, BIOME_COLS } from './GameShared';
 import type { Game } from './Game';
+
+const GROUND_LIGHT = new Color(245, 255, 220, 125);
 
 declare module './Game' {
     interface Game {
@@ -68,6 +70,11 @@ export const WorldMethods = {
         }
         // màn dọc thu nhỏ thế giới (zoom 0.6): phủ theo nửa khung nhìn quy về toạ độ thế giới, không phải nửa màn hình
         const nx = Math.ceil(this.w / 2 / this.zoom / ts) + 2, ny = Math.ceil(this.h / 2 / this.zoom / ts) + 2;
+        // atlas cỏ khá tối, tint sprite chỉ làm tối thêm: phủ lớp sáng lên ô đất, chừa nước, dưới cây và nhân vật
+        if (!this.groundLight) this.groundLight = mkGfx('GroundLight', this.groundLayer);
+        const gl = this.groundLight;
+        gl.clear();
+        gl.fillColor = GROUND_LIGHT;
         let i = 0, k = 0;
         for (let iy = cy + ny; iy >= cy - ny; iy--) {
             for (let ix = cx - nx; ix <= cx + nx; ix++) {
@@ -82,6 +89,7 @@ export const WorldMethods = {
                 Sprites.set(sp, wt || groundTile(ix, iy, b));
                 sp.node.setPosition(ix * ts + ts / 2, iy * ts + ts / 2);
                 i++;
+                if (!wt) gl.rect(ix * ts, iy * ts, ts, ts);
                 // --- cỏ / hoa lấm tấm phủ lên (chỉ ở Thanh Lâm) ---
                 if (wt || b !== BIOME_FOREST) continue;
                 const meadow = meadowAt(ix, iy);
@@ -101,6 +109,8 @@ export const WorldMethods = {
             }
         }
         for (; k < this.detailTiles.length; k++) this.detailTiles[k].node.active = false;
+        gl.fill();
+        gl.node.setSiblingIndex(this.groundLayer.children.length - 1);
 
         // --- cây cối + di tích (vẽ và va chạm dùng chung một danh sách) ---
         const list = collectDecor(cx - nx - 4, cx + nx + 4, cy - ny - 4, cy + ny + 4, this.px, this.py);

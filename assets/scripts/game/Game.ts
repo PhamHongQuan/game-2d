@@ -253,6 +253,7 @@ export class Game implements GameApi, CharHost {
     frontInfo: { foot: number; size: number; a: number }[] = [];
     fadeCol = new Color(255, 255, 255, 255);
     detailLayer: Node | null = null;
+    groundLight: Graphics | null = null;
     detailTiles: Sprite[] = [];
     obstacles = new Obstacles();
     ambient: Ambient;

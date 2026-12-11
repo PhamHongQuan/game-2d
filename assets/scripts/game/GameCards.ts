@@ -2,7 +2,6 @@ import { Node, Graphics, Color, Label, UITransform, tween, Vec3 } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
-import { Save } from '../core/Save';
 import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
 import { MAX_ACTIVE, MAX_PASSIVE, Choice, NEW_TAG, SWAP_TAG, CARD_BADGE } from './GameShared';
 import type { Game } from './Game';
@@ -212,11 +211,6 @@ export const CardMethods = {
         } else {
             mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, PAL.gold, 0, hy, { bold: true, outline: true });
             mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), P ? 13 : 18, PAL.text, 0, hy2);
-        }
-        // lần đầu thấy bảng chọn thẻ: nói rõ chiêu tự đánh và thẻ dùng để làm gì
-        if (!this.swapMode && Save.firstTip('cards')) {
-            mkLabel(ov, 'Chiêu tự đánh, chỉ cần chạy né quái. Lên cấp thì chọn 1 thẻ để học chiêu mới hoặc nâng chiêu cũ.',
-                P ? this.fs(12) : 18, PAL.sky, 0, P ? hy + 34 : hy + 62, { width: P ? w - 40 : 900, anchorY: 0 });
         }
 
         for (let i = 0; i < n; i++) {
