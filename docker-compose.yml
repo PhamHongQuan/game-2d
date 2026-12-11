@@ -1,0 +1,46 @@
+# Chạy cả game trên một máy, ví dụ Mac mini với OrbStack. Không dùng cho Coolify.
+# Cần: file .env ở thư mục gốc có DB_PASS, file server/.env theo mẫu server/.env.example.
+# Chạy:            docker compose up -d --build
+# Build web mới:   docker compose restart web
+# Tunnel Cloudflare: game -> http://localhost:8081, api -> http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASS:?Thiếu DB_PASS trong .env}
+      POSTGRES_DB: tutien
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tutien"]
+      interval: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    env_file: server/.env
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_PASS}@db:5432/tutien
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Phục vụ thẳng bản build Cocos trên máy, không cần nhánh web-dist.
+  # Chép vào container lúc khởi động để thư mục build trên máy không bị đụng.
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ${WEB_BUILD:-./build/web-desktop}:/site:ro
+      - ./web/pwa:/pwa:ro
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    command: ["sh", "-c", "cp -r /site/. /usr/share/nginx/html/ && cp /pwa/* /usr/share/nginx/html/ && exec nginx -g 'daemon off;'"]
+    ports:
+      - "127.0.0.1:8081:80"
+
+volumes:
+  pgdata:
