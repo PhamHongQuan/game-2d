@@ -404,7 +404,7 @@ def glow(img):
 
 
 KT = 'char_kiem_tu'
-kt_keys = [d + str(f) for d in 'dulr' for f in range(4)] + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr'] + ['raise']
+kt_keys = [d + str(f) for d in 'dulr' for f in range(4)] + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr'] + ['raise', 'cast_r']
 kt_new = [k for k in kt_keys if KT + '_' + k in NEW]
 realm_path = os.path.join(ART, 'realm.json')
 if kt_new:

@@ -477,7 +477,7 @@ export class KiemTu extends Character {
 }
 
 /**
- * Khung xem trước tầng Kiếm Đạo trong bảng thông báo lên tầng: Kiếm Tu đứng bên trái vung tay phóng Phi Kiếm
+ * Khung xem trước tầng Kiếm Đạo trong bảng thông báo lên tầng: Kiếm Tu đứng yên bên trái phóng Phi Kiếm
  * vào 3 yêu lang bên phải, lặp mãi. Hiện đúng hiệu ứng của tầng vừa đạt, cộng dồn các tầng trước:
  *  1 kiếm ngả lam + vệt sáng · 2 xuyên thêm 1 mục tiêu · 3 chuỗi trúng tăng dần, kiếm ngả vàng
  *  4 vòng kiếm khí quanh người, phóng nhanh hơn · 5 kết liễu thì tách 2 kiếm ảnh, bóng cự kiếm vàng sau vai.
@@ -487,7 +487,8 @@ class KiemPreview implements StoryPreview {
     private cyc = -1;
     private player: Sprite;
     private idle: string;
-    private atk: string;
+    /** tư thế kiếm chỉ khi phóng kiếm; chưa có hình thì đứng yên */
+    private cast: string | null;
     private ex: number[] = [];
     private foes: Sprite[] = [];
     private flash: number[] = [];
@@ -502,23 +503,27 @@ class KiemPreview implements StoryPreview {
     private c = new Color();
     private readonly px: number;
     private readonly y0 = -8;
+    /** phi kiếm bay ra ngang tầm bàn tay kiếm chỉ */
+    private readonly handY = -9;
 
     constructor(parent: Node, private tier: number, realm: number, private W: number, H: number) {
         const b = previewBase(parent, 'kiem_tu', realm, W, H, rgba(8, 12, 22, 235), KIEM_COL);
-        this.px = b.px; this.idle = b.idle; this.atk = b.atk;
+        this.px = b.px; this.idle = b.idle;
+        const cast = b.atk.replace('_atk_r', '_cast_r');
+        this.cast = Sprites.has(cast) ? cast : null;
         this.ring = mkGfx('Ring', parent);
         if (tier >= 5 && Sprites.has('proj_bigsword')) {
             const bs = Sprites.make(parent, 'proj_bigsword', 72, 72, this.px - 14, this.y0 + 40);
             bs.node.angle = 14;
             bs.color = new Color(255, 214, 110, 200);
         }
-        this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
+        this.player = Sprites.make(parent, b.idle, 64, 64, this.px, this.y0);
         const x0 = this.px + Math.max(150, W * 0.28);
         previewFoes(parent, x0, Math.min(W / 2 - 50 - x0, 190), this.y0 - 4, this.ex, this.foes);
         this.flash = [0, 0, 0]; this.dead = [0, 0, 0];
         const trail = SWORD_TRAIL[Math.min(tier, SWORD_TRAIL.length - 1)];
-        if (trail > 0) for (let i = 0; i < 4; i++) this.ghosts.push(Sprites.make(parent, 'proj_sword', 40, 40));
-        this.sword = Sprites.make(parent, 'proj_sword', 40, 40);
+        if (trail > 0) for (let i = 0; i < 4; i++) this.ghosts.push(Sprites.make(parent, 'proj_sword', 56, 56));
+        this.sword = Sprites.make(parent, 'proj_sword', 56, 56);
         this.sword.node.angle = -90; // mũi chĩa sang phải
         for (const gh of this.ghosts) gh.node.angle = -90;
         this.sword.node.active = false;
@@ -545,9 +550,8 @@ class KiemPreview implements StoryPreview {
             for (let i = 0; i < this.dead.length; i++) if (this.dead[i] < 0) this.dead[i] = 0;
             if (t >= 3) this.streak = this.streak >= STREAK_MAX + 2 ? 0 : this.streak; // giữ mức tối đa thêm 2 lượt rồi đếm lại
         }
-        // nhân vật: vung tay lúc phóng kiếm
-        Sprites.set(this.player, tc < 0.16 ? this.atk : this.idle);
-        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
+        // nhân vật đứng vững, giơ kiếm chỉ một nhịp lúc phóng kiếm, không nhún
+        if (this.cast) Sprites.set(this.player, tc < 0.22 ? this.cast : this.idle);
         // Phi Kiếm bay sang phải
         const v = 560, launch = 0.1, sx = this.px + 26 + v * (tc - launch);
         const pierce = t >= 2 ? 1 : 0;
@@ -555,7 +559,7 @@ class KiemPreview implements StoryPreview {
         this.sword.node.active = flying;
         const tint = this.tint();
         if (flying) {
-            this.sword.node.setPosition(sx, this.y0 + 4);
+            this.sword.node.setPosition(sx, this.handY);
             this.sword.color = tint;
             for (let i = 0; i < this.foes.length; i++) {
                 if (this.dead[i] !== 0 || sx < this.ex[i] - 16 || (this.hits > i)) continue;
@@ -573,7 +577,7 @@ class KiemPreview implements StoryPreview {
         this.ghosts.forEach((gh, k) => {
             gh.node.active = flying;
             if (!flying) return;
-            gh.node.setPosition(sx - (k + 1) * trail * v / 4, this.y0 + 4);
+            gh.node.setPosition(sx - (k + 1) * trail * v / 4, this.handY);
             this.c.set(tint.r, tint.g, tint.b, 150 * (1 - (k + 1) / 5));
             gh.color = this.c;
         });
@@ -629,7 +633,7 @@ class KiemPreview implements StoryPreview {
         this.dead[i] = 0.4;
         const parent = this.player.node.parent!;
         for (const s of [1, -1]) {
-            const sp = Sprites.make(parent, 'proj_sword', 30, 30, x, this.y0 + 4);
+            const sp = Sprites.make(parent, 'proj_sword', 44, 44, x, this.handY);
             const a = s * 0.6;
             sp.node.angle = -90 + a * 180 / Math.PI;
             this.kids.push({ sp, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, t: 0.35 });
