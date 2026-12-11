@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Sprite } from 'cc';
-import { mkNode, hex, rgba, arcPath } from '../core/UI';
+import { mkNode, hex, rgba } from '../core/UI';
 import { Art } from './Art';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
@@ -63,10 +63,8 @@ export class KiemKhi extends Skill {
         for (let d = 0; d < dirs; d++) {
             const a = base + d * TAU / dirs;
             const deg = a * 180 / Math.PI;
-            // tàn ảnh xanh phía sau (to hơn, tan chậm hơn) + lưỡi chém trắng
-            fx.spr(SLASH, cx, cy, size, 0.42, { rot: deg - 14, s1: 1.06, tint: this.col2 });
-            if (!fx.spr(SLASH, cx, cy, size, 0.3, { rot: deg })) this.slashFx(g, cx, cy, R, a, half);
-            this.wave(g, cx, cy, R, a, half);
+            // lưỡi chém pixel; thiếu hình thì vẽ lưỡi liềm bằng code
+            if (!fx.spr(SLASH, cx, cy, size, 0.3, { rot: deg })) fx.slash(cx, cy, a, R * 1.05, half * 2, R * 0.32, this.col2, 0.34);
             // tia kiếm khí văng dọc mép lưỡi chém
             for (let i = 0; i < 7; i++) {
                 const ta = a - half + 2 * half * i / 6;
@@ -89,45 +87,6 @@ export class KiemKhi extends Skill {
         g.shake(1.5);
         Audio.play('slash');
     }
-
-    /** sóng kiếm khí bay ra khỏi lưỡi chém */
-    private wave(g: GameApi, cx: number, cy: number, R: number, a: number, half: number) {
-        const fx = g.fx;
-        const col = this.col2;
-        fx.add(0.34, (gr, k) => {
-            const rr = R * (0.95 + 0.25 * k);
-            const h = half * (0.85 - 0.3 * k);
-            gr.lineWidth = 6 * (1 - k) + 1;
-            gr.strokeColor = fx.col(col, 190 * (1 - k));
-            arcPath(gr, cx, cy, rr, a - h, a + h, 14);
-            gr.stroke();
-        });
-    }
-
-    private slashFx(g: GameApi, cx: number, cy: number, R: number, a: number, half: number) {
-        const fx = g.fx;
-        const col = this.col;
-        fx.add(0.28, (gr, k) => {
-            const rr = R * (0.8 + 0.2 * k);
-            const inner = rr * (0.55 + 0.3 * k);
-            const a0 = a - half, a1 = a + half;
-            const steps = 14;
-            gr.fillColor = fx.col(col, 210 * (1 - k));
-            for (let i = 0; i <= steps; i++) {
-                const t = a0 + (a1 - a0) * i / steps;
-                const x = cx + Math.cos(t) * rr, y = cy + Math.sin(t) * rr;
-                if (i === 0) gr.moveTo(x, y); else gr.lineTo(x, y);
-            }
-            for (let i = steps; i >= 0; i--) {
-                const t = a0 + (a1 - a0) * i / steps;
-                const w = Math.sin(Math.PI * i / steps);
-                const r2 = rr - (rr - inner) * w;
-                gr.lineTo(cx + Math.cos(t) * r2, cy + Math.sin(t) * r2);
-            }
-            gr.close();
-            gr.fill();
-        });
-    }
 }
 
 /** Hộ Thể Kiếm Trận — kiếm bay vòng quanh người, kéo theo vệt kiếm quang */
@@ -148,7 +107,7 @@ export class HoThe extends Skill {
         }
         while (this.nodes.length < n) {
             const node = mkNode('OrbitSword', g.projLayer);
-            if (Sprites.has('proj_orbit')) Sprites.make(node, 'proj_orbit', 72, 72);
+            if (Sprites.has('proj_sword')) Sprites.make(node, 'proj_sword', 72, 72);
             else Art.projectile(node.addComponent(Graphics), 'orbit');
             this.nodes.push(node);
         }
@@ -298,8 +257,8 @@ export class VanKiem extends Skill {
             }
             this.cracks(g, tx, ty, R);
             fx.flash(tx, ty + 4, R * 0.55, this.blade, 0.2);
-            fx.ring(tx, ty, 10, R * 1.15, this.mark, 0.38, 5);
-            fx.ring(tx, ty, 4, R * 0.7, this.blade, 0.24, 3);
+            fx.ring(tx, ty, 10, R * 1.15, this.mark, 0.38, 5, true);
+            fx.ring(tx, ty, 4, R * 0.7, this.blade, 0.24, 3, true);
             fx.burst(tx, ty, this.blade, 10, 260, 3, 0.45);
             fx.burst(tx, ty, this.dirt, 8, 200, 2.5, 0.5);
             fx.spr(ROCK, tx, ty + 10, 128, 0.45);
@@ -393,7 +352,8 @@ export class LoiKiem extends Skill {
         const own = Sprites.has(LOI_TIA[0]);
         if (!own) fx.bolt([fx0 + (Math.random() - 0.5) * 60, fy0 + 480, fx0 + (Math.random() - 0.5) * 40, fy0 + 240, fx0, fy0], this.sky, 0.3, 3);
         fx.spr(THUNDER, fx0, fy0 + 60, 160, 0.35);
-        fx.ring(fx0, fy0, 8, 70, this.col, 0.3, 4);
+        fx.ring(fx0, fy0, 8, 70, this.col, 0.3, 4, true);
+        fx.pillar(fx0, fy0, 420, 22, this.col, 0.3);
         let cur: Enemy | null = first;
         for (let c = 0; c <= hops && cur; c++) {
             const x = cur.x, y = cur.y;

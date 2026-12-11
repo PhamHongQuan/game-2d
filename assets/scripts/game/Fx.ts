@@ -1,4 +1,4 @@
-import { Graphics, Color, Node, Sprite, UITransform } from 'cc';
+import { Graphics, Color, Node, Sprite, UITransform, gfx } from 'cc';
 import { mkGfx, mkNode } from '../core/UI';
 import { Sprites } from './Sprites';
 
@@ -58,6 +58,17 @@ function partMax() { return Perf.low ? 300 : MAX_PARTICLES; }
 function sprMax() { return Perf.low ? 130 : MAX_SPR; }
 
 function easeOut(k: number) { return 1 - (1 - k) * (1 - k); }
+
+/** màu lõi: kéo về trắng, lõi trắng viền màu là thứ làm hiệu ứng pixel trông sáng */
+function core(c: Color, t = 0.75): Color {
+    return new Color(c.r + (255 - c.r) * t, c.g + (255 - c.g) * t, c.b + (255 - c.b) * t, 255);
+}
+
+/** sáng lên rồi tắt: 0..1, hiện nhanh trong `rise` đầu, mờ dần trong `fall` cuối */
+function life01(k: number, rise: number, fall: number): number {
+    if (k < rise) return k / rise;
+    return k > 1 - fall ? (1 - k) / fall : 1;
+}
 
 const QI_TMP = new Color();
 /** số giả ngẫu nhiên 0..1 ổn định theo khoá, để mỗi làn khí có điểm xuất phát riêng */
@@ -128,6 +139,8 @@ export function drawQiGather(g: Graphics, cx: number, cy: number, T: number, fad
 /** Hệ thống hiệu ứng: 1 Graphics vẽ lại mỗi khung hình (hạt, sóng xung kích, tia sét, kiếm khí...) */
 export class Fx {
     g: Graphics;
+    /** lớp cộng sáng: vẽ lõi trắng và quầng sáng vào đây để chỗ chồng nhau sáng lên */
+    glow: Graphics;
     effects: FxEffect[] = [];
     parts: Particle[] = [];
     private tmp = new Color();
@@ -143,6 +156,10 @@ export class Fx {
 
     constructor(parent: Node) {
         this.g = mkGfx('Fx', parent);
+        this.glow = mkGfx('FxGlow', parent);
+        // engine không public setter blend trong d.ts
+        (this.glow as unknown as { _dstBlendFactor: number })._dstBlendFactor = gfx.BlendFactor.ONE;
+        if (this.glow.getRenderMaterial(0)) this.glow._updateBlendFunc();
         this.sprLayer = mkNode('FxSprites', parent);
         this.ground = mkNode('FxGround', parent);
         this.ground.setScale(1, FLAT, 1);
@@ -247,20 +264,26 @@ export class Fx {
         }
     }
 
-    ring(x: number, y: number, r0: number, r1: number, c: Color, life: number, width = 4) {
-        const cc = c.clone();
+    /** flat: vòng nằm trên mặt đất, vẽ thành elip */
+    ring(x: number, y: number, r0: number, r1: number, c: Color, life: number, width = 4, flat = false) {
+        const cc = c.clone(), wc = core(c), ry = flat ? FLAT : 1;
         this.add(life, (g, k) => {
-            const r = r0 + (r1 - r0) * easeOut(k);
-            g.lineWidth = width * (1 - k) + 1;
+            const r = r0 + (r1 - r0) * easeOut(k), w = width * (1 - k) + 1;
+            g.lineWidth = w;
             g.strokeColor = this.col(cc, 255 * (1 - k));
-            g.circle(x, y, r);
+            g.ellipse(x, y, r, r * ry);
             g.stroke();
+            const gl = this.glow;
+            gl.lineWidth = Math.max(1, w * 0.4);
+            gl.strokeColor = this.col(wc, 200 * (1 - k));
+            gl.ellipse(x, y, r, r * ry);
+            gl.stroke();
         });
     }
 
     /** vệt sáng thẳng mờ dần (đuôi kiếm, vết chém) */
     streak(x0: number, y0: number, x1: number, y1: number, c: Color, life: number, width = 3) {
-        const cc = c.clone();
+        const cc = c.clone(), wc = core(c);
         this.add(life, (g, k) => {
             const a = 255 * (1 - k);
             g.lineWidth = width * 2.6 * (1 - k * 0.5);
@@ -269,19 +292,24 @@ export class Fx {
             g.lineWidth = width * (1 - k * 0.6);
             g.strokeColor = this.col(cc, a);
             g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+            const gl = this.glow;
+            gl.lineWidth = Math.max(1, width * 0.4 * (1 - k * 0.6));
+            gl.strokeColor = this.col(wc, a * 0.8);
+            gl.moveTo(x0, y0); gl.lineTo(x1, y1); gl.stroke();
         });
     }
 
     /** chớp sáng tròn (nổ, sét đánh) */
     flash(x: number, y: number, r: number, c: Color, life: number) {
-        const cc = c.clone();
+        const cc = c.clone(), wc = core(c, 0.85);
         this.add(life, (g, k) => {
             g.fillColor = this.col(cc, 150 * (1 - k));
             g.circle(x, y, r * (0.7 + 0.5 * k));
             g.fill();
-            g.fillColor = this.col(cc, 230 * (1 - k) * (1 - k));
-            g.circle(x, y, r * 0.4 * (1 - k * 0.5));
-            g.fill();
+            const gl = this.glow;
+            gl.fillColor = this.col(wc, 230 * (1 - k) * (1 - k));
+            gl.circle(x, y, r * 0.4 * (1 - k * 0.5));
+            gl.fill();
         });
     }
 
@@ -301,7 +329,7 @@ export class Fx {
             }
         }
         jag.push(points[points.length - 2], points[points.length - 1]);
-        const cc = c.clone();
+        const cc = c.clone(), wc = core(c, 0.85);
         this.add(life, (g, k) => {
             const a = 255 * (1 - k);
             g.lineWidth = width * 3;
@@ -312,6 +340,104 @@ export class Fx {
             g.strokeColor = this.col(cc, a);
             this.poly(g, jag);
             g.stroke();
+            const gl = this.glow;
+            gl.lineWidth = Math.max(1, width * 0.45);
+            gl.strokeColor = this.col(wc, a);
+            this.poly(gl, jag);
+            gl.stroke();
+        });
+    }
+
+    /**
+     * Vết chém lưỡi liềm: quét theo cung rồi mờ dần, dày ở giữa, nhọn hai đầu.
+     * ang: hướng giữa cung (radian), arc: độ mở (radian), r: bán kính mép ngoài, width: độ dày giữa cung.
+     */
+    slash(x: number, y: number, ang: number, r: number, arc: number, width: number, c: Color, life: number, flat = false) {
+        const cc = c.clone(), wc = core(c, 0.8), ry = flat ? FLAT : 1, SEG = 16;
+        this.add(life, (g, k) => {
+            const sweep = easeOut(Math.min(1, k / 0.3));
+            const a = 255 * (k < 0.3 ? 1 : (1 - k) / 0.7);
+            const th = width * (k < 0.3 ? 1 : 0.4 + 0.6 * (1 - k) / 0.7);
+            const a0 = ang - arc / 2, span = arc * sweep;
+            const band = (gr: Graphics, rOut: number, thick: number) => {
+                for (let j = 0; j <= SEG; j++) {
+                    const t = a0 + span * j / SEG;
+                    const px = x + Math.cos(t) * rOut, py = y + Math.sin(t) * rOut * ry;
+                    if (j === 0) gr.moveTo(px, py); else gr.lineTo(px, py);
+                }
+                for (let j = SEG; j >= 0; j--) {
+                    const u = j / SEG, t = a0 + span * u;
+                    // đầu cung nhọn, đuôi thon dài hơn
+                    const rr = rOut - thick * Math.pow(Math.sin(Math.PI * u), 0.8) * (0.35 + 0.65 * u);
+                    gr.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr * ry);
+                }
+                gr.close();
+                gr.fill();
+            };
+            g.fillColor = this.col(cc, a * 0.85);
+            band(g, r, th);
+            this.glow.fillColor = this.col(wc, a);
+            band(this.glow, r - th * 0.12, th * 0.4);
+        });
+    }
+
+    /** cột sáng dọc từ mặt đất lên: lôi kiếp, thần quang, phù trận khai mở */
+    pillar(x: number, y: number, h: number, w: number, c: Color, life: number) {
+        const cc = c.clone(), wc = core(c, 0.85);
+        this.add(life, (g, k) => {
+            const grow = easeOut(Math.min(1, k / 0.12)), a = 255 * life01(k, 0.05, 0.6);
+            const top = y + h * grow, ww = w * (k < 0.12 ? 1 : 1 - 0.7 * (k - 0.12) / 0.88);
+            g.fillColor = this.col(cc, a * 0.35);
+            g.ellipse(x, y, ww * 2.2, ww * 2.2 * FLAT);
+            g.fill();
+            g.fillColor = this.col(cc, a * 0.6);
+            this.beam(g, x, y, top, ww);
+            const gl = this.glow;
+            gl.fillColor = this.col(wc, a);
+            this.beam(gl, x, y, top, ww * 0.35);
+            gl.ellipse(x, y, ww * 1.1, ww * 1.1 * FLAT);
+            gl.fill();
+        });
+    }
+
+    private beam(g: Graphics, x: number, y0: number, y1: number, w: number) {
+        g.moveTo(x - w / 2, y0);
+        g.lineTo(x + w / 2, y0);
+        g.lineTo(x + w * 0.2, y1);
+        g.lineTo(x - w * 0.2, y1);
+        g.close();
+        g.fill();
+    }
+
+    /**
+     * Lốc xoáy trên mặt đất: nhiều vòng elip xoay ngược chiều nhau, vòng ngoài cao dần như phễu,
+     * hạt sáng bay xoắn lên. r: bán kính vòng ngoài.
+     */
+    vortex(x: number, y: number, r: number, c: Color, life: number, rings = 4) {
+        const cc = c.clone(), wc = core(c, 0.8), SEG = 20, SPAN = Math.PI * 1.4;
+        this.add(life, (g, k, e) => {
+            const a = 255 * life01(k, 0.15, 0.35), grow = 0.55 + 0.45 * easeOut(Math.min(1, k / 0.25));
+            const gl = this.glow;
+            for (let i = 0; i < rings; i++) {
+                const f = rings > 1 ? i / (rings - 1) : 1;
+                const rr = r * (0.3 + 0.7 * f) * grow, cy = y + r * 0.22 * f * grow;
+                const rot = e.t * (4.5 - 2 * f) * (i % 2 ? -1 : 1) + i * 1.7;
+                for (let pass = 0; pass < 2; pass++) {
+                    const gr = pass ? gl : g;
+                    for (let j = 0; j <= SEG; j++) {
+                        const t = rot + SPAN * j / SEG;
+                        const px = x + Math.cos(t) * rr, py = cy + Math.sin(t) * rr * FLAT;
+                        if (j === 0) gr.moveTo(px, py); else gr.lineTo(px, py);
+                    }
+                    gr.lineWidth = pass ? 1.5 : 3 + 2 * f;
+                    gr.strokeColor = pass ? this.col(wc, a * 0.9) : this.col(cc, a * 0.75);
+                    gr.stroke();
+                }
+            }
+            if (k < 0.75 && !Perf.low && Math.random() < 0.6) {
+                const t = Math.random() * Math.PI * 2, rr = r * (0.3 + 0.7 * Math.random()) * grow;
+                this.particle(x + Math.cos(t) * rr, y + Math.sin(t) * rr * FLAT, -Math.sin(t) * 90, 70 + Math.random() * 60, 0.45, 2.2, wc, 1);
+            }
         });
     }
 
@@ -324,6 +450,7 @@ export class Fx {
         this.updateSprs(dt);
         const g = this.g;
         g.clear();
+        this.glow.clear();
         const ps = this.parts, low = Perf.low;
         for (let i = ps.length - 1; i >= 0; i--) {
             const p = ps[i];
@@ -369,5 +496,6 @@ export class Fx {
         this.effects.length = 0;
         this.parts.length = 0;
         this.g.clear();
+        this.glow.clear();
     }
 }

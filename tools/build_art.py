@@ -58,6 +58,7 @@ NEW = set()  # khung đã có hình mới
 NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16, 'aura_5': 64,
             'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8': 48,
             # hình riêng công pháp (art/CONG_PHAP.md)
+            'fx_kiem_avatar': 128,
             'skill_kiem_vuc': 96, 'skill_loi_tia': 32, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
             # icon công pháp Phù Tu (art/single/icon_*.png)
             'icon_hoa_phu': 48, 'icon_bang_phong_phu': 48, 'icon_loi_phu_dan': 48,
@@ -91,7 +92,13 @@ TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')
 TILE_ALPHA = ('detail_',)
 
 
+# khung cũ có hình mới chi tiết hơn: ép cỡ, bỏ qua quy tắc gấp đôi khung cũ
+SIDE_FORCE = {'proj_sword': 96}
+
+
 def side_of(name):
+    if name in SIDE_FORCE:
+        return SIDE_FORCE[name]
     r = LEG_FR.get(name)
     if r:
         return min(128, r[2] * 2)

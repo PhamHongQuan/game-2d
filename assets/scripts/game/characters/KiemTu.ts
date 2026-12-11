@@ -38,6 +38,8 @@ const ease01 = (k: number) => k * k * (3 - 2 * k);
 interface UltCast extends UltCine {
     drops: number[]; spawned: number; total: number;
     held: Sprite | null; tx: number; ty: number;
+    /** bóng kiếm thần sau lưng lúc giơ kiếm */
+    ghost: Sprite | null;
 }
 
 export class KiemTu extends Character {
@@ -277,7 +279,7 @@ export class KiemTu extends Character {
     protected beginUlt() {
         const G = this.g;
         const c = this.openCine('THIÊN KIẾM PHÁ KHÔNG', 30, 52, 'Tuyệt kỹ của Kiếm Tu', KIEM_COL, 15, 20, 34, 50);
-        this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, tx: G.px, ty: G.py };
+        this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, ghost: null, tx: G.px, ty: G.py };
         G.fx.ring(G.px, G.py, 10, 120, KIEM_COL, 0.4, 5);
     }
 
@@ -334,6 +336,23 @@ export class KiemTu extends Character {
                 G.fx.particle(hx + Math.cos(a) * r, hy + Math.sin(a) * r, -Math.cos(a) * r * 6, -Math.sin(a) * r * 6, 0.16, 3, Math.random() < 0.5 ? KIEM_COL : ULT_GOLD, 0);
             }
         }
+        // ---- bóng kiếm thần: hiện sau lưng khi giơ kiếm, tan trước cú bổ xuống ----
+        if (T >= ULT_RAISE && T < ULT_DIVE) {
+            if (!U.ghost && Sprites.has('fx_kiem_avatar')) {
+                U.ghost = Sprites.make(G.playerNode, 'fx_kiem_avatar', 200, 250);
+                U.ghost.node.setSiblingIndex(0);
+            }
+            if (U.ghost) {
+                const k = ease01(Math.min(1, (T - ULT_RAISE) / 0.45)), out = Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.25));
+                const breath = 1 + 0.03 * Math.sin(T * 4);
+                U.ghost.node.setPosition(0, lift + 70 + 24 * k + Math.sin(T * 2.5) * 4);
+                U.ghost.node.setScale((0.7 + 0.3 * k) * breath, (0.7 + 0.3 * k) * breath, 1);
+                // loé sáng lúc phóng kiếm lên trời
+                const flare = T >= ULT_LAUNCH && T < ULT_LAUNCH + 0.3 ? 1 - (T - ULT_LAUNCH) / 0.3 : 0;
+                this.tmpC.set(255, 255, 255, (150 + 60 * flare) * k * out);
+                U.ghost.color = this.tmpC;
+            }
+        } else if (U.ghost) { U.ghost.node.destroy(); U.ghost = null; }
         if (passed(ULT_RAISE + 0.25)) {
             U.title.node.active = U.sub.node.active = true;
             Audio.play('slash');
@@ -343,7 +362,7 @@ export class KiemTu extends Character {
             if (U.held) { U.held.node.destroy(); U.held = null; }
             const hy = py + 8 + lift + 70;
             if (Sprites.has('proj_bigsword')) G.fx.spr('proj_bigsword', px, hy, 144, 0.3, { vy: 2600, tint: ULT_GOLD });
-            G.fx.streak(px, hy, px, hy + G.h / G.zoom, WHITE, 0.35, 10);
+            G.fx.pillar(px, py, hy - py + G.h / G.zoom, 46, ULT_GOLD, 0.45);
             G.fx.ring(px, hy, 10, 200, ULT_GOLD, 0.45, 6);
             G.screenFlash(0.25, 255, 245, 210);
             G.shake(10);
@@ -378,7 +397,7 @@ export class KiemTu extends Character {
             for (const e of G.enemiesInRadius(x, y, 46)) G.damageEnemy(e, base * (e.boss ? 0.3 : 1), 0, 0);
             G.fx.spr('proj_sword', x, y + 22, 52, 0.45, { rot: 180, tint: this.swordTint() });
             G.fx.spr(FX_SPARK, x, y, 48, 0.2);
-            G.fx.ring(x, y, 4, 40, KIEM_COL, 0.25, 2);
+            G.fx.ring(x, y, 4, 40, KIEM_COL, 0.25, 2, true);
             if (Math.random() < 0.25) { G.shake(3); Audio.play('impact', 0.5); }
         }
         // ---- cự kiếm giáng: nhắm boss / yêu thú mạnh nhất trong tầm nhìn ----
@@ -403,8 +422,10 @@ export class KiemTu extends Character {
             Audio.play('bossdie');
             Audio.play('thunder');
             if (Sprites.has('proj_bigsword')) G.fx.spr('proj_bigsword', tx, ty + 120, 288, 1.4, { rot: 180, tint: ULT_GOLD });
-            G.fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10);
-            G.fx.ring(tx, ty, 10, 320, WHITE, 0.45, 6);
+            G.fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10, true);
+            G.fx.ring(tx, ty, 10, 320, WHITE, 0.45, 6, true);
+            G.fx.pillar(tx, ty, G.h / G.zoom, 120, ULT_GOLD, 0.8);
+            G.fx.vortex(tx, ty, 300, ULT_GOLD, 1.0, 5);
             G.fx.burst(tx, ty, ULT_GOLD, 60, 520, 5, 0.9);
             G.fx.spr(FX_RUNEBURST, tx, ty, 320, 0.9, { s1: 1.8, tint: ULT_GOLD });
             G.fx.spr(FX_ROCK, tx, ty, 320, 0.9);
@@ -414,7 +435,7 @@ export class KiemTu extends Character {
                 for (let i = 0; i < 4; i++) {
                     const a = i * TAU / 4 + Math.PI / 4, sx = tx + Math.cos(a) * 170, sy = ty + Math.sin(a) * 120;
                     G.fx.spr('proj_bigsword', sx, sy + 60, 168, 1.1, { rot: 180, tint: SWORD_TINT[5] });
-                    G.fx.ring(sx, sy, 10, 160, ULT_GOLD, 0.5, 5);
+                    G.fx.ring(sx, sy, 10, 160, ULT_GOLD, 0.5, 5, true);
                     for (const e of G.enemiesInRadius(sx, sy, 130)) G.damageEnemy(e, base * 1.5 * (e.boss ? 0.35 : 1));
                 }
             }
@@ -449,6 +470,7 @@ export class KiemTu extends Character {
         const U = this.cast;
         if (!U) return;
         if (U.held) U.held.node.destroy();
+        if (U.ghost) U.ghost.node.destroy();
         this.closeCine(U);
         this.cast = null;
     }
