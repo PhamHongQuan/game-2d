@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label, Sprite, EventTouch } from 'cc';
+import { Node, Graphics, Color, Label, Sprite, EventTouch, UITransform } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
@@ -23,87 +23,30 @@ interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
 
 /** icon ô: vẽ tại (cx, cy) trong ô cha, cỡ size */
 type IconFn = (parent: Node, cx: number, cy: number, size: number) => void;
-const iconDrawn = (draw: (g: Graphics, s: number) => void): IconFn => (p, cx, cy, s) => {
-    draw(mkNode('Icon', p, cx, cy).addComponent(Graphics), s);
-};
 
-/** icon atlas dùng tạm khi ảnh icon mới chưa import xong */
+/** hình pixel có sẵn trong atlas, dùng tạm khi icon riêng của từng tính năng chưa có */
 const ICON_FALLBACK: { [k: string]: string } = {
+    icon_week: 'poi_banner_r',
     icon_board: 'icon_phap_tuong',
+    icon_tong_mon: 'poi_torii',
     icon_book: 'icon_ngo_tinh',
+    icon_quest: 'proj_phu_la',
+    icon_medal: 'icon_kim_cang',
 };
 
-/** icon lấy từ ảnh pixel; thiếu ảnh thì dùng icon atlas tạm rồi mới vẽ bằng code */
-const iconPic = (name: string, fallback: (g: Graphics, s: number) => void): IconFn => (p, cx, cy, s) => {
+/** icon pixel: ưu tiên ảnh riêng, thiếu thì lấy hình atlas tạm */
+const iconPic = (name: string): IconFn => (p, cx, cy, s) => {
     const alt = ICON_FALLBACK[name];
     if (Sprites.has(name)) Sprites.make(p, name, s, s, cx, cy);
     else if (alt && Sprites.has(alt)) Sprites.make(p, alt, s, s, cx, cy);
-    else iconDrawn(fallback)(p, cx, cy, s);
 };
 
-
-/** lịch có ô ngày: thử thách tuần */
-const drawCalendar = (g: Graphics, s: number) => {
-    const k = s / 48;
-    g.fillColor = PAL.cream;
-    g.roundRect(-18 * k, -16 * k, 36 * k, 32 * k, 3 * k); g.fill();
-    g.fillColor = PAL.hp;
-    g.rect(-18 * k, 8 * k, 36 * k, 8 * k); g.fill();
-    g.fillColor = hex('#8a6a3a');
-    g.rect(-11 * k, 13 * k, 3 * k, 7 * k); g.fill();
-    g.rect(8 * k, 13 * k, 3 * k, 7 * k); g.fill();
-    g.fillColor = hex('#4a3a2a');
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-        g.rect((-12 + c * 7) * k, (-1 - r * 8) * k, 4 * k, 4 * k); g.fill();
-    }
-};
-/** cổng sơn môn: hai cột đỏ, mái ngói cong hai tầng, biển vàng ở giữa */
-const drawSect = (g: Graphics, s: number) => {
-    const k = s / 48;
-    g.fillColor = hex('#b83a32');
-    g.rect(-15 * k, -18 * k, 5 * k, 26 * k); g.fill();
-    g.rect(10 * k, -18 * k, 5 * k, 26 * k); g.fill();
-    g.rect(-17 * k, 2 * k, 34 * k, 3 * k); g.fill();
-    g.fillColor = PAL.gold;
-    g.rect(-6 * k, -2 * k, 12 * k, 7 * k); g.fill();
-    g.fillColor = hex('#3a4a5e');
-    poly2(g, [-23 * k, 12 * k, -18 * k, 8 * k, 18 * k, 8 * k, 23 * k, 12 * k, 15 * k, 13 * k, -15 * k, 13 * k]); g.fill();
-    poly2(g, [-16 * k, 18 * k, -12 * k, 14 * k, 12 * k, 14 * k, 16 * k, 18 * k, 9 * k, 19 * k, -9 * k, 19 * k]); g.fill();
-    g.fillColor = PAL.gold;
-    g.rect(-1 * k, 19 * k, 2 * k, 3 * k); g.fill();
-};
-/** sách mở có dải đánh dấu: bách khoa (yêu quái chỉ là một tab bên trong) */
-const drawEncyclopedia = (g: Graphics, s: number) => {
-    const k = s / 48;
-    g.fillColor = hex('#8a5a2a');
-    g.roundRect(-20 * k, -14 * k, 40 * k, 26 * k, 3 * k); g.fill();
-    g.fillColor = PAL.cream;
-    poly2(g, [-18 * k, 10 * k, -2 * k, 8 * k, -2 * k, -12 * k, -18 * k, -10 * k]); g.fill();
-    poly2(g, [18 * k, 10 * k, 2 * k, 8 * k, 2 * k, -12 * k, 18 * k, -10 * k]); g.fill();
-    g.strokeColor = hex('#b8a27a');
-    g.lineWidth = 1.5 * k;
-    for (let r = 0; r < 3; r++) {
-        g.moveTo(-15 * k, (5 - r * 6) * k); g.lineTo(-5 * k, (4 - r * 6) * k);
-        g.moveTo(15 * k, (5 - r * 6) * k); g.lineTo(5 * k, (4 - r * 6) * k);
-    }
-    g.stroke();
-    g.fillColor = PAL.hp;
-    g.rect(2 * k, -16 * k, 4 * k, 12 * k); g.fill();
-};
-const poly2 = (g: Graphics, pts: number[]) => {
-    g.moveTo(pts[0], pts[1]);
-    for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-    g.close();
-};
-/** bục 1-2-3: bảng xếp hạng */
-const drawPodium = (g: Graphics, s: number) => {
-    const k = s / 48;
-    g.fillColor = hex('#c9d2dc'); // màu riêng: bục bạc hạng 2
-    g.rect(-16 * k, -16 * k, 10 * k, 12 * k); g.fill();
-    g.fillColor = PAL.gold;
-    g.rect(-5 * k, -16 * k, 10 * k, 24 * k); g.fill();
-    g.fillColor = hex('#c8864a');
-    g.rect(6 * k, -16 * k, 10 * k, 8 * k); g.fill();
+/** Đạo Hữu: thiếu ảnh riêng thì hai nhân vật đứng cạnh nhau */
+const iconFriends: IconFn = (p, cx, cy, s) => {
+    if (Sprites.has('icon_friends')) { Sprites.make(p, 'icon_friends', s, s, cx, cy); return; }
+    const c = Math.round(s * 0.9);
+    if (Sprites.has('char_phu_tu_d0')) Sprites.make(p, 'char_phu_tu_d0', c, c, cx + s * 0.2, cy + 2);
+    if (Sprites.has('char_kiem_tu_d0')) Sprites.make(p, 'char_kiem_tu_d0', c, c, cx - s * 0.2, cy);
 };
 
 /** Màn hình chọn nhân vật / sơn môn */
@@ -130,8 +73,8 @@ export class SelectScreen {
     private cardY = 0;
     private idxLabel: Label = null!;
     private goldLabel: Label = null!;
-    /** nút nhiệm vụ ngày: dựng lại khi nhận thưởng để đổi màu */
-    private dailyBtn: Node | null = null;
+    /** ô nhiệm vụ ngày: gắn chấm số khi có thưởng chờ nhận */
+    private dailyTile: Node | null = null;
     private netOff: (() => void)[] = [];
 
     constructor(parent: Node, w: number, h: number, onStart: (id: string) => void) {
@@ -158,11 +101,9 @@ export class SelectScreen {
             return;
         }
         mkLabel(this.root, 'TU TIÊN: VẠN YÊU SINH TỒN', 46, PAL.gold, 0, h / 2 - 62, { bold: true, outline: true });
-        mkLabel(this.root, 'Chọn đệ tử', 19, PAL.text, 0, h / 2 - 104);
         // nút cài đặt góc trên trái: nhạc và âm thanh nằm trong đó
         mkButton(this.root, 'CÀI ĐẶT', -w / 2 + 95, h / 2 - 34, 150, 40, BTN.back, () => this.showSettings(), 16);
         if (DEV_MODE) mkButton(this.root, 'DEV', -w / 2 + 95 + 166, h / 2 - 34, 90, 40, BTN.gold, () => this.showDevPanel(onStart), 16);
-        mkButton(this.root, 'THÀNH TÍCH', w / 2 - 88, h / 2 - 78, 120, 34, BTN.normal, () => this.showRecords(), 14);
         this.goldLabel = mkLabel(this.root, 'Kho vàng: ' + Save.data.gold, 22, PAL.gold, w / 2 - 28, h / 2 - 30, { anchorX: 1, bold: true, outline: true });
         // ---- cột trái: từng nhân vật, < > để chuyển ----
         this.cardX = -w / 2 + 260;
@@ -174,18 +115,12 @@ export class SelectScreen {
         // ---- cột phải: các tính năng (chưa làm thì bấm sẽ báo đang phát triển) ----
         const wk = weekIndex();
         const wkBest = Save.data.weekly.week === wk ? fmtTime(Save.data.weekly.time) : '';
-        // lưới ô kiểu Windows Phone (cột phải): 1 ô vuông lớn, 1 ô ngang, 2 ô vuông nhỏ
-        const cx = w / 2 - 137, top = 200, u = 112, gp = 10, big = 2 * u + gp;
-        this.tile(cx, top - big / 2, big, big, 'THÍ LUYỆN TUẦN',
-            (wkBest ? 'Kỷ lục ' + wkBest : 'Chưa có kỷ lục') + '\nBản đồ cố định cả tuần',
-            '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 120, 26);
-        this.tileP(cx, top - big - gp - u / 2, big, u, 'THIÊN BẢNG', '', '#2c4566', () => showBoard(this.root, this.w, this.h), iconPic('icon_board', drawPodium), 52, 15, false);
-        const yRow = top - big - gp - u - gp - u / 2;
-        this.tileP(cx - (u + gp) / 2, yRow, u, u, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 15, false);
-        this.tileP(cx + (u + gp) / 2, yRow, u, u, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 15, false);
-        const yBot = yRow - u / 2 - gp - 22;
-        this.socialButton(cx - (u + gp) / 2, yBot, u, 44, 14);
-        this.dailyButton(cx + (u + gp) / 2, yBot, u, 44, 14);
+        // khối tính năng giữa vùng trống bên phải thẻ nhân vật: ô lớn Thí Luyện Tuần, dưới là lưới 3 cột x 2 hàng
+        const gp = 12, tw = 150, th = 150, heroH = 130, colW = 3 * tw + 2 * gp;
+        const cardR = this.cardX + 200 + 60, cx = (cardR + w / 2) / 2 + 100;
+        const top = -30 + (heroH + gp + 2 * th + gp) / 2;
+        this.heroTile(cx, top - heroH / 2, colW, heroH, wkBest, onStart);
+        this.navGrid(cx, top - heroH - gp, 3, tw, th, gp, 17);
 
         // có ván đang chơi dở (đóng trình duyệt giữa chừng) -> hỏi chơi tiếp
         const run = Save.loadRun();
@@ -202,7 +137,7 @@ export class SelectScreen {
         if (DEV_MODE) mkButton(this.root, 'DEV', w / 2 - 210, h / 2 - 34, 64, 40, BTN.gold, () => this.showDevPanel(onStart), 14); // dev: cùng hàng trên, ngay bên trái Cài đặt
 
         // thẻ nhân vật: vùng giữa, từ dưới phần tiêu đề đến trên hàng ô tính năng
-        const top = h / 2 - 190, bottom = -h / 2 + 240; // đáy thẻ nằm trên khối ô tính năng dưới cùng
+        const top = h / 2 - 118, bottom = -h / 2 + 300; // đáy thẻ nằm trên khối ô tính năng dưới cùng
         this.cardY = (top + bottom) / 2;
         this.cardS = Math.min(1, (top - bottom) / 560, (w - 120) / 400);
         const cardHalfW = 200 * this.cardS;
@@ -210,37 +145,100 @@ export class SelectScreen {
         mkButton(this.root, '<', -cardHalfW - 30, this.cardY, 40, 80, BTN.back, () => this.showChar(this.charIdx - 1, onStart), 22);
         mkButton(this.root, '>', cardHalfW + 30, this.cardY, 40, 80, BTN.back, () => this.showChar(this.charIdx + 1, onStart), 22);
         this.showChar(0, onStart);
-        // nút mở bảng thành tích, nằm giữa tiêu đề và thẻ nhân vật
-        mkButton(this.root, 'THÀNH TÍCH', -120, h / 2 - 150, 112, 34, BTN.normal, () => this.showRecords(), 13);
-        this.socialButton(0, h / 2 - 150, 112, 34, 13);
-        this.dailyButton(120, h / 2 - 150, 112, 34, 13);
 
-        // các ô tính năng: thử thách tuần một hàng lớn, ba ô nhỏ bên dưới
-        // ô nằm sát đáy màn hình: hàng nhỏ (bxh, shop, tàng kinh) ở dưới cùng, thử thách tuần ngay trên
-        const gp = 8, rowW = w - 32, sw = (rowW - 2 * gp) / 3;
-        const sh = 100; // ô nhỏ cao hơn để tên 2 dòng vẫn còn chỗ cho icon
-        const y2 = -h / 2 + 14 + sh / 2, yW = y2 + sh / 2 + gp + 40;
-        this.tileP(0, yW, rowW, 80, 'THÍ LUYỆN TUẦN', '', '#4a2f5e', () => this.startWeekly(onStart), iconPic('icon_week', drawCalendar), 56, 22, true);
-        this.tileP(-(sw + gp), y2, sw, sh, 'THIÊN BẢNG', '', '#2c4566', () => showBoard(this.root, this.w, this.h), iconPic('icon_board', drawPodium), 52, 14, false);
-        this.tileP(0, y2, sw, sh, 'TÔNG MÔN', '', '#6b4e22', () => this.showTongMon(), iconPic('icon_tong_mon', drawSect), 52, 14, false);
-        this.tileP(sw + gp, y2, sw, sh, 'TÀNG KINH CÁC', '', '#2f5a48', () => this.showDex(), iconPic('icon_book', drawEncyclopedia), 52, 14, false);
+        // đáy màn hình: ô Thí Luyện Tuần, dưới là lưới 3 cột x 2 hàng
+        const gp = 8, rowW = w - 32, sw = (rowW - 2 * gp) / 3, sh = 84, heroH = 72;
+        const gridTop = -h / 2 + 14 + 2 * sh + gp;
+        const wk = weekIndex();
+        const wkBest = Save.data.weekly.week === wk ? fmtTime(Save.data.weekly.time) : '';
+        this.heroTile(0, gridTop + gp + heroH / 2, rowW, heroH, wkBest, onStart);
+        this.navGrid(0, gridTop, 3, sw, sh, gp, 13);
     }
 
-    /** nút mở chat và danh sách online, kèm số người đang online */
-    private socialButton(x: number, y: number, w: number, h: number, fs: number) {
-        const b = mkButton(this.root, 'ĐẠO HỮU', x, y, w, h, BTN.social, () => showSocial(this.root, this.w, this.h), fs);
-        const l = b.getComponentInChildren(Label);
-        const upd = () => { if (l && l.isValid) setText(l, Net.online > 0 ? 'ĐẠO HỮU · ' + Net.online : 'ĐẠO HỮU'); };
+    /** ô lớn Thí Luyện Tuần: huy hiệu icon bên trái, tên và kỷ lục bên phải */
+    private heroTile(x: number, y: number, w: number, h: number, best: string, onStart: (id: string) => void) {
+        const b = mkButton(this.root, '', x, y, w, h, '#4a2f5e', () => this.startWeekly(onStart), 16); // màu riêng
+        const P = this.portrait, pad = P ? 12 : 16;
+        const r = Math.min(P ? 26 : 44, h / 2 - pad + 2);
+        const bx = -w / 2 + pad + r;
+        this.badge(b, bx, 0, r, iconPic('icon_week'));
+        const left = bx + r + (P ? 12 : 18), tw = w / 2 - pad - left - (P ? 20 : 30);
+        mkLabel(b, 'THÍ LUYỆN TUẦN', P ? 20 : 30, PAL.cream, left, P ? 4 : 6, { anchorX: 0, anchorY: 0, bold: true, outline: true, width: tw });
+        mkLabel(b, best ? 'Kỷ lục ' + best : 'Chưa có kỷ lục', P ? 13 : 17, PAL.gold, left, -2, { anchorX: 0, anchorY: 1, width: tw });
+        if (!P) mkLabel(b, 'Bản đồ cố định cả tuần', 15, PAL.textDim, left, -26, { anchorX: 0, anchorY: 1, width: tw });
+        mkLabel(b, '>', P ? 24 : 32, PAL.goldLight, w / 2 - pad - (P ? 6 : 10), 2, { bold: true });
+    }
+
+    /** lưới ô tính năng, hàng đầu có mép trên tại top; mọi ô cùng kiểu: huy hiệu icon căn giữa, tên ở dải dưới */
+    private navGrid(cx: number, top: number, cols: number, tw: number, th: number, gp: number, fs: number) {
+        const items: [string, string, IconFn, () => void][] = [
+            ['THIÊN BẢNG', '#2c4566', iconPic('icon_board'), () => showBoard(this.root, this.w, this.h)], // màu riêng
+            ['TÔNG MÔN', '#6b4e22', iconPic('icon_tong_mon'), () => this.showTongMon()], // màu riêng
+            ['TÀNG KINH CÁC', '#2f5a48', iconPic('icon_book'), () => this.showDex()], // màu riêng
+            ['ĐẠO HỮU', '#2a5662', iconFriends, () => showSocial(this.root, this.w, this.h)], // màu riêng
+            ['NHIỆM VỤ', '#6a3440', iconPic('icon_quest'), () => this.showDaily(() => this.dailyBadge())], // màu riêng
+            ['THÀNH TÍCH', '#463a72', iconPic('icon_medal'), () => this.showRecords()], // màu riêng
+        ];
+        const x0 = cx - (cols * tw + (cols - 1) * gp) / 2 + tw / 2;
+        items.forEach(([name, col, icon, fn], i) => {
+            const x = x0 + (i % cols) * (tw + gp), y = top - th / 2 - Math.floor(i / cols) * (th + gp);
+            const b = this.navTile(x, y, tw, th, name, col, icon, fn, fs);
+            if (name === 'ĐẠO HỮU') this.onlineBadge(b, tw, th);
+            if (name === 'NHIỆM VỤ') { this.dailyTile = b; this.dailyBadge(); }
+        });
+    }
+
+    private navTile(x: number, y: number, w: number, h: number, title: string, col: string, icon: IconFn, fn: () => void, fs: number): Node {
+        const b = mkButton(this.root, '', x, y, w, h, col, fn, 16);
+        const g = mkGfx('Face', b);
+        // dải tối dưới đáy giữ tên, mép trên vuông
+        const band = fs + 14;
+        g.fillColor = rgba(0, 0, 0, 70);
+        g.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, band, 8); g.fill();
+        g.rect(-w / 2 + 2, -h / 2 + band - 6, w - 4, 8); g.fill();
+        mkLabel(b, title, fs, PAL.cream, 0, -h / 2 + 2 + band / 2 + Math.round(fs * 0.1), { bold: true, outline: true });
+        const areaBot = -h / 2 + band + 2, areaTop = h / 2 - 6;
+        const r = Math.min(40, (areaTop - areaBot) / 2 - 2, w / 2 - 10);
+        this.badge(b, 0, (areaTop + areaBot) / 2, r, icon);
+        return b;
+    }
+
+    /** huy hiệu tròn: nền tối, viền vàng mờ, icon nằm giữa */
+    private badge(parent: Node, x: number, y: number, r: number, icon: IconFn) {
+        const g = mkGfx('Badge', parent);
+        panel(g, x - r, y - r, 2 * r, 2 * r, r, rgba(0, 0, 0, 80), rgba(255, 215, 106, 140), 2);
+        icon(parent, x, y, Math.round(r * 1.45));
+    }
+
+    /** chấm số nhỏ ở góc trên phải ô */
+    private pip(parent: Node, w: number, h: number, text: string, col: Color): Node {
+        const pw = Math.max(24, text.length * 9 + 12);
+        const n = mkNode('Pip', parent, w / 2 - 6 - pw / 2, h / 2 - 18);
+        panel(n.addComponent(Graphics), -pw / 2, -12, pw, 24, 12, col, rgba(10, 10, 18, 255), 2);
+        mkLabel(n, text, 16, WHITE, 0, 1, { bold: true, outline: true });
+        return n;
+    }
+
+    /** Đạo Hữu: số người online, ẩn khi chưa kết nối */
+    private onlineBadge(b: Node, w: number, h: number) {
+        let pip: Node | null = null;
+        const upd = () => {
+            if (!b.isValid) return;
+            if (pip) pip.destroy();
+            pip = Net.online > 0 ? this.pip(b, w, h, '' + Net.online, PAL.jade) : null;
+        };
         upd();
         this.netOff.push(Net.on('online', upd));
     }
 
-    /** nút nhiệm vụ ngày; có nhiệm vụ xong chưa nhận thì đổi màu vàng và chữ nhận thưởng */
-    private dailyButton(x: number, y: number, w: number, h: number, fs: number) {
-        if (this.dailyBtn) this.dailyBtn.destroy();
-        const n = claimable();
-        this.dailyBtn = mkButton(this.root, n > 0 ? 'NHẬN THƯỞNG' : 'NHIỆM VỤ', x, y, w, h, n > 0 ? BTN.gold : BTN.purple,
-            () => this.showDaily(() => this.dailyButton(x, y, w, h, fs)), fs);
+    /** Nhiệm Vụ: số nhiệm vụ xong chưa nhận */
+    private dailyBadge() {
+        const b = this.dailyTile;
+        if (!b || !b.isValid) return;
+        const old = b.getChildByName('Pip');
+        if (old) old.destroy();
+        const n = claimable(), ui = b.getComponent(UITransform)!;
+        if (n > 0) this.pip(b, ui.width, ui.height, '' + n, PAL.hp);
     }
 
     /** nhiệm vụ hằng ngày: 3 dòng, mỗi dòng mô tả, thanh tiến độ và nút nhận vàng */
@@ -287,58 +285,6 @@ export class SelectScreen {
         if (q.kind === 'realm') return p >= q.target ? 'Đã đạt' : 'Cao nhất hôm nay: ' + REALMS[p].name;
         if (q.kind === 'char' || q.kind === 'weekly') return p >= q.target ? 'Đã xong' : 'Chưa xong';
         return p + ' / ' + q.target;
-    }
-
-    /** ô kiểu Windows Phone: màu đặc, icon góc trên trái, tiêu đề (và dòng phụ) góc dưới trái */
-    private tile(x: number, y: number, w: number, h: number, title: string, sub: string, col: string, fn: () => void, icon: IconFn, isz: number, tsz: number) {
-        const b = mkButton(this.root, '', x, y, w, h, col, fn, 16);
-        const pad = 12, gap = 6;
-        // viền vàng mờ để các ô hợp với khung vàng cổ của giao diện
-        const bg = mkGfx('Border', b);
-        bg.lineWidth = 2;
-        bg.strokeColor = rgba(255, 215, 106, 110);
-        bg.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 4);
-        bg.stroke();
-        // chữ đặt từ dưới lên trước, đo chiều cao thật để biết còn bao nhiêu chỗ cho icon
-        const bottom = -h / 2 + pad;
-        const tl = mkLabel(b, title, tsz, PAL.cream, -w / 2 + pad, bottom, { anchorX: 0, anchorY: 0, bold: true, outline: true, width: w - 2 * pad });
-        let top = bottom + labelHeight(tl) + gap;
-        if (sub) {
-            const sl = mkLabel(b, sub, 13, rgba(222, 214, 190), -w / 2 + pad, top, { anchorX: 0, anchorY: 0, width: w - 2 * pad });
-            top += labelHeight(sl) + gap;
-        }
-        // icon nằm trong khoảng trống từ mép trên đến phía trên chữ, không bao giờ chồng lên chữ
-        const regionTop = h / 2 - pad, regionBot = top;
-        const size = Math.max(24, Math.min(isz, regionTop - regionBot));
-        icon(b, -w / 2 + pad + size / 2, (regionTop + regionBot) / 2, size);
-    }
-
-    /**
-     * ô màn dọc, nội dung căn kín ô: ô ngang (thử thách tuần) để icon bên trái và khối chữ căn giữa theo chiều dọc;
-     * ô vuông nhỏ xếp icon ở trên, chữ căn giữa ở dưới. Icon và chữ đo theo chiều cao thật, không để trống.
-     */
-    private tileP(x: number, y: number, w: number, h: number, title: string, sub: string, col: string, fn: () => void, icon: IconFn, isz: number, tsz: number, wide: boolean) {
-        const b = mkButton(this.root, '', x, y, w, h, col, fn, 16);
-        const pad = 12, gap = 6;
-        const bg = mkGfx('Border', b);
-        bg.lineWidth = 2;
-        bg.strokeColor = rgba(255, 215, 106, 110);
-        bg.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 4);
-        bg.stroke();
-        if (wide) {
-            const isize = Math.min(isz, h - 2 * pad);
-            const left = -w / 2 + pad + isize + 14, tw = w / 2 - pad - left;
-            // khối chữ căn quanh tâm ô: tên ở trên, dòng phụ ở dưới (toạ độ cố định, không đo)
-            // không có dòng phụ thì tên căn đúng giữa theo chiều dọc (anchor 0.5 ở tâm ô)
-            mkLabel(b, title, tsz, PAL.cream, left, sub ? 4 : 0, { anchorX: 0, anchorY: sub ? 0 : 0.5, bold: true, outline: true, width: tw });
-            if (sub) mkLabel(b, sub, 13, rgba(222, 214, 190), left, -20, { anchorX: 0, anchorY: 0, width: tw });
-            icon(b, -w / 2 + pad + isize / 2, 0, isize);
-        } else {
-            const tl = mkLabel(b, title, tsz, PAL.cream, 0, -h / 2 + pad, { anchorX: 0.5, anchorY: 0, bold: true, outline: true, width: w - 2 * pad, align: 'center' });
-            const regionTop = h / 2 - pad + 2, regionBot = -h / 2 + pad + labelHeight(tl) + gap;
-            const size = Math.min(isz, regionTop - regionBot);
-            icon(b, 0, (regionTop + regionBot) / 2, size);
-        }
     }
 
     /** bảng thành tích + luân hồi, mở từ nút ở trang chủ */
