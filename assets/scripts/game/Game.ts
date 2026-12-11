@@ -21,7 +21,7 @@ import { setWorldSeed, inDeepWater } from './World';
 import { SKILLS, Skill, getSkillDef, rollDamage } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
-import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, KIEP_COL, KIEP_HOT, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP, BASIC_FX_DIM } from './GameShared';
+import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, KIEP_COL, KIEP_HOT, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
 import { BossMethods } from './GameBoss';
 import { DeathMethods } from './GameDeath';
 import { WorldMethods } from './GameWorld';
@@ -256,7 +256,6 @@ export class Game implements GameApi, CharHost {
     frontInfo: { foot: number; size: number; a: number }[] = [];
     fadeCol = new Color(255, 255, 255, 255);
     detailLayer: Node | null = null;
-    groundLight: Graphics | null = null;
     detailTiles: Sprite[] = [];
     obstacles = new Obstacles();
     ambient: Ambient;
@@ -419,14 +418,11 @@ export class Game implements GameApi, CharHost {
         this.updateSpawner(dt);
         this.updateEnemies(dt);
         if (this.arena) this.updateArena(dt);
-        const basic = this.char.startSkills[0];
         for (const s of this.actives) {
-            this.fx.dim = s.def.id === basic ? BASIC_FX_DIM : 1;
             this.dmgSrc = s.def.id;
             s.update(dt, this);
         }
         this.dmgSrc = '';
-        this.fx.dim = 1;
         this.updateProjectiles(dt);
         this.updatePickups(dt);
         this.compactEnemies();
@@ -445,6 +441,7 @@ export class Game implements GameApi, CharHost {
         this.char.update(dt);
         this.drawBossBar();
         this.ambient.setLowHp(this.hp / this.stats.maxHp, dt);
+        this.ambient.updateMotes(dt, this.camX, this.camY, this.zoom);
         if (this.arc === 1 && this.state === 'play') this.updateKiep(dt);
         if (this.dying) this.updateDeath(realDt);
         if (this.char.casting && this.state === 'play') {

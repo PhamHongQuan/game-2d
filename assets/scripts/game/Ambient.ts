@@ -1,5 +1,8 @@
-import { Node, Color, Graphics } from 'cc';
+import { Node, Color, Graphics, Sprite } from 'cc';
 import { mkNode, mkGfx } from '../core/UI';
+import { Sprites } from './Sprites';
+
+interface Mote { sp: Sprite; x: number; y: number; vy: number; ph: number; rate: number; }
 
 /** dưới ngưỡng này (tỉ lệ máu) thì rìa màn hình bắt đầu ửng đỏ — mức thường gặp ở các game hành động (~30–35%) */
 export const LOW_HP_START = 0.35;
@@ -18,11 +21,16 @@ export class Ambient {
     private red: Graphics;
     private redLevel = 0;
     private beat = 0;
+    private motes: Mote[] = [];
+    private camX = NaN;
+    private camY = NaN;
+    private t = 0;
 
     constructor(parent: Node, w: number, h: number) {
         this.w = w;
         this.h = h;
         this.node = mkNode('Ambient', parent);
+        this.makeMotes();
         this.drawVignette(mkGfx('Vignette', this.node));
         this.red = mkGfx('LowHp', this.node);
     }
@@ -82,6 +90,39 @@ export class Ambient {
             g.rect(-w / 2, -h / 2 + t, t, h - 2 * t); // trái
             g.rect(w / 2 - t, -h / 2 + t, t, h - 2 * t); // phải
             g.fill();
+        }
+    }
+
+    /** hạt linh khí li ti lơ lửng: sprite chung atlas nên chỉ tốn một lượt vẽ */
+    private makeMotes() {
+        if (!Sprites.has('fx_spark_0')) return;
+        const layer = mkNode('Motes', this.node);
+        const n = this.h > this.w ? 16 : 28;
+        for (let i = 0; i < n; i++) {
+            const s = 8 + Math.random() * 10;
+            const sp = Sprites.make(layer, 'fx_spark_0', s, s);
+            this.motes.push({
+                sp, x: (Math.random() - 0.5) * this.w, y: (Math.random() - 0.5) * this.h,
+                vy: 6 + Math.random() * 14, ph: Math.random() * 6.3, rate: 0.6 + Math.random() * 1.2,
+            });
+        }
+    }
+
+    /** gọi mỗi khung hình với vị trí camera: hạt trôi theo thế giới, nhanh hơn một chút để có chiều sâu */
+    updateMotes(dt: number, cx: number, cy: number, z: number) {
+        if (!this.motes.length) return;
+        this.t += dt;
+        const dx = isNaN(this.camX) ? 0 : (cx - this.camX) * z * 1.2;
+        const dy = isNaN(this.camY) ? 0 : (cy - this.camY) * z * 1.2;
+        this.camX = cx; this.camY = cy;
+        const W = this.w + 40, H = this.h + 40;
+        for (const m of this.motes) {
+            m.x = ((m.x - dx + Math.sin(this.t * 0.7 + m.ph) * 8 * dt + W / 2) % W + W) % W - W / 2;
+            m.y = ((m.y - dy + m.vy * dt + H / 2) % H + H) % H - H / 2;
+            m.sp.node.setPosition(m.x, m.y);
+            const tw = Math.max(0, Math.sin(this.t * m.rate + m.ph));
+            this.tmp.set(255, 255, 230, 30 + 170 * tw * tw);
+            m.sp.color = this.tmp;
         }
     }
 

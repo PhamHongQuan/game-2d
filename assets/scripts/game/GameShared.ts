@@ -31,7 +31,6 @@ export const SHADOW_COL = new Color(0, 0, 0, 110);
 export const CRIT_TINT = new Color(255, 220, 90, 255);
 export const CRIT_TEXT = PAL.gold;
 export const DMG_TEXT_GAP = 0.3;
-export const BASIC_FX_DIM = 0.55;
 export const HIT_TINT = new Color(255, 110, 110, 255);
 export const ELITE_TINT = new Color(255, 225, 140, 255);
 export const NORMAL_TINT = new Color(255, 255, 255, 255);
