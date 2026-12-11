@@ -143,6 +143,9 @@ export class Game implements GameApi, CharHost {
     /** khựng hình khi đánh mạnh: thời gian còn lại, và mốc sớm nhất được khựng lại vì chí mạng */
     hitStopT = 0;
     critStopAt = 0;
+    camX = NaN;
+    camY = NaN;
+    sparkT = 0;
     gcx = 1e9;
     gcy = 1e9;
 
@@ -1126,7 +1129,11 @@ export class Game implements GameApi, CharHost {
             }
         }
         if (e.boss) this.animateBoss(e, mx, my, !!da);
-        else if (!da) e.body.setScale(e.def.facesLeft ? -e.face : e.face, 1, 1);
+        else {
+            const f = da ? 1 : e.def.facesLeft ? -e.face : e.face;
+            const k = e.flashT > 0 ? e.flashT / 0.08 : 0; // trúng đòn: bè ngang, lún xuống rồi bật lại
+            e.body.setScale(f * (1 + 0.16 * k), 1 - 0.14 * k, 1);
+        }
     }
 
     /**
@@ -1486,7 +1493,7 @@ export class Game implements GameApi, CharHost {
             x += dx / dl * 24; y += dy / dl * 24;
         }
         node.setPosition(x, y);
-        this.pickups.push({ node, kind, x, y, value, magnet: false, spd: 0, alive: true });
+        this.pickups.push({ node, kind, x, y, value, magnet: false, spd: 0, alive: true, born: this.time });
     }
 
     updatePickups(dt: number) {
@@ -1495,6 +1502,16 @@ export class Game implements GameApi, CharHost {
         const r2 = r * r;
         const bob = Math.sin(this.time * 4) * 2;
         const far = this.spawnDist() * 2.5;
+        // lấp lánh: mỗi nhịp chọn ngẫu nhiên một vật phẩm gần người chơi, dùng sprite fx có sẵn
+        this.sparkT -= dt;
+        if (this.sparkT <= 0 && arr.length) {
+            this.sparkT = 0.09;
+            const p = arr[Math.floor(Math.random() * arr.length)];
+            const dx = p.x - this.px, dy = p.y - this.py;
+            if (p.kind !== 'xp1' && dx * dx + dy * dy < 640000 && !this.fx.busy()) {
+                this.fx.spr(SPARK, p.x + (Math.random() - 0.5) * 22, p.y + 4 + (Math.random() - 0.5) * 22, 20, 0.35);
+            }
+        }
         for (const p of arr) {
             const dx = this.px - p.x, dy = this.py - p.y;
             const d2 = dx * dx + dy * dy;
@@ -1517,7 +1534,16 @@ export class Game implements GameApi, CharHost {
                     continue;
                 }
             }
-            p.node.setPosition(p.x, p.y + (p.kind === 'gold' || p.kind === 'heal' || p.kind === 'magnet' ? bob : 0));
+            let hop = 0;
+            if (p.born >= 0) {
+                // vừa rơi: bật lên thành vòng cung, phình nhẹ rồi về cỡ thường
+                const u = Math.min(1, (this.time - p.born) / 0.3);
+                const s = u + 0.45 * Math.sin(Math.PI * u);
+                p.node.setScale(s, s, 1);
+                hop = 22 * Math.sin(Math.PI * u);
+                if (u >= 1) p.born = -1;
+            }
+            p.node.setPosition(p.x, p.y + hop + (p.kind === 'gold' || p.kind === 'heal' || p.kind === 'magnet' ? bob : 0));
         }
         let j = 0;
         for (let i = 0; i < arr.length; i++) if (arr[i].alive) arr[j++] = arr[i];

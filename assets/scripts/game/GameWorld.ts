@@ -27,7 +27,16 @@ export const WorldMethods = {
     updateCamera(this: Game, dt: number): void {
         this.shakeAmt *= Math.exp(-9 * dt);
         const s = this.shakeAmt > 0.2 ? this.shakeAmt : 0;
-        let z = this.zoom, fx = this.px, fy = this.py;
+        // camera đuổi mềm theo người chơi, nhìn trước theo hướng chạy; xa quá (dịch chuyển, vào đấu trường) thì nhảy thẳng
+        const lx = Math.max(-70, Math.min(70, this.pvx * 0.2)), ly = Math.max(-70, Math.min(70, this.pvy * 0.2));
+        const tx = this.px + lx, ty = this.py + ly;
+        if (isNaN(this.camX) || Math.abs(tx - this.camX) + Math.abs(ty - this.camY) > 500) { this.camX = tx; this.camY = ty; }
+        else {
+            const k = 1 - Math.exp(-7 * dt);
+            this.camX += (tx - this.camX) * k;
+            this.camY += (ty - this.camY) * k;
+        }
+        let z = this.zoom, fx = this.camX, fy = this.camY;
         const D = this.dying;
         if (D) {
             const T = D.t, ease = (k: number) => k * k * (3 - 2 * k);
@@ -70,7 +79,7 @@ export const WorldMethods = {
         }
         // màn dọc thu nhỏ thế giới (zoom 0.6): phủ theo nửa khung nhìn quy về toạ độ thế giới, không phải nửa màn hình
         const nx = Math.ceil(this.w / 2 / this.zoom / ts) + 2, ny = Math.ceil(this.h / 2 / this.zoom / ts) + 2;
-        // atlas cỏ khá tối, tint sprite chỉ làm tối thêm: phủ lớp sáng lên ô đất, chừa nước, dưới cây và nhân vật
+        // atlas cỏ khá tối, tint sprite chỉ làm tối thêm: phủ lớp sáng lên ô nền, dưới cây và nhân vật
         if (!this.groundLight) this.groundLight = mkGfx('GroundLight', this.groundLayer);
         const gl = this.groundLight;
         gl.clear();
@@ -89,7 +98,7 @@ export const WorldMethods = {
                 Sprites.set(sp, wt || groundTile(ix, iy, b));
                 sp.node.setPosition(ix * ts + ts / 2, iy * ts + ts / 2);
                 i++;
-                if (!wt) gl.rect(ix * ts, iy * ts, ts, ts);
+                gl.rect(ix * ts, iy * ts, ts, ts);
                 // --- cỏ / hoa lấm tấm phủ lên (chỉ ở Thanh Lâm) ---
                 if (wt || b !== BIOME_FOREST) continue;
                 const meadow = meadowAt(ix, iy);
