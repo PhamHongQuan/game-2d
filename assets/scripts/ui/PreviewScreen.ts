@@ -666,7 +666,7 @@ export class PreviewScreen implements GameApi {
     addShield(_v: number, _dur: number) { } // sân tập không có người chơi thật để che chắn
     selfDamage(_v: number) { } // Ma Tu hiến sinh lực: sân tập không có máu thật để trừ
     get hp() { return this.stats.maxHp; } // sân tập luôn đầy máu để chiêu hiến máu vẫn diễn
-    castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
+    castPose(pose: 'atk' | 'cast' | 'jmp' | 'raise', dur: number) { this.avatar?.act(pose, dur); }
 
     shake(a: number) {
         this.shakeAmt = Math.max(this.shakeAmt, a);
@@ -713,7 +713,9 @@ export class PreviewScreen implements GameApi {
         if (this.avatar) this.avatar.update(dt, t, false, 0, 0);
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (giống Game)
         const big = this.playerNode.scale.x;
-        this.aura.setPosition(0, casting && this.avatar ? this.avatar.lift * big : 0);
+        // phóng to quanh bàn chân như trong trận
+        this.playerNode.setPosition(0, 24 * (big - 1));
+        this.aura.setPosition(0, 20 * (big - 1) + (casting && this.avatar ? this.avatar.lift * big : 0));
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, t);
         this.runDeathDemo(dt);

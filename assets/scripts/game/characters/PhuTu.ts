@@ -4,7 +4,7 @@ import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { PHU_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
-import { FX_CIRCLE, FX_ROCK, FX_RUNEBURST } from '../Fx';
+import { FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
 import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
 import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
@@ -39,9 +39,13 @@ const ULT_END = 3.8;
 interface UltCast extends UltCine {
     pulses: number;
     final: boolean;
+    /** pháp tướng phù sư sau lưng lúc niệm trận */
+    ghost: Sprite | null;
 }
+const GHOST_C = new Color();
 
-const ease01 = (k: number) => k * k * (3 - 2 * k);
+// kẹp 0..1: ngoài khoảng này đường cong vọt âm, nhân vật lún xuống đất
+const ease01 = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
 /** Phù tu: pháp thuật ngũ hành diện rộng, thân thể yếu, khống chế và hồi phục theo nhịp. */
 export class PhuTu extends Character {
@@ -194,8 +198,8 @@ export class PhuTu extends Character {
     // =====================================================================
     protected beginUlt() {
         const G = this.g;
-        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false };
-        G.fx.ring(G.px, G.py, 10, 140, ULT_GOLD, 0.4, 5);
+        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false, ghost: null };
+        G.fx.ring(G.px, G.py, 10, 140, ULT_GOLD, 0.4, 5, true);
     }
 
     updateUlt(dt: number) {
@@ -220,12 +224,29 @@ export class PhuTu extends Character {
                 av.act('raise', 0.1);
                 lift = 22 + Math.sin(T * 3.2) * 3;
             } else if (T < ULT_FINAL + 0.2) {
-                av.act('atk', 0.1);
+                av.act('cast', 0.1);
                 lift = 22 * (1 - ease01((T - ULT_FINAL) / 0.2));
             } else {
                 av.act('jmp', 0.1);
             }
             av.lift = lift;
+            // pháp tướng hiện sau lưng khi niệm trận, tan trước đòn kết
+            if (T >= ULT_RAISE && T < ULT_FINAL) {
+                if (!U.ghost && Sprites.has('fx_phu_avatar')) {
+                    U.ghost = Sprites.make(G.playerNode, 'fx_phu_avatar', 240, 240);
+                    U.ghost.node.setSiblingIndex(0);
+                }
+                if (U.ghost) {
+                    const k = ease01(Math.min(1, (T - ULT_RAISE) / 0.45)), out = Math.max(0, Math.min(1, (ULT_FINAL - T) / 0.25));
+                    const sc = (0.7 + 0.3 * k) * (1 + 0.03 * Math.sin(T * 4));
+                    U.ghost.node.setPosition(0, lift + 70 + 24 * k + Math.sin(T * 2.5) * 4);
+                    U.ghost.node.setScale(sc, sc, 1);
+                    // loé sáng theo mỗi nhịp ngũ hành
+                    const beat = T >= ULT_PULSE0 ? Math.max(0, 1 - ((T - ULT_PULSE0) % ULT_PULSE_GAP) / 0.2) : 0;
+                    GHOST_C.set(255, 255, 255, (150 + 60 * beat) * k * out);
+                    U.ghost.color = GHOST_C;
+                }
+            } else if (U.ghost) { U.ghost.node.destroy(); U.ghost = null; }
         }
         const top = G.world.children.length - 1;
         if (G.playerLayer.getSiblingIndex() !== top) G.playerLayer.setSiblingIndex(top);
@@ -259,13 +280,15 @@ export class PhuTu extends Character {
             else if (i === 4) this.applySlow(e, 0.6, 0.8);
             if (tier >= 3) G.fx.bolt([e.x + (Math.random() - 0.5) * 80, e.y + 300, e.x, e.y], col, 0.22, 2);
         }
-        G.fx.ring(G.px, G.py, 20, R, col, 0.55, 5 + tier * 0.7);
+        G.fx.ring(G.px, G.py, 20, R, col, 0.55, 5 + tier * 0.7, true);
         for (let k = 0; k < tier; k++) {
-            G.fx.ring(G.px, G.py, 30 + k * 20, R * (0.7 + k * 0.06), ELEM[(i + k + 1) % 5], 0.4 + k * 0.03, 2);
+            G.fx.ring(G.px, G.py, 30 + k * 20, R * (0.7 + k * 0.06), ELEM[(i + k + 1) % 5], 0.4 + k * 0.03, 2, true);
         }
+        // mỗi hệ một cột sáng dựng lên từ trận
+        G.fx.pillar(G.px, G.py, 260 + tier * 20, 30 + tier * 3, col, 0.4);
         G.fx.flash(G.px, G.py, 150 + tier * 12, col, 0.22);
         G.fx.burst(G.px, G.py, col, 16 + tier * 5, 300 + tier * 20, 3.5, 0.55);
-        G.fx.spr('fx_runes_0', G.px, G.py, 300 + tier * 12, 0.5, { tint: col, spin: i % 2 ? 40 : -40 });
+        G.fx.spr('fx_runes_0', G.px, G.py, 300 + tier * 12, 0.5, { tint: col, spin: i % 2 ? 40 : -40, ground: true });
         Audio.play(ELEM_SFX[i], 0.8);
     }
 
@@ -276,11 +299,12 @@ export class PhuTu extends Character {
         G.shake(16 + tier * 2);
         Audio.play('bossdie');
         Audio.play('thunder');
-        G.fx.ring(G.px, G.py, 20, 620 + tier * 35, ULT_GOLD, 0.8, 10 + tier);
-        G.fx.ring(G.px, G.py, 10, 380 + tier * 20, WHITE, 0.5, 6);
+        G.fx.ring(G.px, G.py, 20, 620 + tier * 35, ULT_GOLD, 0.8, 10 + tier, true);
+        G.fx.ring(G.px, G.py, 10, 380 + tier * 20, WHITE, 0.5, 6, true);
+        G.fx.pillar(G.px, G.py, G.h / G.zoom, 120, ULT_GOLD, 0.8);
+        G.fx.vortex(G.px, G.py, 300, ULT_GOLD, 1.0, 5);
         G.fx.burst(G.px, G.py, ULT_GOLD, 60 + tier * 12, 520 + tier * 20, 5, 0.9);
         G.fx.spr(FX_RUNEBURST, G.px, G.py, 360 + tier * 20, 0.9, { s1: 1.8, tint: ULT_GOLD });
-        G.fx.spr(FX_CIRCLE, G.px, G.py, 300, 0.6, { s1: 2.2 });
         G.fx.spr(FX_ROCK, G.px, G.py, 320, 0.7);
         for (const e of G.enemies) {
             if (!e.alive || !G.visible(e)) continue;
@@ -295,7 +319,8 @@ export class PhuTu extends Character {
                 const rr = 110 + k * 22 + w * 70;
                 const x = G.px + Math.cos(a) * rr, y = G.py + Math.sin(a) * rr;
                 const col = ELEM[k % 5];
-                G.fx.ring(x, y, 10, 120 + tier * 8, col, 0.5, 4);
+                G.fx.ring(x, y, 10, 120 + tier * 8, col, 0.5, 4, true);
+                G.fx.pillar(x, y, 200, 26, col, 0.4);
                 G.fx.burst(x, y, col, 10 + tier * 2, 180, 3, 0.5);
                 G.fx.flash(x, y, 50 + tier * 4, col, 0.2);
                 for (const e of G.enemiesInRadius(x, y, 110 + tier * 6)) {
@@ -327,6 +352,7 @@ export class PhuTu extends Character {
     stopUlt() {
         const U = this.cast;
         if (!U) return;
+        if (U.ghost) U.ghost.node.destroy();
         this.closeCine(U);
         this.cast = null;
     }
@@ -367,7 +393,9 @@ class PhuPreview implements StoryPreview {
 
     constructor(parent: Node, private tier: number, realm: number, w: number, h: number) {
         const b = previewBase(parent, 'phu_tu', realm, w, h, rgba(10, 10, 20, 235), ULT_GOLD);
-        this.px = b.px; this.idle = b.idle; this.atk = b.atk;
+        this.px = b.px; this.idle = b.idle;
+        const cast = b.atk.replace('_atk_r', '_cast_r');
+        this.atk = Sprites.has(cast) ? cast : b.atk;
         this.ringG = mkGfx('Ring', parent);
         this.markG = mkGfx('Marks', parent);
         this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
@@ -388,9 +416,8 @@ class PhuPreview implements StoryPreview {
         const tc = this.T - cyc * period;
         const elem = cyc % 5;
         const target = cyc % this.foes.length;
-        // nhân vật: vung tay ném phù rồi đứng chờ
-        Sprites.set(this.player, tc < 0.18 ? this.atk : this.idle);
-        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
+        // nhân vật đứng vững, giơ phù một nhịp lúc ném, không nhún
+        Sprites.set(this.player, tc < 0.22 ? this.atk : this.idle);
         // lá phù bay theo đường cong tới mục tiêu
         const launch = 0.1, fly = 0.3;
         const tx = this.ex[target], ty = this.y0 - 4;
@@ -398,9 +425,11 @@ class PhuPreview implements StoryPreview {
         const flying = tc >= launch && tc <= launch + fly + 0.04;
         this.sigil.node.active = flying;
         if (flying) {
+            // bay ra từ lá phù trên tay đang giơ
+            const hx = this.px + 20, hy = this.y0 + 2;
             this.sigil.node.setPosition(
-                this.px + (tx - this.px) * k,
-                this.y0 + 8 + (ty - this.y0) * k + Math.sin(k * Math.PI) * 26);
+                hx + (tx - hx) * k,
+                hy + (ty - hy) * k + Math.sin(k * Math.PI) * 26);
             this.sigil.color = ELEM[elem];
         }
         // chạm mục tiêu: loé lên, gắn thêm một ấn; hệ cuối vòng thì ấn nổ

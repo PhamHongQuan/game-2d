@@ -47,7 +47,7 @@ export class PreviewHost implements CharHost {
     damageEnemy(e: Enemy, base: number, kx = 0, ky = 0, maxFrac?: number) { this.s.damageEnemy(e, base, kx, ky, maxFrac); }
     spawnProjectile(spec: ProjectileSpec) { this.s.spawnProjectile(spec); }
     shake(a: number) { this.s.shake(a); }
-    castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) { this.s.castPose(pose, dur); }
+    castPose(pose: 'atk' | 'cast' | 'jmp' | 'raise', dur: number) { this.s.castPose(pose, dur); }
     screenFlash(t: number, r: number, g: number, b: number) { this.s.screenFlash(t, r, g, b); }
     floatText(x: number, y: number, str: string, color: Color, size: number) { this.s.floatText(x, y, str, color, size); }
     recalcStats() { this.s.recalcStats(); }

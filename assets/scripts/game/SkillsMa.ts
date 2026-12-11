@@ -3,7 +3,8 @@ import { Sprites } from './Sprites';
 import type { SprOpts } from './Fx';
 import { Audio } from '../core/Audio';
 import type { GameApi, Enemy } from './Types';
-import { TAU, SPARK, CIRCLE, CSLASH, SMOKE, RUNEBURST, RUNES, angDiff, slowEnemy, bossFirst, bossOrDensest, Skill } from './SkillBase';
+import { FLAT } from './Fx';
+import { TAU, SPARK, CSLASH, SMOKE, RUNEBURST, RUNES, angDiff, slowEnemy, bossFirst, bossOrDensest, Skill } from './SkillBase';
 
 /** Ma Tu: vị trí quái vừa chết, OanHon đọc rồi xoá */
 export const maDeathQueue: { x: number; y: number }[] = [];
@@ -98,6 +99,7 @@ export class MaViem extends Skill {
         const zoneDmg = 4.2 + 1.7 * lv;
         const zoneR = (50 + 4 * lv) * g.stats.areaMult;
         const zoneDur = 2.5 + 0.3 * lv;
+        g.castPose?.('cast', 0.18);
         for (let i = 0; i < n; i++) {
             const e = i === 0 ? t : g.randomEnemyNear(g.px, g.py, 440);
             if (!e) continue;
@@ -112,14 +114,15 @@ export class MaViem extends Skill {
             const hasZone = maSkillFx(g, 'skill_ma_viem', null, tx, ty, Math.round(zR * 2), zoneDur,
                 { loop: true, fps: 8, ground: true, fadeIn: 0.08 });
             // vòng tà hoả loé lên lúc đặt vùng
-            g.fx.ring(tx, ty, 8, zR, this.fire, 0.35, 3);
+            g.fx.ring(tx, ty, 8, zR, this.fire, 0.35, 3, true);
             g.fx.flash(tx, ty, zR * 0.5, this.col, 0.18);
             let lastTick = -1;
             g.fx.add(zoneDur, (gr, k, ef) => {
                 if (!hasZone) {
                     const alpha = k < 0.8 ? 90 : 90 * (1 - (k - 0.8) / 0.2);
                     gr.fillColor = api.fx.col(col, alpha);
-                    gr.circle(tx, ty, zR * (0.8 + 0.2 * Math.sin(k * 20)));
+                    const r = zR * (0.8 + 0.2 * Math.sin(k * 20));
+                    gr.ellipse(tx, ty, r, r * FLAT);
                     gr.fill();
                 }
                 const tick = Math.floor(ef.t * 2);
@@ -150,6 +153,7 @@ export class HuyetBao extends Skill {
         this.timer = this.cd = (5.5 - 0.4 * (lv - 1)) * g.stats.cdMult;
         const cost = g.stats.maxHp * 0.10;
         g.selfDamage(cost);
+        g.castPose?.('raise', 0.25);
         const R = (110 + 10 * lv) * g.stats.areaMult;
         const dmg = 34 + 12.8 * (lv - 1);
         for (const e of g.enemiesInRadius(g.px, g.py, R)) {
@@ -157,14 +161,12 @@ export class HuyetBao extends Skill {
             g.damageEnemy(e, dmg, Math.cos(a) * 250, Math.sin(a) * 250);
         }
         const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, g.px, g.py, Math.round(R * 2.2), 0.4, { s1: 1.15 });
-        g.fx.ring(g.px, g.py, 15, R, this.core, 0.45, 5);
-        g.fx.ring(g.px, g.py, Math.round(R * 0.5), Math.round(R * 1.15), this.col, 0.6, 2);
+        g.fx.ring(g.px, g.py, 15, R, this.core, 0.45, 5, true);
+        g.fx.ring(g.px, g.py, Math.round(R * 0.5), Math.round(R * 1.15), this.col, 0.6, 2, true);
         g.fx.flash(g.px, g.py, R * 0.5, this.col, 0.2);
-        if (hasBurst) g.fx.burst(g.px, g.py, MA_ACCENT, 10, 240, 3, 0.45);
-        if (!hasBurst) {
-            g.fx.spr(CIRCLE, g.px, g.py, Math.round(R * 2.2), 0.4, { tint: this.col, s1: 1.15 });
-            g.fx.burst(g.px, g.py, this.col, 16, 280, 3, 0.55);
-        }
+        // huyết khí phụt thẳng lên từ thân
+        g.fx.pillar(g.px, g.py, 240, R * 0.3, this.col, 0.35);
+        g.fx.burst(g.px, g.py, hasBurst ? MA_ACCENT : this.col, hasBurst ? 10 : 16, 260, 3, 0.5);
         g.shake(3);
         Audio.play('impact', 0.8);
     }
@@ -185,7 +187,7 @@ export class OanHon extends Skill {
             const tgt = g.nearestEnemy(p.x, p.y, 300);
             if (!tgt) continue;
             this.spirits.push({ x: p.x, y: p.y, tx: tgt.x, ty: tgt.y, t: 0, life: 1.2, fxT: 0 });
-            g.fx.ring(p.x, p.y, 4, 56, this.col, 0.35, 2);
+            g.fx.ring(p.x, p.y, 4, 56, this.col, 0.35, 2, true);
         }
         maDeathQueue.length = 0;
         // update spirits
@@ -230,6 +232,7 @@ export class HuyetNoAn extends Skill {
             if (!t) { this.timer = 0.2; return; }
             this.timer = this.cd = (3.5 - 0.25 * (lv - 1)) * g.stats.cdMult;
             const n = 2 + lv;
+            g.castPose?.('cast', 0.18);
             const list = g.enemiesInRadius(t.x, t.y, 100);
             let marked = 0;
             for (const e of list) {
@@ -277,12 +280,9 @@ export class HuyetNoAn extends Skill {
     private explode(g: GameApi, x: number, y: number, dmg: number, blastR: number) {
         for (const e of g.enemiesInRadius(x, y, blastR)) g.damageEnemy(e, dmg);
         const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, x, y, Math.round(blastR * 2), 0.3);
-        g.fx.ring(x, y, 6, blastR, MA_BLOOD, 0.4, 4);
+        g.fx.ring(x, y, 6, blastR, MA_BLOOD, 0.4, 4, true);
         g.fx.flash(x, y, blastR * 0.5, MA_ACCENT, 0.16);
-        if (!hasBurst) {
-            g.fx.spr(CIRCLE, x, y, Math.round(blastR * 2), 0.3, { tint: this.col });
-            g.fx.burst(x, y, this.col, 8, 180, 2.5, 0.4);
-        }
+        if (!hasBurst) g.fx.burst(x, y, this.col, 8, 180, 2.5, 0.4);
         g.shake(1.5);
         Audio.play('impact', 0.5);
     }
@@ -318,11 +318,11 @@ export class HuyetTran extends Skill {
             // vòng trận fx: hình riêng đã tự nhấp nháy thì chỉ rắc thêm ít hạt
             const hasField = Sprites.has('skill_huyet_tran_0') || Sprites.has('skill_huyet_tran');
             if (!hasField || Math.random() < 0.15) {
-                g.fx.particle(this.cx + (Math.random() - 0.5) * R * 2, this.cy + (Math.random() - 0.5) * R * 2,
+                g.fx.particle(this.cx + (Math.random() - 0.5) * R * 2, this.cy + (Math.random() - 0.5) * R * 2 * FLAT,
                     0, 20, 0.5, 2, this.col, 4);
                 if (Math.random() < 0.3) {
                     const a = Math.random() * TAU;
-                    g.fx.particle(this.cx + Math.cos(a) * R, this.cy + Math.sin(a) * R,
+                    g.fx.particle(this.cx + Math.cos(a) * R, this.cy + Math.sin(a) * R * FLAT,
                         -Math.sin(a) * 30, Math.cos(a) * 30, 0.4, 2, this.inner, 3);
                 }
             }
@@ -337,17 +337,19 @@ export class HuyetTran extends Skill {
         this.dur = 4 + 0.5 * lv;
         this.elapsed = 0;
         this.active = true;
+        g.castPose?.('raise', 0.25);
         const R = (90 + 8 * lv) * g.stats.areaMult;
-        g.fx.ring(this.cx, this.cy, 10, R, this.col, 0.5, 4);
+        g.fx.ring(this.cx, this.cy, 10, R, this.col, 0.5, 4, true);
+        g.fx.vortex(this.cx, this.cy, R * 0.7, this.inner, 0.8, 3);
         // 6 tia huyết khí bắn ra từ tâm trận
         for (let i = 0; i < 6; i++) {
             const a = i * TAU / 6;
-            g.fx.streak(this.cx + Math.cos(a) * R * 0.2, this.cy + Math.sin(a) * R * 0.2,
-                this.cx + Math.cos(a) * R, this.cy + Math.sin(a) * R, this.inner, 0.4, 3);
+            g.fx.streak(this.cx + Math.cos(a) * R * 0.2, this.cy + Math.sin(a) * R * 0.2 * FLAT,
+                this.cx + Math.cos(a) * R, this.cy + Math.sin(a) * R * FLAT, this.inner, 0.4, 3);
         }
         const hasField = maSkillFx(g, 'skill_huyet_tran', null, this.cx, this.cy, Math.round(R * 2), this.dur,
             { loop: true, fps: 8, spin: -8, ground: true, fadeIn: 0.1 });
-        if (!hasField) g.fx.spr(RUNES, this.cx, this.cy, Math.round(R * 2), 0.6, { tint: this.col, spin: -60 });
+        if (!hasField) g.fx.spr(RUNES, this.cx, this.cy, Math.round(R * 2), 0.6, { tint: this.col, spin: -60, ground: true });
         Audio.play('rune', 0.6);
     }
 }
@@ -402,6 +404,7 @@ export class MaHuyetPhun extends Skill {
         const curseDur = 3 + 0.3 * lv;
         const curseMul = 0.4 + 0.1 * lv;
         const cx = g.px, cy = g.py + 4;
+        g.castPose?.('cast', 0.18);
         for (const e of g.enemiesInRadius(cx, cy, R)) {
             if (!e.alive) continue;
             const ang = Math.atan2(e.y - cy, e.x - cx);
@@ -448,11 +451,9 @@ export class MaHoa extends Skill {
                     g.damageEnemy(e, dmg, Math.cos(a) * 300, Math.sin(a) * 300);
                 }
                 const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, g.px, g.py, Math.round(R * 2.5), 0.5, { s1: 1.2 });
-                g.fx.ring(g.px, g.py, 20, R, MA_ACCENT, 0.5, 6);
-                if (!hasBurst) {
-                    g.fx.spr(CIRCLE, g.px, g.py, Math.round(R * 2.5), 0.5, { tint: this.col, s1: 1.2 });
-                    g.fx.burst(g.px, g.py, this.col, 20, 300, 3.5, 0.6);
-                }
+                g.fx.ring(g.px, g.py, 20, R, MA_ACCENT, 0.5, 6, true);
+                g.fx.pillar(g.px, g.py, 300, R * 0.3, this.col, 0.45);
+                if (!hasBurst) g.fx.burst(g.px, g.py, this.col, 20, 300, 3.5, 0.6);
                 g.shake(4);
                 Audio.play('impact', 0.9);
                 return;
@@ -472,10 +473,10 @@ export class MaHoa extends Skill {
                 for (const e of g.enemiesInRadius(g.px, g.py, aoeR)) {
                     g.damageEnemy(e, aoeDmg);
                 }
-                g.fx.ring(g.px, g.py, 5, aoeR, this.col, 0.3, 3);
+                g.fx.ring(g.px, g.py, 5, aoeR, this.col, 0.3, 3, true);
             }
             // aura fx
-            g.fx.particle(g.px + (Math.random() - 0.5) * aoeR * 1.5, g.py + (Math.random() - 0.5) * aoeR * 1.5,
+            g.fx.particle(g.px + (Math.random() - 0.5) * aoeR * 1.5, g.py + (Math.random() - 0.5) * aoeR * 1.5 * FLAT,
                 0, 30, 0.4, 2.5, this.col, 4);
             return;
         }
@@ -487,13 +488,15 @@ export class MaHoa extends Skill {
         this.elapsed = 0;
         this.dur = 5 + 0.5 * lv;
         this.pulseT = 0;
+        g.castPose?.('raise', 0.3);
         if (!maSkillFx(g, 'skill_ma_hoa', null, g.px, g.py, 180, 0.55,
             { loop: true, fps: 10, ground: true, fadeIn: 0.1 })) {
             g.fx.spr(RUNEBURST, g.px, g.py, 100, 0.5, { tint: this.col });
         }
         g.fx.burst(g.px, g.py, MA_ACCENT, 12, 200, 3, 0.4);
-        g.fx.ring(g.px, g.py, 12, 140, MA_ACCENT, 0.45, 5);
-        g.fx.spr(SMOKE, g.px, g.py + 4, 120, 0.5, { tint: this.col });
+        g.fx.ring(g.px, g.py, 12, 140, MA_ACCENT, 0.45, 5, true);
+        // ma khí cuộn quanh thân lúc biến thân
+        g.fx.vortex(g.px, g.py, 110, this.col, 0.7, 4);
         Audio.play('magnet', 0.6);
     }
     destroy() { this.transforming = false; }
@@ -514,6 +517,7 @@ export class HonDoat extends Skill {
         let dmg = 26 + 9 * (lv - 1) + e.maxHp * (0.02 + 0.006 * (lv - 1));
         if (lowHp) dmg *= 1.8;
         const a = Math.atan2(e.y - g.py, e.x - g.px);
+        g.castPose?.('cast', 0.18);
         // xích hồn giật từ người chơi sang mục tiêu; hồn tàn thì đòn nặng hơn
         g.fx.bolt([g.px, g.py + 6,
             (g.px + e.x) / 2 + (Math.random() - 0.5) * 50, (g.py + e.y) / 2 + (Math.random() - 0.5) * 50,
@@ -524,10 +528,11 @@ export class HonDoat extends Skill {
         }
         maSkillFx(g, 'skill_oan_hon', null, e.x, e.y, 26, 0.35,
             { vx: (g.px - e.x) / 0.35, vy: (g.py - e.y) / 0.35, loop: true, fps: 12 });
-        g.fx.ring(e.x, e.y, 8, 80 + lv * 6, this.col, 0.35, 4);
-        g.fx.ring(e.x, e.y, 4, 120 + lv * 8, this.core, 0.45, 2);
+        g.fx.ring(e.x, e.y, 8, 80 + lv * 6, this.col, 0.35, 4, true);
+        g.fx.ring(e.x, e.y, 4, 120 + lv * 8, this.core, 0.45, 2, true);
         g.fx.flash(e.x, e.y, 40 + lv * 4, this.core, 0.2);
-        g.fx.spr(SMOKE, e.x, e.y, 64, 0.3, { tint: this.col });
+        // hồn bị giật khỏi xác bốc thành cột sáng
+        g.fx.pillar(e.x, e.y, 220, 30, this.col, 0.35);
         g.fx.burst(e.x, e.y, this.col, 12 + lv * 2, 240, 3, 0.5);
         g.shake(lowHp ? 4 : 2.5);
         Audio.play('slash');

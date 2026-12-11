@@ -430,7 +430,7 @@ export class Game implements GameApi, CharHost {
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (bóng dưới đất vẫn ở lại)
         const casting = this.char.casting;
         const big = this.playerNode.scale.x;
-        this.aura.setPosition(this.px, this.py + (casting && this.avatar ? this.avatar.lift * big : 0));
+        this.aura.setPosition(this.px, this.py + 20 * (big - 1) + (casting && this.avatar ? this.avatar.lift * big : 0));
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, this.time);
         this.updateTexts(dt);
@@ -627,7 +627,8 @@ export class Game implements GameApi, CharHost {
             this.playerBody.setPosition(0, bob);
             this.playerBody.setScale(this.facing, 1, 1);
         }
-        this.playerNode.setPosition(this.px, this.py);
+        // phóng to quanh bàn chân chứ không quanh tâm, để hóa ma / Tuyệt Kỹ không lún xuống đất
+        this.playerNode.setPosition(this.px, this.py + 24 * (this.playerNode.scale.x - 1));
 
         if (this.iframe > 0) this.iframe -= dt;
         if (this.hurtT > 0) {
@@ -1292,7 +1293,7 @@ export class Game implements GameApi, CharHost {
         Audio.play('magnet', 0.6);
     }
 
-    castPose(pose: 'atk' | 'jmp' | 'raise', dur: number) {
+    castPose(pose: 'atk' | 'cast' | 'jmp' | 'raise', dur: number) {
         this.avatar?.act(pose, dur);
     }
 

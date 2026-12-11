@@ -394,7 +394,7 @@ export abstract class Character {
 
     /** trời tối sầm nhưng chừa vùng sáng quanh nhân vật, vòng đen dày dần ra ngoài */
     protected cineDark(g: Graphics, k: number, dark: Color) {
-        const G = this.g, z = G.zoom, sc = G.playerNode.scale.x, cy = (8 + (G.avatar ? G.avatar.lift : 0)) * z * sc;
+        const G = this.g, z = G.zoom, sc = G.playerNode.scale.x, cy = ((8 + (G.avatar ? G.avatar.lift : 0)) * sc + 24 * (sc - 1)) * z;
         const R = Math.hypot(G.w, G.h) / 2 + 60, r0 = 105 * z * sc, N = 12, step = (R - r0) / N;
         for (let i = 0; i < N; i++) {
             g.lineWidth = step + 1;

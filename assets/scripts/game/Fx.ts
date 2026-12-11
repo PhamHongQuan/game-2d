@@ -23,7 +23,7 @@ export const FX_SMOKE = ['fx_smoke_0', 'fx_smoke_1', 'fx_smoke_2', 'fx_smoke_3',
 export const FX_SPARK = ['fx_spark_0', 'fx_spark_1', 'fx_spark_2', 'fx_spark_3', 'fx_spark_4'];
 
 /** nén dọc của mặt đất phối cảnh (như Aura) */
-const FLAT = 0.42;
+export const FLAT = 0.42;
 
 interface SprFx {
     ground: boolean;

@@ -33,7 +33,8 @@ const ULT_CD_BASE = 80; // giây hồi đầy khi không có điểm diệt quá
 const ULT_CD_PER_TIER = 2.5; // mỗi tầng Kiếm Đạo giảm nhẹ
 const ULT_CD_MIN = 50;
 const ULT_DARK = new Color(8, 12, 28, 255);
-const ease01 = (k: number) => k * k * (3 - 2 * k);
+// kẹp 0..1: ngoài khoảng này đường cong vọt âm, nhân vật lún xuống đất
+const ease01 = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
 interface UltCast extends UltCine {
     drops: number[]; spawned: number; total: number;
@@ -339,7 +340,7 @@ export class KiemTu extends Character {
         // ---- bóng kiếm thần: hiện sau lưng khi giơ kiếm, tan trước cú bổ xuống ----
         if (T >= ULT_RAISE && T < ULT_DIVE) {
             if (!U.ghost && Sprites.has('fx_kiem_avatar')) {
-                U.ghost = Sprites.make(G.playerNode, 'fx_kiem_avatar', 200, 250);
+                U.ghost = Sprites.make(G.playerNode, 'fx_kiem_avatar', 240, 300);
                 U.ghost.node.setSiblingIndex(0);
             }
             if (U.ghost) {

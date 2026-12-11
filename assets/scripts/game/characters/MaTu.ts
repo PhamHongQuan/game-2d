@@ -32,9 +32,13 @@ const ULT_END = 1.8;
 interface UltCast extends UltCine {
     switched: boolean;
     burst: boolean;
+    /** pháp tướng ma thần sau lưng lúc nạp ma khí */
+    ghost: Sprite | null;
 }
+const GHOST_C = new Color();
 
-const ease01 = (k: number) => k * k * (3 - 2 * k);
+// kẹp 0..1: ngoài khoảng này đường cong vọt âm, nhân vật lún xuống đất
+const ease01 = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
 export class MaTu extends Character {
     /** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Ma Tu; nút cấp 1..6 = tầng Ma Đạo 0..5 */
@@ -289,13 +293,13 @@ export class MaTu extends Character {
 
     protected beginUlt() {
         const G = this.g;
-        this.cast = { ...this.openCine('NHẬP MA', 28, 50, 'Ma khí xâm thể', MA_COL), switched: false, burst: false };
+        this.cast = { ...this.openCine('NHẬP MA', 28, 50, 'Ma khí xâm thể', MA_COL), switched: false, burst: false, ghost: null };
         maSkillFx(G, 'skill_ma_ult', null, G.px, G.py, 340, ULT_END,
             { loop: true, fps: 9, ground: true, fadeIn: 0.15 });
-        G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5);
+        G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5, true);
         // Tuyệt Kỹ hồi đầy sinh lực ngay khi nhập ma
         G.heal(G.stats.maxHp, true);
-        G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5);
+        G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5, true);
         G.floatText(G.px, G.py + 64, 'HỒI MÁU TOÀN BỘ', ULT_GOLD, 22);
     }
 
@@ -320,6 +324,23 @@ export class MaTu extends Character {
                 lift = 20 * (1 - ease01((T - ULT_BURST) / (ULT_END - ULT_BURST)));
             }
             av.lift = lift;
+            // pháp tướng hiện sau lưng khi nạp ma khí, tan lúc nổ
+            if (T >= ULT_RAISE && T < ULT_BURST) {
+                if (!U.ghost && Sprites.has('fx_ma_avatar')) {
+                    U.ghost = Sprites.make(G.playerNode, 'fx_ma_avatar', 240, 240);
+                    U.ghost.node.setSiblingIndex(0);
+                }
+                if (U.ghost) {
+                    const k = ease01(Math.min(1, (T - ULT_RAISE) / 0.35)), out = Math.max(0, Math.min(1, (ULT_BURST - T) / 0.2));
+                    const sc = (0.7 + 0.3 * k) * (1 + 0.03 * Math.sin(T * 6));
+                    U.ghost.node.setPosition(0, lift + 70 + 24 * k + Math.sin(T * 3) * 4);
+                    U.ghost.node.setScale(sc, sc, 1);
+                    // loé lên lúc chân thân hiện thế
+                    const flare = T >= ULT_SWITCH && T < ULT_SWITCH + 0.3 ? 1 - (T - ULT_SWITCH) / 0.3 : 0;
+                    GHOST_C.set(255, 255, 255, (150 + 60 * flare) * k * out);
+                    U.ghost.color = GHOST_C;
+                }
+            } else if (U.ghost) { U.ghost.node.destroy(); U.ghost = null; }
         }
         const top = G.world.children.length - 1;
         if (G.playerLayer.getSiblingIndex() !== top) G.playerLayer.setSiblingIndex(top);
@@ -357,8 +378,7 @@ export class MaTu extends Character {
             const x = G.px + Math.cos(a) * r, y = G.py + Math.sin(a) * r * 0.3 - 6;
             G.fx.particle(x, y, -Math.cos(a) * (50 + Math.random() * 40), 150 + Math.random() * 130, 0.45 + Math.random() * 0.25, 2.4, i % 3 ? MA_COL : MA_LIGHT, 1.4, -30);
         }
-        G.fx.streak(G.px, G.py - 30, G.px, G.py + 210, MA_COL, 0.36, 8);
-        G.fx.streak(G.px, G.py - 30, G.px, G.py + 150, MA_LIGHT, 0.28, 3);
+        G.fx.pillar(G.px, G.py, 240, 30, MA_COL, 0.4);
     }
 
     /** "bùm" khi nạp xong, ngay trước khi hóa thân — sóng ma khí đẩy lùi và gây sát thương */
@@ -368,20 +388,20 @@ export class MaTu extends Character {
         G.shake(22 + 2 * t);
         Audio.play('bossdie');
         Audio.play('thunder');
-        G.fx.ring(G.px, G.py, 20, 600 + 40 * t, MA_COL, 0.75, 12);
-        G.fx.ring(G.px, G.py, 10, 360 + 16 * t, MA_LIGHT, 0.45, 6);
+        G.fx.ring(G.px, G.py, 20, 600 + 40 * t, MA_COL, 0.75, 12, true);
+        G.fx.ring(G.px, G.py, 10, 360 + 16 * t, MA_LIGHT, 0.45, 6, true);
         G.fx.burst(G.px, G.py, MA_COL, 64 + 8 * t, 600 + 16 * t, 5, 1.0);
         G.fx.burst(G.px, G.py, MA_LIGHT, 22, 420, 3, 0.7);
         G.fx.spr(FX_RUNEBURST, G.px, G.py, 380 + 16 * t, 0.9, { s1: 1.9, tint: MA_COL });
-        G.fx.streak(G.px, G.py - 40, G.px, G.py + 300, MA_COL, 0.4, 12);
-        G.fx.streak(G.px, G.py - 20, G.px, G.py + 220, MA_LIGHT, 0.3, 5);
+        G.fx.pillar(G.px, G.py, G.h / G.zoom, 110, MA_COL, 0.8);
+        G.fx.vortex(G.px, G.py, 300, MA_COL, 1.0, 5);
         // sóng ma khí khi hóa ma: đẩy lùi và gây sát thương quanh thân
         const R = 230 + 16 * t;
         for (const e of G.enemiesInRadius(G.px, G.py, R)) {
             const a = Math.atan2(e.y - G.py, e.x - G.px);
             G.damageEnemy(e, 45 + 15 * t, Math.cos(a) * 380, Math.sin(a) * 380);
         }
-        G.fx.ring(G.px, G.py, 24, R, MA_COL, 0.5, 7);
+        G.fx.ring(G.px, G.py, 24, R, MA_COL, 0.5, 7, true);
     }
 
     private drawCinematic(U: UltCast) {
@@ -391,7 +411,7 @@ export class MaTu extends Character {
         const outK = T > ULT_BURST ? Math.max(0, 1 - (T - ULT_BURST) / 0.3) : 1;
         const k = inK * outK;
         const z = G.zoom, sc = G.playerNode.scale.x, zs = z * sc;
-        const cy = (8 + (G.avatar ? G.avatar.lift : 0)) * zs;
+        const cy = (8 + (G.avatar ? G.avatar.lift : 0)) * zs + 24 * (sc - 1) * z;
         // nền tối nhẹ thay cho các vòng tròn; ma khí từ đất bốc lên hội tụ vào thân
         g.fillColor = G.fx.col(DARK, 75 * k);
         g.rect(-w / 2, -h / 2, w, h);
@@ -408,6 +428,7 @@ export class MaTu extends Character {
     stopUlt() {
         const U = this.cast;
         if (!U) return;
+        if (U.ghost) U.ghost.node.destroy();
         this.closeCine(U);
         this.cast = null;
     }
@@ -433,7 +454,7 @@ export class MaTu extends Character {
         G.screenFlash(0.35, 200, 30, 60);
         G.shake(16 + this.tier * 2);
         Audio.play('bossdie');
-        G.fx.ring(G.px, G.py, 20, 380 + this.tier * 20, MA_COL, 0.6, 8);
+        G.fx.ring(G.px, G.py, 20, 380 + this.tier * 20, MA_COL, 0.6, 8, true);
         G.fx.burst(G.px, G.py, MA_COL, 46, 340, 4, 0.7);
         if (!maSkillFx(G, 'skill_ma_hoa', null, G.px, G.py, 260, 0.8,
             { loop: true, fps: 10, ground: true, fadeIn: 0.1 })) {
@@ -461,7 +482,7 @@ export class MaTu extends Character {
             }
             G.recalcStats();
             G.screenFlash(0.2, 120, 30, 50);
-            G.fx.ring(G.px, G.py, 10, 220, MA_COL, 0.5, 6);
+            G.fx.ring(G.px, G.py, 10, 220, MA_COL, 0.5, 6, true);
             G.floatText(G.px, G.py + 70, 'HÓA MA TAN', rgba(230, 180, 200), 20);
         }
     }
@@ -523,8 +544,8 @@ class MaPreview implements StoryPreview {
         const target = cyc % this.foes.length;
         const tx = this.ex[target], ty = this.y0 - 4;
         // Ma Tu vung vuốt tại chỗ, không lao tới quái
+        // đứng vững vung vuốt, không nhún
         if (Sprites.has(this.atk)) Sprites.set(this.player, tc < 0.30 ? this.atk : this.idle);
-        this.player.node.setPosition(this.px, this.y0 + Math.sin(this.T * 2) * 1.2);
         // nhát vuốt loé lên ngay tại mục tiêu
         const show = tc >= 0.12 && tc < 0.30;
         this.slashG.clear();

@@ -117,5 +117,5 @@ export interface GameApi {
     /** sinh lực hiện tại của người chơi */
     readonly hp: number;
     /** diễn tư thế nhân vật nếu atlas có khung tương ứng; dùng cho Phù Tu */
-    castPose?(pose: 'atk' | 'jmp' | 'raise', dur: number): void;
+    castPose?(pose: 'atk' | 'cast' | 'jmp' | 'raise', dur: number): void;
 }

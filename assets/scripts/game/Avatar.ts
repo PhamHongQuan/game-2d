@@ -65,7 +65,7 @@ export class Avatar {
     private glowBase = '';
     /** màu viền linh quang tạm, null = màu cảnh giới */
     glowTint: Color | null = null;
-    /** tư thế hành động đang diễn (đè lên khung bước đi): 'atk' chém, 'jmp' nhún nhảy, 'raise' giơ tay lên trời */
+    /** tư thế hành động đang diễn (đè lên khung bước đi): 'atk' chém, 'cast' niệm phù, 'jmp' nhún nhảy, 'raise' giơ tay lên trời */
     private pose: string | null = null;
     private poseT = 0;
     /** nâng thân lên khỏi mặt đất (px) — Tuyệt Kỹ bay lên */
@@ -178,8 +178,8 @@ export class Avatar {
     }
 
     /** diễn tư thế pose trong dur giây (nếu atlas có khung) — dùng cho đòn chém, Tuyệt Kỹ */
-    act(pose: 'atk' | 'jmp' | 'raise', dur: number) {
-        if (!Sprites.has(this.base + '_' + (pose === 'raise' ? pose : pose + '_d'))) return;
+    act(pose: 'atk' | 'cast' | 'jmp' | 'raise', dur: number) {
+        if (!Sprites.has(this.base + '_' + (pose === 'raise' ? pose : pose === 'cast' ? 'atk_d' : pose + '_d'))) return;
         this.pose = pose;
         this.poseT = dur;
         this.applyFrame();
@@ -313,7 +313,9 @@ export class Avatar {
 
     private applyFrame() {
         if (this.poseT > 0 && this.pose) {
-            const suf = this.pose === 'raise' ? 'raise' : this.pose + '_' + 'dulr'[this.dir];
+            let suf = this.pose === 'raise' ? 'raise' : this.pose + '_' + 'dulr'[this.dir];
+            // hướng chưa có hình niệm phù thì dùng hình vung tay
+            if (this.pose === 'cast' && !Sprites.has(this.base + '_' + suf)) suf = 'atk_' + 'dulr'[this.dir];
             const n = this.skin + '_' + suf;
             Sprites.set(this.sprite, Sprites.has(n) ? n : this.base + '_' + suf);
             if (this.glow && this.glow.node.active) Sprites.set(this.glow, this.glowBase + '_glow_' + suf);

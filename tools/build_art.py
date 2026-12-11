@@ -58,8 +58,11 @@ NEW = set()  # khung đã có hình mới
 NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16, 'aura_5': 64,
             'aura_6': 64, 'aura_7_sen': 64, 'aura_7_halo': 48, 'aura_8_tran': 128,
             # hình riêng công pháp (art/CONG_PHAP.md)
-            'fx_kiem_avatar': 128, 'skill_doan_hon_an': 64, 'skill_doan_hon': 96, 'skill_thoi_khong_bang': 48,
+            'fx_kiem_avatar': 128, 'fx_ma_avatar': 128, 'skill_doan_hon_an': 64, 'skill_doan_hon': 96, 'skill_thoi_khong_bang': 48,
             'skill_kiem_vuc': 128, 'skill_loi_tia': 48, 'skill_loi_kiem': 96, 'skill_kiem_ha': 40, 'skill_huyet_an': 48, 'skill_huyet_giot': 12,
+            # hình chiêu Phù Tu: không khai báo thì rơi về 32px, phóng to lên 200px+ sẽ vỡ hạt
+            'skill_hoa_phu': 64, 'skill_bang_phu': 128, 'skill_tho_phu': 96, 'skill_doc_phu': 48,
+            'skill_thai_hu': 128, 'skill_bao_phu': 96, 'fx_phu_avatar': 128,
             # icon công pháp Phù Tu (art/single/icon_*.png)
             'icon_hoa_phu': 48, 'icon_bang_phong_phu': 48, 'icon_loi_phu_dan': 48,
             'icon_tho_phu_tran': 48, 'icon_moc_phu_hoi_xuan': 48, 'icon_ngu_hanh_tuong_sinh': 48,
@@ -443,7 +446,7 @@ PHU_NEW = json.load(open(PHU_REALM_PATH, encoding='utf-8')) if os.path.exists(PH
 PHU_KEYS = (
     [d + str(f) for d in 'dulr' for f in range(4)]
     + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr']
-    + ['raise']
+    + ['raise'] + ['cast_' + d for d in 'dulr']
 )
 if PHU + '_d0' in SPR:
     for k in PHU_KEYS:
@@ -466,7 +469,7 @@ if PHU + '_d0' in SPR:
 MA_KEYS = (
     [d + str(f) for d in 'dulr' for f in range(4)]
     + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr']
-    + ['raise']
+    + ['raise'] + ['cast_' + d for d in 'dulr']
 )
 for MA in ('char_ma_tu', 'char_ma_tu_demon'):
     if MA + '_d0' in NEW:
