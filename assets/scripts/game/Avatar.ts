@@ -5,7 +5,6 @@ import type { Realm } from '../data/Realms';
 import { Sprites } from './Sprites';
 import type { WeaponKind } from './characters/Character';
 
-const SHADOW_COL = new Color(0, 0, 0, 110);
 
 /**
  * Hình nhân vật pixel + ngoại hình theo cảnh giới — dùng chung cho trận đấu và màn xem trước:
@@ -29,7 +28,6 @@ export class Avatar {
     lookFlash = 0;
     private base: string;
     private anim: string[][] | null;
-    private shadow: Node;
     private glow: Sprite | null = null;
     private glowAnim: string[][] | null;
     private backSwords: Node;
@@ -92,9 +90,6 @@ export class Avatar {
         this.skin = name;
         this.glowBase = name;
         this.node = mkNode('Avatar', parent);
-        const sh = Sprites.make(this.node, 'fx_shadow', 48, 48, 0, -24);
-        sh.color = SHADOW_COL;
-        this.shadow = sh.node;
         // pháp tướng nằm sau cùng (sau cả tàn ảnh và kiếm): viền sáng phía sau + thân bán trong suốt
         if (Sprites.has(name + '_glow')) {
             this.giantGlow = Sprites.make(this.node, name + '_glow', 72, 72, 0, 0);
@@ -201,8 +196,6 @@ export class Avatar {
         const up = hover + this.lift; // độ cao của thân: nguyên anh, pháp tướng, quạt kiếm bay theo (Tuyệt Kỹ)
         const idle = moving ? 0 : Math.sin(t * 2) * 0.8;
         this.body.setPosition(0, idle + hover + this.lift);
-        const s = Math.max(0.4, 1 - (hover + this.lift) * 0.025);
-        this.shadow.setScale(s, s, 1);
         // Ma Đế: vòng huyết đao lớn sau lưng, đổi lớp khi quay lưng
         if (this.backOrn && this.backOrn.node.active) {
             const sib = dir === 1 ? this.node.children.length - 1 : Math.max(0, this.body.getSiblingIndex() - 1);

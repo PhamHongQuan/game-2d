@@ -27,7 +27,6 @@ export const SMOKE = FX_SMOKE;
 export const ROCK = FX_ROCK, RUNEBURST = FX_RUNEBURST, CIRCLE = FX_CIRCLE, SPARK = FX_SPARK;
 export const AURA_UP = ['fx_aura_0', 'fx_aura_1', 'fx_aura_2', 'fx_aura_3'];
 export const WALK_FPS = 8;
-export const SHADOW_COL = new Color(0, 0, 0, 110);
 export const CRIT_TINT = new Color(255, 220, 90, 255);
 export const CRIT_TEXT = PAL.gold;
 export const DMG_TEXT_GAP = 0.3;
@@ -57,6 +56,7 @@ export const CARD_BADGE: { [tag: string]: [string, string, Color] } = {
     [NEW_TAG]: ['MỚI', '#ff3d4f', new Color(255, 70, 70, 70)],
     [SWAP_TAG]: ['ĐỔI', '#8a4dff', new Color(160, 100, 255, 70)],
 };
+export const RESUME_DELAY = 0.5; // giây thế giới đứng yên sau khi đóng bảng, để kịp nhìn và chuẩn bị né
 export const RUN_SAVE_EVERY = 3; // giây giữa 2 lần tự lưu ván
 export const KIEP_WAVES = 9; // Cửu Trọng Thiên Kiếp
 export const REACH = 0.78; // vùng tự nhắm mục tiêu = 78% nửa khung nhìn (xem inReach)

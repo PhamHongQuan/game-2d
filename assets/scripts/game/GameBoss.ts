@@ -5,7 +5,7 @@ import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILL_NAME, realmBossIndex } fr
 import { BALANCE } from '../data/Balance';
 import { Audio } from '../core/Audio';
 import type { Enemy } from './Types';
-import { TAU, PLAYER_R, SMOKE, ROCK, StoryId, KIEP_WAVES, KIEP_COL, KIEP_HOT, kiepColor, HEART_COL, VENOM_COL, VORTEX_COL, ASCEND_COL, DOMAIN_COL, HEART_ROT, HEART_GAP, HEART_SKILL, RUNEBURST } from './GameShared';
+import { TAU, PLAYER_R, SMOKE, ROCK, StoryId, KIEP_WAVES, KIEP_COL, KIEP_HOT, kiepColor, HEART_COL, VENOM_COL, VORTEX_COL, ASCEND_COL, DOMAIN_COL, HEART_ROT, HEART_GAP, HEART_SKILL, RUNEBURST, RESUME_DELAY } from './GameShared';
 import type { Game } from './Game';
 
 declare module './Game' {
@@ -692,6 +692,7 @@ export const BossMethods = {
         this.storyPrev = null;
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         this.state = 'play';
+        this.resumeT = RESUME_DELAY;
         Audio.play('pick');
         if (id === 'dokiep') this.startKiep();
         else if (id === 'tamma') { this.enterArena(); this.spawnFinalBoss(); }

@@ -56,7 +56,23 @@ const PART_LIFE_MAX = 0.45;
 const MAX_SPR = 260; // Tuyệt Kỹ mưa kiếm cần nhiều sprite cùng lúc
 
 /** chế độ máy yếu: Game tự bật khi FPS thấp kéo dài, bớt hạt và sprite hiệu ứng */
-export const Perf = { low: false };
+export const Perf = { low: false, hz: 60 };
+
+/** đo tần số quét màn hình bằng requestAnimationFrame, lấy khoảng nhanh nhất để lúc đang nạp không làm sai số */
+export function measureHz() {
+    if (typeof requestAnimationFrame === 'undefined') return;
+    const d: number[] = [];
+    let last = 0;
+    const step = (t: number) => {
+        if (last) d.push(t - last);
+        last = t;
+        if (d.length < 40) { requestAnimationFrame(step); return; }
+        d.sort((a, b) => a - b);
+        const ms = d[Math.floor(d.length * 0.25)];
+        if (ms > 0) Perf.hz = Math.round(1000 / ms);
+    };
+    requestAnimationFrame(step);
+}
 function partMax() { return Perf.low ? 300 : MAX_PARTICLES; }
 function sprMax() { return Perf.low ? 130 : MAX_SPR; }
 

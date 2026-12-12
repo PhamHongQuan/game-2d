@@ -17,7 +17,10 @@ export const BALANCE = {
     spawnStart: 1.1, // giây giữa các đợt sinh quái lúc đầu
     spawnMin: 0.2,
     lifePrice: 150, // giá Hồi Sinh Đan (thêm 1 mạng) mua trước mỗi ván
-    spawnMul: 0.85, // hệ số mật độ quái (sinh thường + thú triều); 0.85 = bớt 15%
+    spawnMul: 0.57, // hệ số mật độ quái (sinh thường + thú triều); 0.57 = 2/3 của mức 0.85 cũ
+    // quái ít đi 1/3 nhưng mỗi con đáng giá hơn: máu, tu vi, tỉ lệ rơi đồ nhân foeQuality; Yêu Vương không đổi
+    foeQuality: 1.5,
+    foeDmg: 1.2, // sát thương quái thường và tinh anh
     spawnRamp: 300, // sau ngần này giây thì nhịp sinh quái đạt tối đa
     groupEvery: 100, // cứ mỗi ngần này giây, mỗi đợt thêm 1 con
     eliteEvery: 50,
@@ -39,7 +42,7 @@ export const BALANCE = {
     tribulationRamp: 240, // hệ số nhân = 1 + ((t - tribulationAt) / tribulationRamp)^2
     // --- vàng ---
     coinChance: 0.035, // tỉ lệ rơi xu lúc đầu
-    coinDecayKills: 2000, // tỉ lệ rơi giảm dần theo số quái đã diệt
+    coinDecayKills: 1333, // tỉ lệ rơi giảm dần theo số quái đã diệt
     // --- tu vi ---
     // --- hiển thị ---
     viewZoom: 1.0, // phóng to thế giới (1.5 = pixel gốc x3, 2 = x4). Chỉ đổi hình, không đổi luật chơi

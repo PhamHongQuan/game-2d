@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label } from 'cc';
+import { Node, Graphics, Color, Label, UITransform } from 'cc';
 import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
@@ -24,6 +24,9 @@ declare module './Game' {
         updateJoystickGfx(): void;
         floatText(x: number, y: number, s: string, color: Color, size: number): void;
         updateTexts(dt: number): void;
+        statCells(): [string, string, boolean][];
+        buildStatHud(): void;
+        updateStatHud(dt: number): void;
     }
 }
 
@@ -81,6 +84,70 @@ export const HudMethods = {
             if (this.state === 'play') this.togglePause();
             this.openCodex();
         }, 17);
+        this.buildStatHud();
+    },
+
+    /** các ô chỉ số trên màn chơi: [tên, giá trị, đang cao hơn chỉ số gốc]. Màn dọc chỉ giữ 6 ô quan trọng */
+    statCells(this: Game): [string, string, boolean][] {
+        const s = this.stats, b = this.char.base;
+        const dmg = s.dmgMult * this.char.damageMult(), guard = 1 - this.char.hurtMult();
+        const pct = (v: number) => Math.round(v * 100) + '%';
+        const all: [string, string, boolean][] = [
+            ['Sát thương', pct(dmg), dmg > b.dmgMult + 0.001],
+            ['Giáp', '' + s.armor, s.armor > b.armor],
+            ['Bạo kích', pct(s.crit), s.crit > b.crit + 0.001],
+            ['Giảm thương', pct(guard), guard > 0.001],
+            ['Hồi chiêu', pct(s.cdMult), s.cdMult < b.cdMult - 0.001],
+            ['Tốc độ', '' + Math.round(s.speed), s.speed > b.speed + 0.5],
+            ['Phạm vi', pct(s.areaMult), s.areaMult > b.areaMult + 0.001],
+            ['Hồi máu', ('' + Math.round(s.regen * 10) / 10).replace('.', ','), s.regen > b.regen + 0.01],
+            ['Số đạn', '+' + s.projBonus, s.projBonus > 0],
+            ['Hút đồ', '' + Math.round(s.pickup), s.pickup > b.pickup + 0.5],
+        ];
+        return this.portrait ? all.slice(0, 6) : all;
+    },
+
+    /** bảng chỉ số luôn hiện ở góc dưới phải, cạnh nút Tuyệt Kỹ. Chạm để thu gọn hoặc mở lại */
+    buildStatHud(this: Game): void {
+        const P = this.portrait, w = this.w, h = this.h;
+        const cells = this.statCells(), rows = Math.ceil(cells.length / 2);
+        const fs = P ? 11 : 13, rowH = P ? 15 : 18, colW = P ? 84 : 128, pad = P ? 6 : 8;
+        const bw = colW * 2 + pad * 3, bh = rows * rowH + pad * 2;
+        // PC: bên trái nút Tuyệt Kỹ, trên nút Đồ Giám. Màn dọc: phía trên nút Tuyệt Kỹ
+        const right = w / 2 - (P ? 14 : 130), bottom = -h / 2 + (P ? 232 : 72);
+        const box = mkNode('StatHud', this.hud, right - bw / 2, bottom + bh / 2, bw, bh);
+        this.statBox = box;
+        const bg = mkGfx('Bg', box);
+        panel(bg, -bw / 2, -bh / 2, bw, bh, 8, rgba(10, 12, 20, 170), rgba(255, 255, 255, 40), 1);
+        this.statLs.length = 0;
+        cells.forEach((c, i) => {
+            const col = i % 2, row = Math.floor(i / 2);
+            const x0 = -bw / 2 + pad + col * (colW + pad), y = bh / 2 - pad - rowH / 2 - row * rowH;
+            mkLabel(box, c[0], fs, PAL.textMute, x0, y, { anchorX: 0, outline: true });
+            this.statLs.push(mkLabel(box, c[1], fs, WHITE, x0 + colW, y, { anchorX: 1, outline: true, bold: true }));
+        });
+        const tab = mkLabel(this.hud, 'Chỉ số', fs, PAL.textMute, right, bottom + 10, { anchorX: 1, outline: true });
+        tab.node.active = false;
+        const toggle = () => { box.active = !box.active; tab.node.active = !box.active; };
+        box.on(Node.EventType.TOUCH_END, toggle, this);
+        tab.node.getComponent(UITransform)!.setContentSize(70, 26);
+        tab.node.on(Node.EventType.TOUCH_END, toggle, this);
+        this.statT = 0;
+    },
+
+    /** cập nhật 4 lần mỗi giây, chỉ đổi chữ khi giá trị đổi để khỏi vẽ lại nhãn mỗi khung */
+    updateStatHud(this: Game, dt: number): void {
+        if (!this.statBox || !this.statBox.active) return;
+        this.statT -= dt;
+        if (this.statT > 0) return;
+        this.statT = 0.25;
+        const cells = this.statCells();
+        for (let i = 0; i < this.statLs.length && i < cells.length; i++) {
+            const l = this.statLs[i];
+            setText(l, cells[i][1]);
+            const c = cells[i][2] ? PAL.jade : WHITE;
+            if (!l.color.equals(c)) l.color = c;
+        }
     },
 
     /** huy hiệu cảnh giới: khung tối viền màu cảnh giới, 5 chấm tầng, tên cảnh giới + tên tầng */
@@ -353,6 +420,7 @@ export const HudMethods = {
             fg.fill();
         }
         this.updateCooldowns();
+        this.updateStatHud(dt);
         this.updateJoystickGfx();
         this.char.drawUltButton(dt);
     },

@@ -5,11 +5,12 @@ import { Sprites } from './Sprites';
 import { Fx } from './Fx';
 import { Audio } from '../core/Audio';
 
-/** tiếng đột phá cảnh giới, dùng chung mọi nhân vật: Kim Đan tới Đại Thừa thêm thiên lôi, Độ Kiếp thay sét bằng thiên quang */
+/** tiếng đột phá cảnh giới, dùng chung mọi nhân vật: chỉ Độ Kiếp có sấm, các cảnh giới khác thêm tiếng thiên quang */
 export function realmSfx(realm: number) {
-    Audio.play('canh_gioi');
-    if (realm >= 2 && realm < 8) Audio.play('canh_gioi_loi');
-    if (realm === 8) Audio.play('canh_gioi_do_kiep');
+    const loi = realm === 8;
+    // tiếng sấm nhỏ hơn hẳn tiếng đột phá, phát cùng lúc thì bị át: hạ tiếng đột phá khi có sấm
+    Audio.play('canh_gioi', loi ? 0.5 : 1);
+    Audio.play(loi ? 'canh_gioi_loi' : 'canh_gioi_do_kiep');
 }
 
 /**

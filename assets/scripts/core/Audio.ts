@@ -46,7 +46,7 @@ const SFX: { [name: string]: [number, number, string?] } = {
     phat_do_hoa: [1.00, 1.00, 'bossdie'],
     // đột phá cảnh giới, chung mọi nhân vật
     canh_gioi: [1.00, 0.50, 'breakthrough'],
-    canh_gioi_loi: [0.80, 0.50, 'lightning'],
+    canh_gioi_loi: [1.00, 0.50, 'lightning'],
     canh_gioi_do_kiep: [1.00, 1.00],
 };
 

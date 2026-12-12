@@ -80,7 +80,6 @@ export function slowEnemy(e: Enemy, mul: number, dur: number) {
     e.slowT = Math.max(e.slowT, dur);
 }
 
-export const PHU_MARK_COL = new Color(255, 215, 106, 255);
 export const PHU_MARK_MAX = 5;
 
 /** gắn Phù Ấn: các chiêu kích nổ sẽ ăn thêm sát thương theo số ấn */
@@ -88,8 +87,6 @@ export function addPhuMark(e: Enemy, g: GameApi, n: number, dur: number) {
     if (!e.phuT || e.phuT <= g.time) e.phuAn = 0;
     e.phuAn = Math.min(PHU_MARK_MAX, (e.phuAn || 0) + n);
     e.phuT = g.time + dur;
-    const seal = Sprites.has('skill_phu_seal') ? 'skill_phu_seal' : 'fx_runes_0';
-    g.fx.spr(seal, e.x, e.y + 6, 26 + 6 * e.phuAn, 0.3, { tint: PHU_MARK_COL, spin: 90 });
 }
 
 export function phuMarks(e: Enemy, g: GameApi): number {

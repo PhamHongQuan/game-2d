@@ -8,7 +8,6 @@ import type { WeaponKind } from './characters/Character';
  */
 
 const SKIN = hex('#f6dcc2');
-const SHADOW = rgba(0, 0, 0, 80);
 
 function poly(g: Graphics, pts: number[]) {
     g.moveTo(pts[0], pts[1]);
@@ -31,9 +30,6 @@ export function makePalette(robe: string, robe2: string, hair: string, accent: s
 export const Art = {
     /** tu sĩ chibi, nhìn sang phải, gốc toạ độ ở giữa thân, chân ở y≈-22 */
     cultivator(g: Graphics, p: CharPalette) {
-        g.fillColor = SHADOW;
-        g.ellipse(0, -24, 15, 5);
-        g.fill();
         // tóc dài phía sau
         g.fillColor = p.hair;
         g.ellipse(-9, 6, 4, 11);
@@ -117,9 +113,6 @@ export const Art = {
 
     /** quái — nhìn sang phải, bán kính r */
     enemy(g: Graphics, shape: string, c1: Color, c2: Color, r: number) {
-        g.fillColor = SHADOW;
-        g.ellipse(0, -r * 0.85, r * 0.9, r * 0.3);
-        g.fill();
         switch (shape) {
             case 'wolf': {
                 g.fillColor = c1;

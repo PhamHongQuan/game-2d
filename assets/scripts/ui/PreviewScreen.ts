@@ -404,7 +404,6 @@ export class PreviewScreen implements GameApi {
 
     makeDummy(parent: Node, x: number, y: number) {
         const node = mkNode('Dummy', parent, x, y);
-        Sprites.make(node, 'fx_shadow', 56, 56, 0, -30).color = new Color(0, 0, 0, 110);
         const body = mkNode('Body', node);
         const sp = Sprites.has('mon_thach') ? Sprites.make(body, 'mon_thach', 72, 72, 0, 6) : null;
         const d = {

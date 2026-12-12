@@ -306,7 +306,6 @@ export class SelectScreen {
         const ny = ph / 2 - (P ? 82 : 88);
         const unlocked = isCharacterUnlocked(ch);
         if (Sprites.has('char_' + ch.id)) {
-            Sprites.make(ov, 'fx_shadow', 40, 40, 0, ny - 32).color = new Color(0, 0, 0, 110);
             const sp = Sprites.make(ov, 'char_' + ch.id, 68, 68, 0, ny - 6);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
         } else {
@@ -574,7 +573,6 @@ export class SelectScreen {
             this.auras.push(aura);
         }
         if (Sprites.has('char_' + c.id)) {
-            Sprites.make(prev, 'fx_shadow', 96, 96, 0, -50).color = new Color(0, 0, 0, 110);
             const sp = Sprites.make(prev, 'char_' + c.id, 128, 128, 0, 14);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
             const anim = Sprites.dirAnim('char_' + c.id);

@@ -23,7 +23,7 @@ import { SKILLS, Skill, getSkillDef, rollDamage, phatDecoys, DECOY_R2 } from './
 import type { PhatDecoy } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
-import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
+import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
 import { BossMethods } from './GameBoss';
 import { DeathMethods } from './GameDeath';
 import { WorldMethods } from './GameWorld';
@@ -205,6 +205,13 @@ export class Game implements GameApi, CharHost {
     /** đo FPS để tự bật chế độ máy yếu */
     perfT = 0;
     perfN = 0;
+    /** bảng chỉ số góc phải màn chơi: nhãn giá trị từng dòng, đếm giờ cập nhật thưa */
+    statLs: Label[] = [];
+    statT = 0;
+    statBox: Node | null = null;
+    /** đếm ngược trước khi chơi tiếp sau tạm dừng, lên cấp, thông báo */
+    resumeT = 0;
+    resumeL: Label | null = null;
     bossSpawns = 0;
     /** hàng đợi cảnh giới Yêu Vương sẽ xuất hiện: mỗi cảnh giới một con, ra ở cấp Đại Viên Mãn */
     bossQueue: number[] = [];
@@ -407,6 +414,7 @@ export class Game implements GameApi, CharHost {
         }
         if (this.storyPrev) this.storyPrev.update(realDt);
         if (this.state !== 'play') return;
+        if (this.resumeT > 0) { this.updateResume(realDt); return; }
 
         this.time += dt;
         if (this.time >= this.cpNext && !this.dev) {
@@ -467,16 +475,18 @@ export class Game implements GameApi, CharHost {
         }
     }
 
-    /** FPS trung bình dưới 40 suốt 3 giây chơi: bật chế độ máy yếu và khoá 30 FPS cho đều nhịp */
+    /**
+     * Mỗi 3 giây chơi: FPS dưới 40 thì bật chế độ máy yếu, bớt hiệu ứng.
+     * Màn tần số quét cao mà máy không theo kịp thì khoá nửa tần số quét, ví dụ 144 Hz còn 72, để khung hình đều thay vì giật.
+     */
     checkPerf(rawDt: number) {
-        if (Perf.low || rawDt > 0.25) return; // khựng do chuyển tab, không tính
+        if (rawDt > 0.25) return; // khựng do chuyển tab, không tính
         this.perfT += rawDt;
         this.perfN++;
         if (this.perfT < 3) return;
-        if (this.perfN / this.perfT < 40) {
-            Perf.low = true;
-            ccGame.frameRate = 30;
-        }
+        const fps = this.perfN / this.perfT, hz = Perf.hz;
+        if (fps < 40) Perf.low = true;
+        if (Number(ccGame.frameRate) > hz && hz > 75 && fps < hz * 0.85) ccGame.frameRate = Math.max(60, Math.round(hz / 2));
         this.perfT = 0;
         this.perfN = 0;
     }
@@ -845,7 +855,6 @@ export class Game implements GameApi, CharHost {
         rg.circle(0, 0, rr); rg.stroke();
         if (def.sprite && Sprites.has(def.sprite)) {
             const s = def.size || def.radius * 3;
-            Sprites.make(node, 'fx_shadow', s * 0.7, s * 0.7, 0, -s * 0.36).color = SHADOW_COL;
             const body = mkNode('Body', node);
             const sp = Sprites.make(body, def.sprite, s, s, 0, s * 0.1);
             const flash = mkNode('Flash', node);
@@ -894,14 +903,15 @@ export class Game implements GameApi, CharHost {
         if (boss) hp = def.bossKind === 'heart'
             ? def.hp * BALANCE.finalBossHp * (1 + t / 900) * (1 + this.bossKills * 0.25)
             : def.hp * BALANCE.bossHpMult * (1 + this.bossKills * 0.9) * (1 + t / 600);
+        if (!boss) hp *= B.foeQuality;
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai thêm 10% máu mỗi bậc
         const e: Enemy = {
             id: this.enemyId++, def, node: parts.node, body: parts.body, flash: parts.flash, ring: parts.ring, bar: parts.bar, sprite: parts.sprite, tint,
             x, y, kx: 0, ky: 0, dir: 0, face: x < this.px ? 1 : -1, faceT: 0, animT: Math.random(),
-            hp, maxHp: hp, dmg: def.dmg * dmgScale * (elite ? 1.5 : 1),
+            hp, maxHp: hp, dmg: def.dmg * dmgScale * (elite ? 1.5 : 1) * (boss ? 1 : B.foeDmg),
             speed: def.speed * (elite ? 0.9 : 1) * (0.92 + Math.random() * 0.16),
             radius: def.radius * sc,
-            xp: Math.ceil(def.xp * (1 + t / B.xpTimeScale)) * (elite ? 10 : 1),
+            xp: Math.ceil(def.xp * (1 + t / B.xpTimeScale) * (boss ? 1 : B.foeQuality)) * (elite ? 10 : 1),
             alive: true, elite, boss,
             flashT: 0, slowT: 0, slowMul: 1, atkT: 0,
             shootT: 1 + Math.random() * 2, dashT: 0, dashCd: 3, dashX: 0, dashY: 0,
@@ -1191,10 +1201,11 @@ export class Game implements GameApi, CharHost {
         } else {
             const r = Math.random();
             // xu rơi thưa dần khi đã giết nhiều (tránh lạm phát vàng ở ván dài)
-            const coinChance = BALANCE.coinChance / (1 + this.kills / BALANCE.coinDecayKills);
+            const Q = BALANCE.foeQuality;
+            const coinChance = BALANCE.coinChance * Q / (1 + this.kills / BALANCE.coinDecayKills);
             if (r < coinChance) this.spawnPickup('gold', coin, e.x + 8, e.y);
-            else if (r < coinChance + 0.006) this.spawnPickup('heal', 0, e.x + 8, e.y);
-            else if (r < coinChance + 0.0065) this.spawnPickup('magnet', 0, e.x + 8, e.y);
+            else if (r < coinChance + 0.006 * Q) this.spawnPickup('heal', 0, e.x + 8, e.y);
+            else if (r < coinChance + 0.0065 * Q) this.spawnPickup('magnet', 0, e.x + 8, e.y);
         }
     }
 

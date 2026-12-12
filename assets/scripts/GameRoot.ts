@@ -1,10 +1,11 @@
-import { _decorator, Component, UITransform, view, ResolutionPolicy } from 'cc';
+import { _decorator, Component, UITransform, view, ResolutionPolicy, game } from 'cc';
 import { Save, weekIndex } from './core/Save';
 import { Net } from './core/Net';
 import { Game } from './game/Game';
 import type { ExitAction } from './game/Game';
 import { SelectScreen } from './ui/SelectScreen';
 import { Sprites } from './game/Sprites';
+import { measureHz } from './game/Fx';
 import { Audio } from './core/Audio';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { createCharacter } from './data/Characters';
@@ -26,6 +27,9 @@ export class GameRoot extends Component {
     private h = 720;
 
     start() {
+        // mặc định engine chặn 60 FPS; đặt trần thật cao để requestAnimationFrame chạy theo tần số quét của màn hình
+        game.frameRate = 1000;
+        measureHz();
         const ui = this.node.getComponent(UITransform);
         // màn hình dọc: project thiết kế 1280 ngang nên engine thu cả khung xuống còn ~30% -> đặt kích thước logic bằng màn hình thật
         const portraitNow = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;

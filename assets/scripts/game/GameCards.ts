@@ -3,7 +3,7 @@ import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeigh
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
-import { MAX_ACTIVE, MAX_PASSIVE, Choice, NEW_TAG, SWAP_TAG, CARD_BADGE } from './GameShared';
+import { MAX_ACTIVE, MAX_PASSIVE, Choice, NEW_TAG, SWAP_TAG, CARD_BADGE, RESUME_DELAY } from './GameShared';
 import type { Game } from './Game';
 
 declare module './Game' {
@@ -318,6 +318,8 @@ export const CardMethods = {
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         this.state = 'play';
         this.levelUpDelay = 0.15;
+        // còn bảng lên cấp kế tiếp thì mở ngay, chỉ chờ sau bảng cuối
+        this.resumeT = this.pendingLevels > 0 ? 0 : RESUME_DELAY;
         this.refreshSkillBar();
         Audio.play('pick');
         this.saveRun();
@@ -355,6 +357,8 @@ export const CardMethods = {
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         this.state = 'play';
         this.levelUpDelay = 0.15;
+        // còn bảng lên cấp kế tiếp thì mở ngay, chỉ chờ sau bảng cuối
+        this.resumeT = this.pendingLevels > 0 ? 0 : RESUME_DELAY;
         this.refreshSkillBar();
         this.saveRun();
     },

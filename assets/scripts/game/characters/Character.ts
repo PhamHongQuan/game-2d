@@ -227,6 +227,11 @@ export abstract class Character {
     /** câu tiến độ trong bảng thông báo, phần trước "để lên tầng…" */
     protected tierNeed(_nxt: number): string { return ''; }
 
+    /** tên tầng hiện tại cho bảng chỉ số, rỗng khi chưa có tầng */
+    tierBadge(): string {
+        return this.tierStyle && this.tier > 0 ? this.tierStyle.none + ' tầng ' + this.tier + ' ' + this.tierName(this.tier) : '';
+    }
+
     protected tierName(t: number): string {
         const x = this.tierTrack ? this.tierTrack.tiers[t - 1] : undefined;
         return x ? x.name : this.tierStyle!.none;
