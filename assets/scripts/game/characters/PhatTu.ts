@@ -1,12 +1,12 @@
-import { Color, Graphics, Node } from 'cc';
-import { TAU, mkGfx, mkNode, hex, WHITE } from '../../core/UI';
+import { Color, Graphics, Node, Sprite } from 'cc';
+import { TAU, mkGfx, mkNode, hex, WHITE, rgba } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { PHAT_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
 import { Sprites } from '../Sprites';
 import { PHAT, phatDecoys, phatReset, phatWave, isDinh, drawBell, PHAT_GOLD, PHAT_BRONZE, PHAT_LIGHT } from '../Skills';
-import { Character, HeroStory, ULT_GOLD } from './Character';
+import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
 import type { CharHost, UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 const DARK = hex('#1a1208');
@@ -85,6 +85,7 @@ export class PhatTu extends Character {
 
     protected readonly tierStyle: TierStyle = { at: PP_AT, col: ULT_GOLD, edge: hex('#ffd76a'), soft: SOFT, none: 'Phật Pháp', saveKey: 'phatPhap' };
 
+    protected readonly cineSfx = '';
     private cast: UltCast | null = null;
     private kimThan = 0;
     private kimT = 0;
@@ -227,7 +228,9 @@ export class PhatTu extends Character {
         return super.storyText()!;
     }
 
-    storyPreviewHeight(_portrait: boolean): number { return 0; }
+    makeStoryPreview(box: Node, w: number, h: number): StoryPreview {
+        return new PhatPreview(box, this.tier, this.g.realm, w, h);
+    }
 
     protected tierNeed(nxt: number): string {
         return 'Đã dùng sóng chuông hạ ' + this.tierPts + ' yêu thú. Hạ đủ ' + nxt;
@@ -254,11 +257,11 @@ export class PhatTu extends Character {
         const bell = mkNode('KimChung', G.playerNode);
         if (Sprites.has('skill_dai_chuong')) {
             // quầng vàng phía sau, thân chuông trong suốt để thấy người ngồi bên trong
-            Sprites.make(bell, 'skill_dai_chuong', 176, 176, 0, 20).color = new Color(255, 220, 120, 70);
-            Sprites.make(bell, 'skill_dai_chuong', 160, 160, 0, 20).color = new Color(255, 245, 210, 105);
+            Sprites.make(bell, 'skill_dai_chuong', 176, 176, 0, 20).color = new Color(255, 220, 120, 40);
+            Sprites.make(bell, 'skill_dai_chuong', 160, 160, 0, 20).color = new Color(255, 245, 210, 65);
         } else {
             const b = mkGfx('Bell', bell);
-            drawBell(b, 0, 20, 62, new Color(255, 215, 106, 110));
+            drawBell(b, 0, 20, 62, new Color(255, 215, 106, 70));
             b.lineWidth = 3;
             b.strokeColor = new Color(255, 242, 184, 200);
             b.moveTo(-50, -17); b.lineTo(50, -17); b.stroke();
@@ -359,5 +362,141 @@ export class PhatTu extends Character {
         if (U.bell.isValid) U.bell.destroy();
         this.closeCine(U);
         this.cast = null;
+    }
+}
+
+/** khung tầng Phật Pháp: quét trượng tích Âm, đủ Âm thì chuông ngân, sóng đẩy lùi và Định quái */
+class PhatPreview implements StoryPreview {
+    private T = 0;
+    private player: Sprite;
+    private idle: string;
+    private atk: string;
+    private ex: number[] = [];
+    private foes: Sprite[] = [];
+    private knock = [0, 0, 0];
+    private dinh = [0, 0, 0];
+    private flash = [0, 0, 0];
+    private g: Graphics;
+    private am = 0;
+    private lastHit = -1;
+    private ringT = -1;
+    private c = new Color();
+    private readonly px: number;
+    private readonly y0 = -10;
+    private readonly need: number;
+    private readonly waves: number;
+    private slash: Sprite | null = null;
+    private slashF: string[] | null;
+    private bell: Sprite | null = null;
+    private beads: Sprite[] = [];
+
+    constructor(parent: Node, private tier: number, realm: number, w: number, h: number) {
+        const b = previewBase(parent, 'phat_tu', realm, w, h, rgba(20, 14, 6, 235), ULT_GOLD);
+        this.px = b.px; this.idle = b.idle; this.atk = b.atk;
+        this.g = mkGfx('PhatFx', parent);
+        this.player = Sprites.make(parent, this.idle, 64, 64, this.px, this.y0);
+        const x0 = this.px + Math.max(90, w * 0.16);
+        previewFoes(parent, x0, Math.min(w / 2 - 50 - x0, 150), this.y0 - 4, this.ex, this.foes);
+        this.need = tier >= 5 ? 3 : tier >= 2 ? 4 : 5;
+        this.waves = tier >= 5 ? 3 : tier >= 3 ? 2 : 1;
+        this.slashF = Sprites.strip('fx_thien_truong');
+        if (this.slashF) {
+            this.slash = Sprites.make(parent, this.slashF[0], 84, 84, this.px + 34, this.y0);
+            this.slash.node.angle = 180;
+            this.slash.node.active = false;
+        }
+        if (Sprites.has('skill_chuong')) {
+            this.bell = Sprites.make(parent, 'skill_chuong', 40, 40, this.px, this.y0 + 62);
+            this.bell.node.active = false;
+        }
+        if (Sprites.has('proj_trang_hat')) for (let i = 0; i < this.need; i++) {
+            this.beads.push(Sprites.make(parent, 'proj_trang_hat', 12, 12, this.px + (i - (this.need - 1) / 2) * 13, this.y0 + 40));
+        }
+    }
+
+    update(dt: number) {
+        if (!this.player.isValid) return;
+        this.T += dt;
+        const period = 0.5, cyc = Math.floor(this.T / period), tc = this.T - cyc * period;
+        const ringing = this.ringT >= 0;
+        Sprites.set(this.player, !ringing && tc < 0.2 ? this.atk : this.idle);
+        if (!ringing && tc >= 0.1 && this.lastHit !== cyc) {
+            this.lastHit = cyc;
+            this.flash[0] = 0.18;
+            if (++this.am >= this.need) { this.am = 0; this.ringT = 0; }
+        }
+        const gap = 0.28, ringLen = 0.7 + gap * (this.waves - 1);
+        if (ringing) {
+            const prev = this.ringT;
+            this.ringT += dt;
+            for (let j = 0; j < this.waves; j++) {
+                const at = j * gap + 0.15;
+                if (prev >= at || this.ringT < at) continue;
+                const big = this.tier >= 5 && j === this.waves - 1;
+                for (let i = 0; i < 3; i++) {
+                    this.knock[i] = Math.min(60, this.knock[i] + (big ? 30 : 20));
+                    this.dinh[i] = this.tier >= 4 ? 1.6 : 1.0;
+                    this.flash[i] = 0.2;
+                }
+            }
+            if (this.ringT > ringLen + 0.5) this.ringT = -1;
+        }
+        for (let i = 0; i < 3; i++) {
+            if (this.flash[i] > 0) this.flash[i] -= dt;
+            if (this.dinh[i] > 0) this.dinh[i] -= dt;
+            else this.knock[i] = Math.max(0, this.knock[i] - dt * 40);
+            this.foes[i].node.setPosition(this.ex[i] + this.knock[i], this.y0 - 4);
+            const f = this.flash[i] > 0;
+            if (this.dinh[i] > 0) this.c.set(255, 225, 130, 255);
+            else this.c.set(255, f ? 150 : 255, f ? 150 : 255, 255);
+            this.foes[i].color = this.c;
+        }
+        const g = this.g;
+        g.clear();
+        // vệt trượng quét về phía quái
+        const swing = !ringing && tc < 0.2;
+        if (this.slash && this.slashF) {
+            this.slash.node.active = swing;
+            if (swing) Sprites.set(this.slash, this.slashF[Math.min(this.slashF.length - 1, Math.floor(tc / 0.2 * this.slashF.length))]);
+        } else if (swing) {
+            const k = tc / 0.2;
+            g.lineWidth = 4;
+            g.strokeColor = rgba(255, 215, 106, Math.round(220 * (1 - k)));
+            g.arc(this.px + 18, this.y0, 34, 1.1 - k * 2.2, 1.1 - k * 2.2 + 1.2, true);
+            g.stroke();
+        }
+        // hạt Âm trên đầu, đủ thì chuông ngân
+        for (let i = 0; i < this.beads.length; i++) {
+            const on = i < this.am || ringing;
+            this.beads[i].color = on ? WHITE : this.c.set(110, 90, 60, 200);
+        }
+        for (let i = 0; !this.beads.length && i < this.need; i++) {
+            const x = this.px + (i - (this.need - 1) / 2) * 11, on = i < this.am || ringing;
+            g.fillColor = on ? rgba(255, 215, 106, 235) : rgba(120, 90, 40, 160);
+            g.circle(x, this.y0 + 46, 3.5);
+            g.fill();
+        }
+        if (this.bell) {
+            this.bell.node.active = ringing;
+            if (ringing) {
+                const k0 = Math.min(1, this.ringT / 0.15);
+                this.bell.node.angle = 12 * Math.sin(this.ringT * 22) * (1 - Math.min(1, this.ringT / 0.9));
+                this.bell.node.setScale(0.6 + 0.4 * k0, 0.6 + 0.4 * k0, 1);
+            }
+        }
+        if (ringing) {
+            const k0 = Math.min(1, this.ringT / 0.15);
+            if (!this.bell) drawBell(g, this.px, this.y0 + 58, 20 + 4 * Math.sin(this.ringT * 40) * (1 - k0 * 0.5), rgba(255, 215, 106, 230));
+            for (let j = 0; j < this.waves; j++) {
+                const k = (this.ringT - j * gap) / 0.7;
+                if (k < 0 || k > 1) continue;
+                const big = this.tier >= 5 && j === this.waves - 1;
+                const r = 20 + k * (this.tier >= 2 ? 230 : 200);
+                g.lineWidth = big ? 6 : 3;
+                g.strokeColor = rgba(255, big ? 240 : 215, big ? 180 : 106, Math.round(220 * (1 - k)));
+                g.ellipse(this.px, this.y0, r, r * 0.45);
+                g.stroke();
+            }
+        }
     }
 }

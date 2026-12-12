@@ -163,30 +163,39 @@ export const HudMethods = {
         if (this.tipNode) { this.tipNode.destroy(); this.tipNode = null; }
     },
 
-    /** khung chi tiết chiêu: tên, bậc, mô tả cấp hiện tại và cấp tiếp theo */
+    /** khung chi tiết chiêu: tên, loại, mô tả từng cấp; cấp đang có được tô nổi */
     showSkillTip(this: Game, s: Skill): void {
-        const W = 340, PAD = 16, GAP = 6;
-        const d = s.def, c = hex(d.color), lv = s.level, max = lv >= d.maxLevel;
+        const W = this.portrait ? Math.min(380, this.w - 32) : 380, PAD = 16, GAP = 7, TAG = 46;
+        const d = s.def, c = hex(d.color), lv = s.level;
         const n = mkNode('SkillTip', this.hud, -this.w / 2 + 16, -this.h / 2 + 110);
         this.tipNode = n;
         const bg = mkGfx('Bg', n); // vẽ trước để nằm dưới chữ
-        const rows: [string, number, Color, boolean][] = [
-            [d.name, 20, c, true],
-            ['Chiêu ' + (d.kind === 'active' ? 'chủ động' : 'bị động') + ', cấp ' + lv + '/' + d.maxLevel, 13, hex(d.kind === 'active' ? '#9fd8ff' : '#b9e6a0'), true],
-            ['HIỆN TẠI', 12, PAL.textMute, true],
-            [d.desc[lv - 1] || '', 15, WHITE, false],
-        ];
-        if (max) rows.push(['Đã đạt cấp tối đa', 13, PAL.gold, true]);
-        else rows.push(['CẤP TIẾP THEO', 12, PAL.textMute, true], [d.desc[lv] || '', 15, PAL.text, false]);
-        let cursor = 0;
-        for (const [text, size, col, bold] of rows) {
-            const l = mkLabel(n, text, size, col, PAD, -cursor, { anchorX: 0, anchorY: 1, bold, outline: bold, width: W - 2 * PAD });
-            cursor += labelHeight(l) + GAP;
+        let cursor = 0, curTop = 0, curBot = 0;
+        const add = (text: string, size: number, col: Color, bold: boolean, x: number, w: number) =>
+            labelHeight(mkLabel(n, text, size, col, x, -cursor, { anchorX: 0, anchorY: 1, bold, outline: bold, width: w }));
+        cursor += add(d.name, 20, c, true, PAD, W - 2 * PAD) + GAP - 2;
+        const kind = d.kind === 'active' ? 'Chủ động' : 'Bị động';
+        cursor += add(kind + ', đang cấp ' + lv + '/' + d.maxLevel, 13, hex(d.kind === 'active' ? '#9fd8ff' : '#b9e6a0'), true, PAD, W - 2 * PAD) + GAP + 6;
+        for (let i = 0; i < d.maxLevel; i++) {
+            const k = i + 1, cur = k === lv, col = cur ? WHITE : k < lv ? PAL.text : PAL.textMute;
+            add('Cấp ' + k, 13, cur ? c : col, true, PAD + 4, TAG);
+            const hgt = Math.max(16, add(d.desc[i] || '', 14, col, cur, PAD + 4 + TAG, W - 2 * PAD - 8 - TAG));
+            if (cur) { curTop = cursor - 5; curBot = cursor + hgt + 5; }
+            cursor += hgt + GAP;
         }
         const H = cursor + 2 * PAD - GAP;
         // đẩy các dòng chữ xuống để khớp khung (chữ tính từ mép trên)
         for (const ch of n.children) if (ch !== bg.node) ch.setPosition(ch.position.x, ch.position.y + H - PAD);
         panel(bg, 0, 0, W, H, 12, PAL.panelDeep, c, 2);
+        if (curBot > curTop) {
+            const y = H - PAD - curBot, hh = curBot - curTop;
+            bg.fillColor = rgba(c.r, c.g, c.b, 45);
+            bg.roundRect(PAD - 4, y, W - 2 * PAD + 8, hh, 6);
+            bg.fill();
+            bg.fillColor = c;
+            bg.roundRect(PAD - 4, y, 3, hh, 1.5);
+            bg.fill();
+        }
     },
 
     refreshSkillBar(this: Game): void {

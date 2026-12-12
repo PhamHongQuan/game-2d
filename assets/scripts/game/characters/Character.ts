@@ -378,6 +378,9 @@ export abstract class Character {
     private playerLayerIdx = 0;
     private cineTmp = new Color();
 
+    /** tiếng mở cảnh Tuyệt Kỹ, nhân vật có tiếng riêng thì để rỗng */
+    protected readonly cineSfx: string = 'breakthrough';
+
     /** dựng lớp tối dưới HUD và chữ tên chiêu, chữ ẩn chờ lớp con bật; quay nhân vật ra màn hình */
     protected openCine(name: string, titleP: number, titlePC: number, subText: string, subCol: Color, subP = 14, subPC = 19, gapP = 32, gapPC = 48): UltCine {
         const G = this.g, P = G.portrait;
@@ -390,7 +393,7 @@ export abstract class Character {
         this.playerLayerIdx = G.playerLayer.getSiblingIndex();
         G.playerDir = 0;
         G.clearForCinematic();
-        Audio.play('breakthrough');
+        if (this.cineSfx) Audio.play(this.cineSfx);
         return { t: 0, g, title, sub };
     }
 

@@ -32,18 +32,18 @@ const SFX: { [name: string]: [number, number, string?] } = {
     orb: [0.15, 0.15], // Fireball — âm hồn bắn
     gameover: [1.00, 1.00], // GameOver
     // Phật Tu (art/SOUNDS.md): chưa có file thì phát tiếng cũ ở cột 3
-    phat_truong: [0.50, 0.06, 'slash'],
-    phat_chuong: [0.60, 0.15, 'magnet'],
-    phat_chan: [0.70, 0.30, 'thunder'],
-    phat_su_tu: [0.80, 0.50, 'thunder'],
-    phat_mo: [0.50, 0.10, 'hit'],
-    phat_hat: [0.50, 0.15, 'impact'],
-    phat_thu: [0.80, 0.20, 'impact'],
-    phat_xu: [0.40, 0.10, 'shoot'],
-    phat_chu: [0.60, 1.00, 'heal'],
-    phat_chuong_roi: [0.90, 0.50, 'impact'],
-    phat_dai_chuong: [0.80, 0.20, 'magnet'],
-    phat_do_hoa: [0.80, 1.00, 'bossdie'],
+    phat_truong: [0.90, 0.06, 'slash'],
+    phat_chuong: [1.00, 0.15, 'magnet'],
+    phat_chan: [1.00, 0.30, 'thunder'],
+    phat_su_tu: [1.00, 0.50, 'thunder'],
+    phat_mo: [0.60, 0.10, 'hit'],
+    phat_hat: [1.00, 0.15, 'impact'],
+    phat_thu: [1.00, 0.20, 'impact'],
+    phat_xu: [0.50, 0.10, 'shoot'],
+    phat_chu: [0.70, 1.00, 'heal'],
+    phat_chuong_roi: [1.00, 0.50, 'impact'],
+    phat_dai_chuong: [0.80, 0.90, 'magnet'],
+    phat_do_hoa: [1.00, 1.00, 'bossdie'],
 };
 
 const MUSIC_VOL = 0.45;
