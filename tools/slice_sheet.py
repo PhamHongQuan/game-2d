@@ -146,9 +146,12 @@ base = [v for k, v in items.items() if k[0] in 'dulr' and k[1:].isdigit()] or [c
 S = max(i.height for i in base) + 4
 
 
-def place(img):
+def place(img, shrink=False):
     """cỡ ô theo khung đi bộ, luôn giữ cỡ người: tư thế to hơn ô (kiếm giơ cao, đâm ngang)
-    thì cắt phần kiếm thò ra ngoài ô thay vì thu nhỏ cả người"""
+    thì cắt phần kiếm thò ra ngoài ô thay vì thu nhỏ cả người.
+    shrink: tư thế nhảy co chân cao hơn ô thì thu nhỏ cho vừa, cắt đáy sẽ mất đỉnh đầu"""
+    if shrink and img.height > S:
+        img = img.resize((max(1, round(img.width * S / img.height)), S), Image.LANCZOS)
     x0 = int(head_cx(img) - S / 2)  # cửa sổ S x S: đầu ở giữa, chân chạm đáy
     win = img.crop((x0, img.height - S, x0 + S, img.height))  # crop ngoài biên tự đệm trong suốt
     out = Image.new('RGBA', (S, S), (0, 0, 0, 0))
@@ -180,5 +183,5 @@ elif walk:
     print('-> %s (thay hướng %s)' % (os.path.relpath(p, ROOT), ' '.join(walk)))
 for k in poses:
     p = os.path.join(ROOT, 'art', 'single', '%s_%s.png' % (name, k))
-    place(items[k]).save(p)
+    place(items[k], k.startswith('jmp')).save(p)
     print('->', os.path.relpath(p, ROOT))

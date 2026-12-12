@@ -5,6 +5,8 @@ import { Sprites } from './Sprites';
 /** tuỳ chọn cho hiệu ứng sprite pixel */
 export interface SprOpts {
     rot?: number; // góc (độ)
+    alpha?: number; // độ đục tối đa 0..1, mặc định 1
+    flip?: boolean; // lật ngang: hình vẽ nhìn sang phải mà bắn sang trái thì không bị lộn ngược
     spin?: number; // độ / giây
     s1?: number; // hệ số phóng cuối đời (mặc định 1)
     vx?: number; vy?: number;
@@ -29,7 +31,7 @@ export const FLAT = 0.42;
 interface SprFx {
     ground: boolean;
     sp: Sprite; frames: string[]; x: number; y: number; size: number;
-    t: number; life: number; rot: number; spin: number; s1: number;
+    t: number; life: number; rot: number; spin: number; s1: number; fx: number; al: number;
     vx: number; vy: number; r: number; g: number; b: number;
     fadeIn: number; fadeOut: number; loop: boolean; fps: number; fi: number; dim: number;
 }
@@ -186,7 +188,7 @@ export class Fx {
         const c = o && o.tint;
         this.sprs.push({
             ground, sp, frames: fr, x, y, size, t: 0, life,
-            rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1,
+            rot: o && o.rot || 0, spin: o && o.spin || 0, s1: o && o.s1 !== undefined ? o.s1 : 1, fx: o && o.flip ? -1 : 1, al: o && o.alpha !== undefined ? o.alpha : 1,
             vx: o && o.vx || 0, vy: o && o.vy || 0,
             r: c ? c.r : 255, g: c ? c.g : 255, b: c ? c.b : 255,
             fadeIn: o && o.fadeIn || 0, fadeOut: o && o.fadeOut || 0.4, loop: !!(o && o.loop), fps: o && o.fps || 12, fi: -1, dim: this.dim,
@@ -204,11 +206,11 @@ export class Fx {
         const sc = 1 + (f.s1 - 1) * k;
         const node = f.sp.node;
         node.setPosition(f.x, f.ground ? f.y / FLAT : f.y); // lớp đất bị nén dọc: bù lại để đứng đúng toạ độ thế giới
-        node.setScale(sc, sc, 1);
+        node.setScale(sc * f.fx, sc, 1);
         node.angle = f.rot + f.spin * f.t;
         let a = k > 1 - f.fadeOut ? (1 - k) / f.fadeOut : 1;
         if (f.fadeIn > 0 && k < f.fadeIn) a = Math.min(a, k / f.fadeIn);
-        this.tmp.set(f.r, f.g, f.b, 255 * f.dim * Math.max(0, Math.min(1, a)));
+        this.tmp.set(f.r, f.g, f.b, 255 * f.dim * f.al * Math.max(0, Math.min(1, a)));
         f.sp.color = this.tmp;
     }
 

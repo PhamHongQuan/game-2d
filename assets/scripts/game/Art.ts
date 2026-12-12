@@ -1,5 +1,6 @@
 import { Graphics, Color } from 'cc';
 import { hex, rgba } from '../core/UI';
+import type { WeaponKind } from './characters/Character';
 
 /**
  * Hình vẽ tạm bằng code (placeholder). Sau này sẽ thay bằng sprite từ asset free:
@@ -20,10 +21,10 @@ export interface CharPalette {
     robe2: Color;
     hair: Color;
     accent: Color;
-    weapon: 'sword' | 'talisman';
+    weapon: WeaponKind;
 }
 
-export function makePalette(robe: string, robe2: string, hair: string, accent: string, weapon: 'sword' | 'talisman'): CharPalette {
+export function makePalette(robe: string, robe2: string, hair: string, accent: string, weapon: WeaponKind): CharPalette {
     return { robe: hex(robe), robe2: hex(robe2), hair: hex(hair), accent: hex(accent), weapon };
 }
 
@@ -48,6 +49,16 @@ export const Art = {
             g.stroke();
             g.strokeColor = p.accent;
             g.moveTo(-13, 21); g.lineTo(-5, 27);
+            g.stroke();
+        } else if (p.weapon === 'staff') {
+            // tích trượng dựng bên phải, đầu có vòng khuyên
+            g.lineWidth = 2.5;
+            g.strokeColor = hex('#b08830');
+            g.moveTo(16, -24); g.lineTo(16, 30);
+            g.stroke();
+            g.strokeColor = p.accent;
+            g.lineWidth = 2;
+            g.ellipse(16, 34, 5, 6);
             g.stroke();
         } else {
             // lá bùa bay sau lưng

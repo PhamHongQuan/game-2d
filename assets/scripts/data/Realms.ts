@@ -6,10 +6,10 @@ export interface Realm {
 }
 
 /** hệ hình ảnh aura / đột phá; Kiếm Tu dùng bộ gốc aura_ / breakthrough_ */
-export type AuraStyle = 'kiem' | 'phu' | 'ma';
+export type AuraStyle = 'kiem' | 'phu' | 'ma' | 'phat';
 
 export function auraStyleOf(charId: string): AuraStyle {
-    return charId === 'phu_tu' ? 'phu' : charId === 'ma_tu' ? 'ma' : 'kiem';
+    return charId === 'phu_tu' ? 'phu' : charId === 'ma_tu' ? 'ma' : charId === 'phat_tu' ? 'phat' : 'kiem';
 }
 
 /**
@@ -52,6 +52,19 @@ export const MA_REALMS: Realm[] = [
     { name: 'Hợp Thể', c1: '#e0392e', c2: '#ffd0a0', desc: 'Ma Tôn: vạn ma quy phục' },
     { name: 'Đại Thừa', c1: '#ff4a4a', c2: '#ffe0a0', desc: 'Ma Đế: nuốt cả linh khí trời đất' },
     { name: 'Độ Kiếp', c1: '#d8483a', c2: '#c8a0f0', desc: 'Ma Thần: qua kiếp thành thần, vạn giới run sợ' },
+];
+
+/** Cảnh giới của Phật Tu: cùng 9 bậc chuẩn, quả vị nhà Phật ghi trong mô tả */
+export const PHAT_REALMS: Realm[] = [
+    { name: 'Luyện Khí', c1: '#ffe9b0', c2: '#fff8e0', desc: 'Sơ Phát Tâm: mới quy y, học giữ giới' },
+    { name: 'Trúc Cơ', c1: '#ffd27a', c2: '#fff0c8', desc: 'Trì Giới: thân tâm thanh tịnh' },
+    { name: 'Kim Đan', c1: '#ffbf4a', c2: '#ffe6b0', desc: 'Nhập Định: tâm lặng như mặt hồ' },
+    { name: 'Nguyên Anh', c1: '#ff9a5a', c2: '#ffd8b8', desc: 'Kim Thân: thân cứng như đồng' },
+    { name: 'Hóa Thần', c1: '#e8a33c', c2: '#fff2b8', desc: 'Khai Tuệ: thấy rõ gốc rễ yêu tà' },
+    { name: 'Luyện Hư', c1: '#ffb0c8', c2: '#ffe8f0', desc: 'Liên Hoa: sen nở dưới mỗi bước chân' },
+    { name: 'Hợp Thể', c1: '#ffd76a', c2: '#ffffff', desc: 'La Hán: dứt hết phiền não' },
+    { name: 'Đại Thừa', c1: '#fff2b8', c2: '#ffcf4a', desc: 'Bồ Tát: nguyện độ chúng sinh' },
+    { name: 'Độ Kiếp', c1: '#fff2b8', c2: '#a8d8ff', desc: 'Thành Phật: qua kiếp, chứng quả' },
 ];
 
 export const STAGES = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đỉnh Phong', 'Đại Viên Mãn'];

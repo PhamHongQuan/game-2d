@@ -90,7 +90,21 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'aura_ma_0': 64, 'aura_ma_1': 64, 'aura_ma_2': 24, 'aura_ma_3': 24,
             'aura_ma_4': 32, 'aura_ma_5': 64, 'aura_ma_6': 64,
             'aura_ma_7_sen': 64, 'aura_ma_7_halo': 48,
-            'breakthrough_phu': 128, 'breakthrough_ma': 128}
+            'breakthrough_phu': 128, 'breakthrough_ma': 128,
+            # Phật Tu (art/PHAT_TU.md)
+            'skill_chuong': 64, 'skill_dai_chuong': 128, 'proj_kim_cang_xu': 48, 'proj_trang_hat': 16,
+            'skill_mo': 32, 'skill_phat_thu': 96, 'skill_lien_hoa': 64, 'skill_dai_bi': 96,
+            'skill_dinh': 24, 'skill_la_han': 48, 'skill_su_tu_hong': 64, 'fx_thien_truong': 64,
+            'icon_thien_truong': 48, 'icon_su_tu_hong': 48, 'icon_trang_hat': 48, 'icon_mo_tung': 48,
+            'icon_phat_thu_an': 48, 'icon_kim_cang_xu': 48, 'icon_lien_hoa_toa': 48, 'icon_du_am': 48,
+            'icon_cong_minh_chung': 48, 'icon_dai_bi_chu': 48, 'icon_phat_y': 48, 'icon_hong_chung_quyet': 48,
+            'aura_phat_0': 64, 'aura_phat_1': 64, 'aura_phat_2': 16, 'aura_phat_3': 24,
+            'aura_phat_4': 32, 'aura_phat_5': 64, 'aura_phat_6': 64,
+            'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128}
+
+# AI tô trắng các khoang kín: vòng chú, bánh xe, quai chuông, càng chày. Xoá nền từ góc không lọt vào được
+WHITE_HOLES = {'skill_dai_bi', 'skill_dinh', 'proj_kim_cang_xu', 'skill_chuong', 'skill_mo',
+               'aura_phat_0', 'aura_phat_1', 'aura_phat_5'}
 
 # Nền đất và nước: ảnh phủ kín khung, KHÔNG cắt sát, KHÔNG xoá nền — phải giữ đúng mép để ghép liền mạch
 TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')
@@ -216,18 +230,14 @@ def clear_ring_center(img, thresh=40):
 
 def clear_white(img, thr=235):
     """Xoá mọi điểm gần trắng còn sót trong hình vành (nền AI lọt vào các khoang kín)."""
-    img = img.convert('RGBA').copy()
-    px = img.load()
-    for y in range(img.height):
-        for x in range(img.width):
-            r, g, b, a = px[x, y]
-            if a and min(r, g, b) > thr:
-                px[x, y] = (0, 0, 0, 0)
-    return img
+    img = img.convert('RGBA')
+    r, g, b, _ = img.split()
+    m = ImageChops.darker(ImageChops.darker(r, g), b).point(lambda v: 255 if v > thr else 0)
+    return Image.composite(Image.new('RGBA', img.size, (0, 0, 0, 0)), img, m)
 
 
 # khung hình vành cần khoét lõi tròn chắc chắn (AI hay vẽ đĩa trắng đặc dù đã dặn): bán kính theo cạnh ngắn
-RING_HOLE = {'aura_phu_7_halo': 0.30, 'aura_ma_7_halo': 0.30}
+RING_HOLE = {'aura_phu_7_halo': 0.30, 'aura_ma_7_halo': 0.30, 'aura_phat_7_halo': 0.30}
 
 
 def hole_center(img, frac):
@@ -365,6 +375,8 @@ for name, im in load('single'):
     elif name.startswith(TILE_ALPHA):  # chi tiết: xoá nền nhưng không cắt sát
         put(name, pixelize(im, side_of(name), fit=False))
     else:
+        if name in WHITE_HOLES:
+            im = clear_white(strip_bg(im))
         # tư thế nhân vật (từ slice_sheet.py) đã nằm đúng ô như khung đi bộ: giữ nguyên, không cắt sát
         img = pixelize(im, side_of(name), fit=not name.startswith('char_'), bottom=name.startswith(('decor_', 'poi_')))
         # icon công pháp AI: bỏ khung bo góc tối; icon vẽ tay trong NEW_SIDE đã sạch nền, giữ nguyên
@@ -380,6 +392,8 @@ for name, im in load('aura'):
             im = clear_ring_center(im)  # aura hình vành: lõi trắng ở giữa phải trong suốt
         if name == 'aura_phu_5':
             im = clear_white(im)  # ngũ giác bị AI tô trắng các khoang kín
+    if name in WHITE_HOLES:
+        im = clear_white(im)
     if name in RING_HOLE:
         im = hole_center(im, RING_HOLE[name])  # vành tròn: khoét lõi chắc chắn
     put(name, pixelize(im, side_of(name), fit=True))
@@ -468,13 +482,13 @@ if PHU + '_d0' in SPR:
     for lv in range(1, len(alias_pals) + 1):
         put('%s_cg%d' % (PHU, lv), SPR['%s_cg%d_d0' % (PHU, lv)])
 
-# ---------------- Ma Tu: viền linh quang theo cảnh giới (áo tối, giữ nguyên màu áo) ----------------
+# ---------------- Ma Tu, Phật Tu: viền linh quang theo cảnh giới, giữ nguyên màu áo ----------------
 MA_KEYS = (
     [d + str(f) for d in 'dulr' for f in range(4)]
     + ['%s_%s' % (p, d) for p in ('atk', 'jmp') for d in 'dulr']
     + ['raise'] + ['cast_' + d for d in 'dulr']
 )
-for MA in ('char_ma_tu', 'char_ma_tu_demon'):
+for MA in ('char_ma_tu', 'char_ma_tu_demon', 'char_phat_tu'):
     if MA + '_d0' in NEW:
         for k in MA_KEYS:
             key = MA + '_' + k

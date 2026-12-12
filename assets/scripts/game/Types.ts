@@ -14,6 +14,7 @@ export interface PlayerStats {
     pickup: number; // bán kính hút vật phẩm
     crit: number; // tỉ lệ bạo kích (x2 sát thương)
     projBonus: number; // số kiếm/đạn cộng thêm
+    bellCut?: number; // Phật Tu: số Âm chuông bớt cần, từ Hồng Chung Quyết
 }
 
 export interface Enemy {

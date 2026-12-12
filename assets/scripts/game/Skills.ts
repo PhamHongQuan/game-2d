@@ -2,15 +2,19 @@ import type { SkillDef } from './SkillBase';
 import { PhiKiem, KiemKhi, HoThe, VanKiem, LoiKiem, KiemVuc, KiemHa, HuyetKiem, DoanHon, ThoiKhong } from './SkillsKiem';
 import { HoaPhu, HanBangPhu, BatQuaiPhuTran, ThoPhuTran, DocPhu, KimQuangBaoPhu, VanPhuTePhat, ThaiHuPhu, BaoPhu, DietVuongPhu } from './SkillsPhu';
 import { HuyetTrao, MaViem, HuyetBao, OanHon, HuyetNoAn, HuyetTran, TaAnh, MaHuyetPhun, MaHoa, HonDoat } from './SkillsMa';
+import { ThienTruong, SuTuHong, TrangHat, MoTung, PhatThuAn, KimCangXu, LienHoaToa, DuAm, CongMinhChung, DaiBiChu } from './SkillsPhat';
 
 // logic chiêu: SkillBase.ts (lớp gốc, hàm dùng chung), SkillsKiem.ts, SkillsPhu.ts, SkillsMa.ts
 export { Skill, skillGlyph, skillIcon, rollDamage } from './SkillBase';
 export type { SkillDef } from './SkillBase';
 export { maDeathQueue, maSkillFx } from './SkillsMa';
+export { PHAT, phatDecoys, phatReset, phatWave, phatRing, isDinh, drawBell, DECOY_R2, PHAT_GOLD, PHAT_BRONZE, PHAT_LIGHT } from './SkillsPhat';
+export type { PhatDecoy } from './SkillsPhat';
 
 const KT = ['kiem_tu'];
 const PT = ['phu_tu'];
 const MT = ['ma_tu'];
+const BT = ['phat_tu'];
 
 export const SKILLS: SkillDef[] = [
     // --- Chủ động: Kiếm Tu ---
@@ -190,6 +194,68 @@ export const SKILLS: SkillDef[] = [
         apply: (s, lv) => { s.regen += 0.5 * lv; s.crit += 0.03 * lv; },
     },
 
+    // --- Chủ động: Phật Tu ---
+    {
+        id: 'thien_truong', name: 'Thiền Trượng', short: 'TT', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: BT,
+        desc: ['Đánh thường. Quét trượng trước mặt, mỗi quái trúng tích 1 Âm. Đủ Âm thì chuông ngân, đẩy ra vòng sóng. Quái dính 2 đợt sóng liền thì bị Định.', '+Sát thương, +sát thương sóng chuông.', 'Quét nhanh hơn, +tầm trượng.', '+Sát thương, +sát thương sóng chuông.', 'Quét nhanh hơn, +tầm trượng.', 'Cứ 4 nhát thì có 1 nhát xoay trượng quanh người.'],
+        make: (d) => new ThienTruong(d),
+    },
+    {
+        id: 'su_tu_hong', name: 'Sư Tử Hống', short: 'SH', kind: 'active', maxLevel: 6, color: '#ffb050', chars: BT,
+        desc: ['Gầm về phía trước, hất lùi và làm choáng quái. Mỗi quái trúng tích 1 Âm.', '+Sát thương, tiếng gầm rộng hơn.', 'Hồi chiêu nhanh hơn, choáng lâu hơn.', '+Sát thương, gầm xa hơn.', '+Sát thương, tiếng gầm rộng hơn.', 'Tiếng gầm làm chuông ngân theo.'],
+        make: (d) => new SuTuHong(d),
+    },
+    {
+        id: 'trang_hat', name: 'Tràng Hạt', short: 'TH', kind: 'active', maxLevel: 6, color: '#b08860', chars: BT,
+        desc: ['6 hạt tràng hạt bay quanh người, chạm quái gây sát thương. Chuông ngân thì hạt nổ, vài giây sau mọc lại.', '+1 hạt, +sát thương nổ.', '+1 hạt, hạt mọc lại nhanh hơn.', '+1 hạt, +sát thương.', '+1 hạt, +sát thương nổ.', '+2 hạt, nổ rộng hơn.'],
+        make: (d) => new TrangHat(d),
+    },
+    {
+        id: 'mo_tung', name: 'Mõ Tụng', short: 'MT', kind: 'active', maxLevel: 6, color: '#c8603a', chars: BT,
+        desc: ['Mỗi giây gõ mõ một nhịp, gây sát thương nhẹ và làm chậm quái quanh người. Nhịp nào trúng quái thì tích 1 Âm.', '+Phạm vi, làm chậm mạnh hơn.', 'Gõ nhanh hơn.', '+Phạm vi, +sát thương.', 'Gõ nhanh hơn, làm chậm mạnh hơn.', '+Phạm vi, mỗi nhịp tích 2 Âm.'],
+        make: (d) => new MoTung(d),
+    },
+    {
+        id: 'phat_thu_an', name: 'Phật Thủ Ấn', short: 'PA', kind: 'active', maxLevel: 6, color: '#ffe28a', chars: BT,
+        desc: ['Bàn tay vàng đè xuống chỗ quái đông nhất. Quái đang bị Định hoặc Yêu Vương đang bị Trấn nhận gấp đôi sát thương.', '+Sát thương.', 'Hồi chiêu nhanh hơn, tay to hơn.', '+Sát thương.', 'Hồi chiêu nhanh hơn, tay to hơn.', 'Đè 2 bàn tay mỗi lần.'],
+        make: (d) => new PhatThuAn(d),
+    },
+    {
+        id: 'kim_cang_xu', name: 'Kim Cang Xử', short: 'KX', kind: 'active', maxLevel: 6, color: '#e0b050', chars: BT,
+        desc: ['Ném chày kim cang xuyên qua quái rồi bay về tay, trúng cả lượt đi lẫn lượt về. Chày về tới tay thì tích 2 Âm.', '+Sát thương, +tầm ném.', '+Sát thương, hồi chiêu nhanh hơn.', '+1 chày.', '+Sát thương, +tầm ném.', '+1 chày.'],
+        make: (d) => new KimCangXu(d),
+    },
+    {
+        id: 'lien_hoa_toa', name: 'Liên Hoa Tọa', short: 'LH', kind: 'active', maxLevel: 6, color: '#ffb0c8', chars: BT,
+        desc: ['Mỗi lần chuông ngân, một đóa sen nở ở chỗ đang đứng, gây sát thương quái bên trong trong 4 giây.', '+Sát thương, sen to hơn.', 'Sen nở lâu hơn.', '+Sát thương, sen to hơn.', '+Sát thương.', 'Đứng trong sen thì sóng chuông +20% sát thương.'],
+        make: (d) => new LienHoaToa(d),
+    },
+    {
+        id: 'du_am', name: 'Dư Âm', short: 'DA', kind: 'active', maxLevel: 6, color: '#fff2b8', chars: BT,
+        desc: ['Quái chết khi đang bị Định thì nổ ra một sóng nhỏ. Sóng này tính là một đợt sóng chuông.', '+Phạm vi nổ.', '+Sát thương.', '+Phạm vi nổ.', '+Sát thương.', '+Phạm vi nổ, +sát thương.'],
+        make: (d) => new DuAm(d),
+    },
+    {
+        id: 'cong_minh_chung', name: 'Cộng Minh Chung', short: 'CM', kind: 'active', maxLevel: 6, color: '#c08a28', chars: BT,
+        desc: ['Đặt một chuông đồng xuống đất, tối đa 2 cái. Chuông chính ngân thì chuông đồng ngân theo.', '+Sát thương sóng chuông đồng.', 'Chuông đứng lâu hơn.', '+Sát thương sóng chuông đồng.', 'Đặt chuông nhanh hơn.', 'Tối đa 3 chuông.'],
+        make: (d) => new CongMinhChung(d),
+    },
+    {
+        id: 'dai_bi_chu', name: 'Đại Bi Chú', short: 'DB', kind: 'active', maxLevel: 6, color: '#e0c0ff', chars: BT,
+        desc: ['Tụng chú 3 giây. Quái trong vùng bị chậm và nhận thêm 25% sát thương từ sóng chuông.', '+Vùng, +sát thương thêm.', 'Tụng lâu hơn.', '+Vùng, làm chậm mạnh hơn.', 'Tụng thường xuyên hơn.', '+Vùng, +sát thương thêm, tụng lâu hơn.'],
+        make: (d) => new DaiBiChu(d),
+    },
+    // --- Bị động: Phật Tu ---
+    {
+        id: 'phat_y', name: 'Phật Ý Thông Huyền', short: 'PY', kind: 'passive', maxLevel: 5, color: '#ffd76a', chars: BT,
+        desc: ['+10% sát thương.', '+10% sát thương.', '+10% sát thương.', '+10% sát thương.', '+10% sát thương.'],
+        apply: (s, lv) => { s.dmgMult *= 1 + 0.1 * lv; },
+    },
+    {
+        id: 'hong_chung_quyet', name: 'Hồng Chung Quyết', short: 'HC', kind: 'passive', maxLevel: 3, color: '#c08a28', chars: BT,
+        desc: ['Chuông cần ít hơn 1 Âm, sóng rộng thêm 8%.', 'Bớt thêm 1 Âm, sóng rộng thêm 8%.', 'Bớt thêm 1 Âm, sóng rộng thêm 8%.'],
+        apply: (s, lv) => { s.bellCut = (s.bellCut || 0) + lv; },
+    },
     // --- Bị động: dùng chung ---
     {
         id: 'kim_cang', name: 'Kim Cang Bất Hoại Thể', short: 'KC', kind: 'passive', maxLevel: 5, color: '#e0b050',

@@ -3,9 +3,9 @@ import { Save } from './Save';
 
 /**
  * Âm thanh: assets/resources/audio/{sfx,music}. Tiếng tự tổng hợp: tools/make_sfx.py (còn lại: Ninja Adventure, CC0).
- * [âm lượng gốc, khoảng cách tối thiểu giữa 2 lần phát (giây)] — âm lượng đã được cân theo độ to thực của từng file.
+ * [âm lượng gốc, khoảng cách tối thiểu giữa 2 lần phát (giây), tiếng thay thế khi chưa có file] — âm lượng đã được cân theo độ to thực của từng file.
  */
-const SFX: { [name: string]: [number, number] } = {
+const SFX: { [name: string]: [number, number, string?] } = {
     shoot: [0.11, 0.09], // Sword2 — phi kiếm (rất thường xuyên nên nhỏ)
     slash: [0.90, 0.05], // Sword — kiếm khí
     thunder: [0.85, 0.45], // tiếng sấm tự tổng hợp (rắc + ầm ầm 1.7s) — Thiên Lôi Kiếm Quyết; giãn cách dài để khỏi chồng tiếng
@@ -31,6 +31,19 @@ const SFX: { [name: string]: [number, number] } = {
     bossdie: [0.54, 0.50], // Explosion4
     orb: [0.15, 0.15], // Fireball — âm hồn bắn
     gameover: [1.00, 1.00], // GameOver
+    // Phật Tu (art/SOUNDS.md): chưa có file thì phát tiếng cũ ở cột 3
+    phat_truong: [0.50, 0.06, 'slash'],
+    phat_chuong: [0.60, 0.15, 'magnet'],
+    phat_chan: [0.70, 0.30, 'thunder'],
+    phat_su_tu: [0.80, 0.50, 'thunder'],
+    phat_mo: [0.50, 0.10, 'hit'],
+    phat_hat: [0.50, 0.15, 'impact'],
+    phat_thu: [0.80, 0.20, 'impact'],
+    phat_xu: [0.40, 0.10, 'shoot'],
+    phat_chu: [0.60, 1.00, 'heal'],
+    phat_chuong_roi: [0.90, 0.50, 'impact'],
+    phat_dai_chuong: [0.80, 0.20, 'magnet'],
+    phat_do_hoa: [0.80, 1.00, 'bossdie'],
 };
 
 const MUSIC_VOL = 0.45;
@@ -83,7 +96,8 @@ export class Audio {
         if (sfxVol <= 0 || !Audio.sfxSrc) return;
         const c = Audio.clips[name];
         const def = SFX[name];
-        if (!c || !def) return;
+        if (!def) return;
+        if (!c) { if (def[2]) Audio.play(def[2], volMul); return; }
         const now = Date.now() / 1000;
         if (now - (Audio.last[name] || 0) < def[1]) return; // chống dồn tiếng khi hàng trăm quái
         Audio.last[name] = now;

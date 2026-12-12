@@ -15,7 +15,7 @@ const ULT_KILL_CAP = 0.25;
 export const ULT_GOLD = new Color(255, 236, 160, 255);
 const ORB_BLUE = new Color(90, 170, 255, 255); // quả cầu linh khí trên nút Tuyệt Kỹ
 
-export type WeaponKind = 'sword' | 'talisman';
+export type WeaponKind = 'sword' | 'talisman' | 'staff';
 
 /** nội dung bảng thông báo riêng của nhân vật (vd. lên tầng Kiếm Đạo) */
 export interface HeroStory { title: string; lines: string[]; color: Color; btn: string; }
@@ -148,8 +148,10 @@ export abstract class Character {
     // ---------------- chỉ số & chiến đấu ----------------
     /** chỉnh chỉ số gốc, gọi trước khi cộng bị động */
     modifyStats(_s: PlayerStats): void { }
-    /** hệ số nhân mọi sát thương người chơi gây ra */
-    damageMult(): number { return 1; }
+    /** hệ số nhân mọi sát thương người chơi gây ra; e = quái nhận đòn */
+    damageMult(_e?: Enemy): number { return 1; }
+    /** hệ số nhân sát thương người chơi nhận vào, sau phòng ngự */
+    hurtMult(): number { return 1; }
     /** sau mỗi đòn trúng quái, kể cả đòn kết liễu */
     onDamageDealt(_e: Enemy): void { }
     /** người chơi mất máu thật (không tính lúc bất tử) */

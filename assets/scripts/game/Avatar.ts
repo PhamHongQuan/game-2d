@@ -83,11 +83,11 @@ export class Avatar {
             this.cols2.push(hex(r.c2));
         }
         this.finalRealm = Math.max(0, realms.length - 1);
-        this.auraStyle = name === 'char_phu_tu' ? 'phu' : name === 'char_ma_tu' ? 'ma' : 'kiem';
+        this.auraStyle = name === 'char_phu_tu' ? 'phu' : name === 'char_ma_tu' ? 'ma' : name === 'char_phat_tu' ? 'phat' : 'kiem';
         this.backKind = this.auraStyle === 'ma' ? 'blade' : weapon === 'sword' ? 'sword' : 'phu';
-        this.backItem = this.backKind === 'blade' ? 'proj_ma_blade_fan' : this.backKind === 'sword' ? 'proj_sword' : 'proj_phu';
+        this.backItem = this.backKind === 'blade' ? 'proj_ma_blade_fan' : this.backKind === 'sword' ? 'proj_sword' : weapon === 'staff' ? 'proj_trang_hat' : 'proj_phu';
         this.backCount = this.backKind === 'phu' ? 5 : 6; // Phù Tu: 5 lá phù cho 5 hệ
-        this.backSize = this.backKind === 'sword' ? 48 : this.backKind === 'blade' ? 140 : 36;
+        this.backSize = this.backKind === 'sword' ? 48 : this.backKind === 'blade' ? 140 : weapon === 'staff' ? 18 : 36;
         this.base = name;
         this.skin = name;
         this.glowBase = name;

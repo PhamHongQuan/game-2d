@@ -18,7 +18,8 @@ import { Audio } from '../core/Audio';
 import { Obstacles } from './Obstacles';
 import { Avatar } from './Avatar';
 import { setWorldSeed, inDeepWater } from './World';
-import { SKILLS, Skill, getSkillDef, rollDamage } from './Skills';
+import { SKILLS, Skill, getSkillDef, rollDamage, phatDecoys, DECOY_R2 } from './Skills';
+import type { PhatDecoy } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
 import { TAU, PLAYER_R, PLAYER_FOOT, MAX_ENEMIES, MAX_ACTIVE, MAX_PASSIVE, Pickup, FloatText, EnemyParts, SMOKE, ROCK, WALK_FPS, SHADOW_COL, CRIT_TINT, CRIT_TEXT, HIT_TINT, ELITE_TINT, NORMAL_TINT, PICKUP_SIZE, PROJ_SIZE, PROJ_ANGLE, Choice, State, StoryId, RUN_SAVE_EVERY, REACH, ASCEND_COL, CIRCLE, SPARK, DMG_TEXT_GAP } from './GameShared';
@@ -662,7 +663,7 @@ export class Game implements GameApi, CharHost {
             this.iframe = BALANCE.iframe;
             return;
         }
-        let dmg = Math.max(1, Math.round(d - this.stats.armor));
+        let dmg = Math.max(1, Math.round((d - this.stats.armor) * this.char.hurtMult()));
         // lá phù hộ thân ăn đòn trước
         if (this.shieldHp > 0 && this.shieldT > 0) {
             const absorbed = Math.min(this.shieldHp, dmg);
@@ -938,7 +939,10 @@ export class Game implements GameApi, CharHost {
         const kDecay = Math.exp(-7 * dt);
         for (const e of this.enemies) {
             if (!e.alive) continue;
-            let dx = px - e.x, dy = py - e.y;
+            // Phật Tu: tượng La Hán kéo quái thường trong tầm về phía mình
+            let lure: PhatDecoy | null = null;
+            if (phatDecoys.length && !e.boss) for (const s of phatDecoys) if (s.hp > 0 && s.node.isValid && (s.x - e.x) ** 2 + (s.y - e.y) ** 2 < DECOY_R2) { lure = s; break; }
+            let dx = (lure ? lure.x : px) - e.x, dy = (lure ? lure.y : py) - e.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
             dx /= d; dy /= d;
             if (e.slowT > 0) e.slowT -= dt;
@@ -1027,9 +1031,10 @@ export class Game implements GameApi, CharHost {
             e.ky *= kDecay;
 
             if (e.atkT > 0) e.atkT -= dt;
-            if (d < e.radius + PLAYER_R && e.atkT <= 0) {
+            if (d < e.radius + PLAYER_R && e.atkT <= 0 && !(e.hitT['_dinh'] > this.time)) {
                 e.atkT = BALANCE.contactCd;
-                this.hurt(e.dmg);
+                if (lure) lure.hp -= e.dmg;
+                else this.hurt(e.dmg);
             }
             if (e.flashT > 0) {
                 e.flashT -= dt;
@@ -1245,7 +1250,7 @@ export class Game implements GameApi, CharHost {
             if (Math.random() < 0.06) this.floatText(e.x, e.y + e.radius + 6, 'Miễn thương', ASCEND_COL, 16);
             return;
         }
-        const { dmg, crit } = rollDamage(this.stats, base, e, maxFrac, this.char.damageMult());
+        const { dmg, crit } = rollDamage(this.stats, base, e, maxFrac, this.char.damageMult(e));
         this.dmgBy[this.dmgSrc] = (this.dmgBy[this.dmgSrc] || 0) + Math.min(dmg, Math.max(0, e.hp));
         e.hp -= dmg;
         this.char.onDamageDealt(e);
