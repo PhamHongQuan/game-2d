@@ -8,6 +8,21 @@ Nguồn gợi ý: Pixabay Sound Effects, Freesound lọc giấy phép CC0, Sonni
 Tạo bằng AI, ví dụ ElevenLabs Sound Effects: dán cột prompt, tạo vài bản, chọn bản có tiếng vang ngay đầu. Kiểm tra điều khoản dùng thương mại của gói đang dùng.
 Âm lượng cân sau khi nghe trong game: số đầu tiên của dòng tương ứng trong bảng `SFX` ở `core/Audio.ts`.
 
+## Đột phá cảnh giới
+
+Dùng chung cho mọi nhân vật, phát cả ở Luyện Công Trường khi bấm đổi cảnh giới. Chất chung: linh khí, thiên địa, trang nghiêm. Không thuộc riêng Kiếm, Phù, Ma hay Phật.
+
+| File | Dài | Phát khi | Nghe như | Từ khóa tìm | Đang dùng tạm | Prompt tạo bằng AI |
+|---|---|---|---|---|---|---|
+| `canh_gioi` | 1,5–2,5 s | mọi lần đột phá, từ Trúc Cơ tới Độ Kiếp | linh khí hút vào thật nhanh rồi bùng ra một hợp âm sáng, có tiếng ngân dài | `power up whoosh swell`, `magic level up shimmer`, `energy burst reverse` | breakthrough | `Spiritual energy rushing inward in a fast reverse swell, then bursting outward into a bright sustained shimmering chord, majestic eastern fantasy, airy reverb tail, 2 seconds` |
+| `canh_gioi_loi` | 1–1,5 s | phát cùng `canh_gioi` từ Kim Đan tới Đại Thừa, lúc thiên lôi giáng | một nhát sét đánh thẳng xuống, rắc gọn rồi ầm ngắn | `lightning strike close`, `thunder crack short` | lightning | `Single heavenly lightning bolt striking the ground right next to the listener, sharp electric crack followed by a short deep thunder boom, no rain, instant attack, 1.2 seconds` |
+| `canh_gioi_do_kiep` | 2,5–3,5 s | phát cùng `canh_gioi` khi đột phá Độ Kiếp, thay cho sét | thiên quang giáng xuống: hợp xướng cao ngân lên, kèm tiếng gió xoáy | `heavenly choir swell`, `divine light ascend`, `celestial wind` | không có | `Divine light descending from the heavens, high ethereal choir swelling into a radiant sustained chord, with a soft swirling wind underneath, sacred and vast, slow rise then gentle fade, 3 seconds` |
+
+Lưu ý:
+- `canh_gioi` và `canh_gioi_loi` phát cùng một lúc: phần đầu của `canh_gioi` nên nhẹ để tiếng rắc của sét nổi lên.
+- `canh_gioi` cần khác rõ `levelup`, vốn phát mỗi lần lên cấp. Đột phá chỉ có 8 lần mỗi trận nên được phép dài và to hơn.
+- `canh_gioi_do_kiep` là lần đột phá cuối, không có sét nên tiếng phải đủ lớn để tự đứng một mình.
+
 ## Phật Tu
 
 Chất chung: đồng, gỗ, tiếng ngân dài. Tránh tiếng điện tử, tiếng phép thuật kiểu phương Tây, tiếng chuông gió nhỏ.

@@ -12,6 +12,7 @@ import { Art, makePalette } from '../game/Art';
 import { Fx, FX_SPARK as SPARK } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
+import { realmSfx } from '../game/Breakthrough';
 import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 import { PreviewHost } from './PreviewUlt';
@@ -512,6 +513,7 @@ export class PreviewScreen implements GameApi {
         }
         this.fx.burst(0, 0, c, 40, 380, 4, 1.0);
         this.shake(8);
+        realmSfx(k);
     }
 
     /** điểm nhấn ngoại hình mới có ở cảnh giới k */

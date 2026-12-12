@@ -15,6 +15,7 @@ import { Aura } from './Aura';
 import { Sprites } from './Sprites';
 import { Ambient } from './Ambient';
 import { Audio } from '../core/Audio';
+import { realmSfx } from './Breakthrough';
 import { Obstacles } from './Obstacles';
 import { Avatar } from './Avatar';
 import { setWorldSeed, inDeepWater } from './World';
@@ -735,8 +736,7 @@ export class Game implements GameApi, CharHost {
         const R = this.realms[this.realm];
         const c = this.realmCols[this.realm];
         this.showBanner('ĐỘT PHÁ ' + R.name.toUpperCase(), R.desc, c);
-        Audio.play('breakthrough');
-        if (this.realm >= 2 && this.realm < 8) Audio.play('lightning');
+        realmSfx(this.realm);
         this.flashT = 0.6;
         this.flashColor.set(c.r, c.g, c.b, 255);
         this.levelUpDelay = 1.4;

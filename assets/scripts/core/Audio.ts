@@ -44,6 +44,10 @@ const SFX: { [name: string]: [number, number, string?] } = {
     phat_chuong_roi: [1.00, 0.50, 'impact'],
     phat_dai_chuong: [0.80, 0.90, 'magnet'],
     phat_do_hoa: [1.00, 1.00, 'bossdie'],
+    // đột phá cảnh giới, chung mọi nhân vật
+    canh_gioi: [1.00, 0.50, 'breakthrough'],
+    canh_gioi_loi: [0.80, 0.50, 'lightning'],
+    canh_gioi_do_kiep: [1.00, 1.00],
 };
 
 const MUSIC_VOL = 0.45;

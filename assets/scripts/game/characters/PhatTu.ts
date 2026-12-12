@@ -1,5 +1,5 @@
 import { Color, Graphics, Node, Sprite } from 'cc';
-import { TAU, mkGfx, mkNode, hex, WHITE, rgba } from '../../core/UI';
+import { mkGfx, mkNode, hex, WHITE, rgba } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { PHAT_REALMS } from '../../data/Realms';
@@ -12,6 +12,7 @@ import type { CharHost, UltPreviewInfo, TierTrack, TierStyle, UltCine } from './
 const DARK = hex('#1a1208');
 const SOFT = new Color(255, 230, 170, 255);
 const DECOY_C = new Color(255, 215, 120, 255);
+const DIM = new Color(70, 55, 40, 170);
 
 const PP_AT = [30, 90, 180, 300, 460];
 const PP_NAMES = ['Sa Di', 'Tỳ Kheo', 'Thiền Sư', 'La Hán', 'Bồ Tát'];
@@ -91,6 +92,11 @@ export class PhatTu extends Character {
     private kimT = 0;
     private seenRing = 0;
     private amG: Graphics | null = null;
+    private headG: Graphics | null = null;
+    private headN: Node | null = null;
+    private bells: Sprite[] = [];
+    private lit = 0;
+    private litAt = -9;
 
     get hasUlt() { return true; }
     get casting() { return this.cast !== null; }
@@ -141,7 +147,7 @@ export class PhatTu extends Character {
         this.drawAm();
     }
 
-    /** vòng Âm dưới chân: cung vàng lấp dần tới lúc chuông ngân, chấm Kim Thân phía trước */
+    /** ô chuông trên đầu: mỗi ô một Âm, đủ ô thì chuông ngân. Chấm Kim Thân dưới chân */
     private drawAm() {
         const G = this.g;
         if (!this.amG || !this.amG.isValid) {
@@ -153,24 +159,50 @@ export class PhatTu extends Character {
         g.lineWidth = 2;
         g.strokeColor = G.fx.col(WHITE, 40);
         g.ellipse(0, cy, rx, ry); g.stroke();
-        const k = Math.min(1, PHAT.am / PHAT.need);
-        if (k > 0.01) {
-            const N = Math.max(2, Math.ceil(32 * k));
-            g.lineWidth = 3;
-            g.strokeColor = G.fx.col(PHAT_GOLD, 200);
-            for (let i = 0; i <= N; i++) {
-                const a = Math.PI / 2 - k * TAU * i / N;
-                if (i === 0) g.moveTo(Math.cos(a) * rx, cy + Math.sin(a) * ry);
-                else g.lineTo(Math.cos(a) * rx, cy + Math.sin(a) * ry);
-            }
-            g.stroke();
-        }
         g.fillColor = G.fx.col(PHAT_LIGHT, 230);
         for (let i = 0; i < this.kimThan; i++) {
             const x = (i - (this.kimThan - 1) / 2) * 7, y = cy - ry - 4;
             g.moveTo(x, y + 3); g.lineTo(x + 2.5, y); g.lineTo(x, y - 3); g.lineTo(x - 2.5, y); g.close();
         }
         g.fill();
+        this.drawBells();
+    }
+
+    /** hàng chuông nhỏ trên đầu: mỗi Âm thắp một chuông, đủ hàng thì chuông lớn ngân */
+    private drawBells() {
+        const G = this.g, n = PHAT.need, am = Math.min(n, Math.floor(PHAT.am));
+        const spr = Sprites.has('skill_chuong');
+        if (!this.headN || !this.headN.isValid) { this.headN = mkNode('ChungO', G.playerNode); this.bells = []; this.headG = null; }
+        const N = this.headN;
+        N.setSiblingIndex(G.playerNode.children.length - 1);
+        N.active = !this.cast;
+        if (!N.active) return;
+        const gap = n > 10 ? 9 : 11, size = n > 10 ? 11 : 13;
+        N.setPosition(0, 48 + (G.avatar ? G.avatar.lift : 0));
+        if (am > this.lit) this.litAt = G.time;
+        this.lit = am;
+        const litT = 0.18 - (G.time - this.litAt);
+        if (spr) {
+            while (this.bells.length < n) this.bells.push(Sprites.make(N, 'skill_chuong', size, size));
+            for (let i = 0; i < this.bells.length; i++) {
+                const b = this.bells[i], on = i < am;
+                b.node.active = i < n;
+                if (i >= n) continue;
+                b.node.setPosition((i - (n - 1) / 2) * gap, 0);
+                const pop = on && i === am - 1 && litT > 0 ? 1 + litT * 2.5 : 1;
+                b.node.setScale(pop * size / 13, pop * size / 13, 1);
+                b.color = on ? WHITE : DIM;
+            }
+            return;
+        }
+        if (!this.headG) this.headG = mkGfx('ChungOG', N);
+        const h = this.headG;
+        h.clear();
+        for (let i = 0; i < n; i++) {
+            const x = (i - (n - 1) / 2) * gap, on = i < am;
+            h.fillColor = on ? PHAT_GOLD : DIM;
+            h.rect(x - 3, -3, 6, 6); h.fill();
+        }
     }
 
     // =====================================================================

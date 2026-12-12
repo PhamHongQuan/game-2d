@@ -3,6 +3,14 @@ import { mkNode } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Fx } from './Fx';
+import { Audio } from '../core/Audio';
+
+/** tiếng đột phá cảnh giới, dùng chung mọi nhân vật: Kim Đan tới Đại Thừa thêm thiên lôi, Độ Kiếp thay sét bằng thiên quang */
+export function realmSfx(realm: number) {
+    Audio.play('canh_gioi');
+    if (realm >= 2 && realm < 8) Audio.play('canh_gioi_loi');
+    if (realm === 8) Audio.play('canh_gioi_do_kiep');
+}
 
 /**
  * Hiệu ứng lên cảnh giới mới (breakthrough animation)
