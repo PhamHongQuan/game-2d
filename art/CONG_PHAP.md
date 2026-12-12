@@ -19,7 +19,7 @@ Sau khi bỏ ảnh vào: `python3 -I tools/build_art.py`, rồi xem ở **Luyệ
 |---|---|---|---|
 | `single/proj_sword.png` | 48 | Phi Kiếm (đánh thường), mưa kiếm Tuyệt Kỹ, quạt kiếm Độ Kiếp | `straight chinese jian flying sword, silver blade with faint cyan glow, pointing straight UP, vertical, tip at top, hilt at bottom` |
 | `single/proj_orbit.png` | 48 | Hộ Thể Kiếm Trận (kiếm bay quanh thân) | giống prompt trên, có thể thêm `golden hilt, golden aura` cho khác Phi Kiếm |
-| `single/proj_bigsword.png` | 72 | Vạn Kiếm Quy Tông, cự kiếm Tuyệt Kỹ | `giant ornate chinese greatsword, wide glowing blade with engraved runes, golden guard, pointing straight UP, vertical` |
+| `single/proj_bigsword.png` | 72 | Thiên Kiếm Phá Không, cự kiếm Tuyệt Kỹ | `giant ornate chinese greatsword, wide glowing blade with engraved runes, golden guard, pointing straight UP, vertical` |
 
 Kiếm **phải chĩa thẳng lên** (mũi ở trên). Game tự xoay theo hướng bay.
 
@@ -31,7 +31,7 @@ Kiếm **phải chĩa thẳng lên** (mũi ở trên). Game tự xoay theo hư�
 | `strips/fx_cslash.png` | 4 | 64 | Kiếm Khí Trảm, Đoạn Hồn Kiếm | `4-frame animation of an X-shaped cross slash, two crossing sword energy lines, white cyan, appear then fade` |
 | `strips/fx_spark.png` | 5 | 64 | trúng đòn của Phi Kiếm, Thiên Lôi, Huyết Kiếm và nhiều chỗ khác | `5-frame hit spark animation, small star-shaped white flash with sparks flying out, then fade` |
 | `strips/fx_thunder@2.png` | 6 | 56 | Thiên Lôi Kiếm Quyết | `6-frame animation of a vertical lightning bolt striking down, blue white electric, from thin to thick to fading` |
-| `strips/fx_circle.png` | 4 | 64 | Vạn Kiếm Quy Tông, Huyết Kiếm Ấn | `4-frame animation of a round energy shockwave burst seen from above, ring expanding outward then fading` |
+| `strips/fx_circle.png` | 4 | 64 | Thiên Kiếm Phá Không, Huyết Kiếm Ấn | `4-frame animation of a round energy shockwave burst seen from above, ring expanding outward then fading` |
 | `strips/fx_rock@8.png` | 6 | 60 | cự kiếm cắm đất: Vạn Kiếm, Tuyệt Kỹ | `6-frame animation of ground impact explosion, rock debris and dust bursting outward from center, then settling` |
 | `strips/fx_smoke.png` | 6 | 64 | Vạn Kiếm, Thời Không Đình Trệ | `6-frame animation of a puff of grey white smoke expanding and dissipating` |
 | `strips/fx_runeburst.png` | 6 | 64 | Huyết Kiếm Ấn, Đoạn Hồn Kiếm, Tuyệt Kỹ | `6-frame animation of a burst of glowing taoist rune symbols exploding outward in a circle, then fading` |
@@ -67,7 +67,7 @@ Prompt chung, thêm trước mô tả riêng:
 | `icon_phi_kiem` | Phi Kiếm | `a single flying sword diagonal, cyan glow, blue background` |
 | `icon_kiem_khi` | Kiếm Khí Trảm | `crescent sword slash arc, white cyan, light blue background` |
 | `icon_ho_the` | Hộ Thể Kiếm Trận | `two swords circling a center point, golden ring, amber background` |
-| `icon_van_kiem` | Vạn Kiếm Quy Tông | `three giant swords falling from the sky, sky blue background` |
+| `icon_van_kiem` | Thiên Kiếm Phá Không | `three giant swords falling from the sky, sky blue background` |
 | `icon_loi_kiem` | Thiên Lôi Kiếm Quyết | `sword struck by lightning bolt, electric blue, dark navy background` |
 | `icon_kiem_vuc` | Kiếm Vực | `circular sword domain with swords around the rim, blue background` |
 | `icon_kiem_ha` | Kiếm Hà Liệt Diễm | `flaming sword with fire trail, orange red background` |

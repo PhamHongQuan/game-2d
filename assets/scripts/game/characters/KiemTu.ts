@@ -21,7 +21,7 @@ const STREAK_MAX = 5; // tầng Kiếm Thế: 5 cú trúng liên tiếp = +15% (
 const KIEM_COL = new Color(159, 216, 255, 255);
 const STREAK_GOLD = new Color(255, 215, 90, 255);
 const SWORD_SIZE = 72; // = PROJ_SIZE.sword trong Game
-// Thiên Kiếm Phá Không: mốc thời gian thi triển
+// Vạn Kiếm Quy Tông: mốc thời gian thi triển
 const ULT_RAISE = 0.3; // nhún người lấy đà -> giơ kiếm lên trời
 const ULT_LAUNCH = 1.15; // phóng kiếm lên trời
 const ULT_RAIN0 = 1.3, ULT_RAIN1 = 3.3; // mưa kiếm
@@ -47,7 +47,7 @@ export class KiemTu extends Character {
     /** mục giả trong lưới chiêu: Tuyệt Kỹ riêng của Kiếm Tu; nút cấp 1..6 = Kiếm Đạo tầng 0..5 */
     readonly ultPreview: UltPreviewInfo = {
         def: {
-            id: 'ult_thien_kiem', name: 'Thiên Kiếm Phá Không', short: 'TK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
+            id: 'ult_thien_kiem', name: 'Vạn Kiếm Quy Tông', short: 'VK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
             desc: [
                 'Tuyệt Kỹ của Kiếm Tu. Thanh nộ tự đầy theo thời gian, giết yêu thú thì đầy nhanh hơn. Đầy thì nhấn Space hoặc nút tròn. Vạn kiếm mưa xuống khắp màn hình, cự kiếm giáng vào con mạnh nhất, sóng kiếm quét sạch màn hình. Bất tử khi đang thi triển.',
                 'Tầng 1, Kiếm Khí: 90 thanh kiếm rơi',
@@ -241,7 +241,7 @@ export class KiemTu extends Character {
     }
 
     // =====================================================================
-    // Tuyệt Kỹ: Thiên Kiếm Phá Không
+    // Tuyệt Kỹ: Vạn Kiếm Quy Tông
     // =====================================================================
     get hasUlt() { return true; }
     get casting() { return this.cast !== null; }
@@ -279,7 +279,7 @@ export class KiemTu extends Character {
      */
     protected beginUlt() {
         const G = this.g;
-        const c = this.openCine('THIÊN KIẾM PHÁ KHÔNG', 30, 52, 'Tuyệt kỹ của Kiếm Tu', KIEM_COL, 15, 20, 34, 50);
+        const c = this.openCine('VẠN KIẾM QUY TÔNG', 30, 52, 'Tuyệt kỹ của Kiếm Tu', KIEM_COL, 15, 20, 34, 50);
         this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, ghost: null, tx: G.px, ty: G.py };
         G.fx.ring(G.px, G.py, 10, 120, KIEM_COL, 0.4, 5);
     }

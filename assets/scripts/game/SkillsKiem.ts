@@ -96,6 +96,7 @@ export class HoThe extends Skill {
     private angle = 0;
     private col = hex('#ffd76a');
     private col2 = hex('#fff4c8');
+    private blue = hex('#a8dcff');
     private tmp = new Color();
     update(dt: number, g: GameApi) {
         const lv = this.level;
@@ -106,7 +107,7 @@ export class HoThe extends Skill {
         }
         while (this.nodes.length < n) {
             const node = mkNode('OrbitSword', g.projLayer);
-            if (Sprites.has('proj_sword')) Sprites.make(node, 'proj_sword', 72, 72);
+            if (Sprites.has('proj_sword')) Sprites.make(node, 'proj_sword', 92, 92);
             else Art.projectile(node.addComponent(Graphics), 'orbit');
             this.nodes.push(node);
             this.slots.push({ st: 0, t: 0, x: 0, y: 0, tgt: null, tx: 0, ty: 0 });
@@ -179,17 +180,22 @@ export class HoThe extends Skill {
             const parent = depth < 0.5 ? g.underLayer : g.projLayer;
             if (node.parent !== parent) node.setParent(parent);
             node.setPosition(x, y);
+            // quầng sáng sau lưỡi kiếm, ảnh kiếm gốc trong mờ nên cần nền sáng để nổi
+            this.tmp.set(this.blue.r, this.blue.g, this.blue.b, 70 + 60 * depth);
+            gr.fillColor = this.tmp;
+            gr.ellipse(x, y, 9, 34);
+            gr.fill();
             // kiếm vừa mọc lại thì phóng to dần
             const grow = sl.t > 0 ? 1 - sl.t / 0.25 : 1;
             if (sl.t > 0) sl.t -= dt;
-            const sc = (0.78 + 0.3 * depth) * grow;
+            const sc = (0.88 + 0.24 * depth) * grow;
             node.setScale(sc, sc);
             // ảnh kiếm gốc đã mũi chĩa lên
             node.angle = 0;
             const sp = node.getComponentInChildren(Sprite);
             if (sp) {
-                const v = 150 + 105 * depth;
-                this.tmp.set(v, v, v, 255);
+                const v = (215 + 40 * depth) / 255;
+                this.tmp.set(this.blue.r * v, this.blue.g * v, this.blue.b * v, 255);
                 sp.color = this.tmp;
             }
             const list = g.enemiesInRadius(x, y, 18);
@@ -224,7 +230,7 @@ export class HoThe extends Skill {
         // ảnh kiếm mũi chĩa lên nên trừ 90 độ để mũi theo hướng bay
         node.angle = Math.atan2(dy, dx) * 180 / Math.PI - 90;
         const sp = node.getComponentInChildren(Sprite);
-        if (sp) sp.color = this.col2;
+        if (sp) sp.color = this.blue;
         g.fx.particle(sl.x, sl.y, 0, 0, 0.22, 2.5, this.col, 4);
     }
     private boom(x: number, y: number, g: GameApi) {
@@ -252,7 +258,7 @@ export class HoThe extends Skill {
 
 interface BigSword { node: Node; sp: Sprite; }
 
-/** Vạn Kiếm Quy Tông — cự kiếm từ trời giáng xuống, cắm xuống đất rồi tan */
+/** Thiên Kiếm Phá Không — cự kiếm từ trời giáng xuống, cắm xuống đất rồi tan */
 export class VanKiem extends Skill {
     private pool: BigSword[] = [];
     private all: BigSword[] = []; // mọi cự kiếm đã tạo (kể cả đang rơi / đang cắm) để dọn khi huỷ chiêu
@@ -511,7 +517,7 @@ export class KiemVuc extends Skill {
             const sc = R * 2 / 100;
             this.dom.node.setScale(sc, sc, 1);
             this.dom.node.angle -= dt * 18;
-            this.tmp.set(255, 255, 255, 150 + 30 * Math.sin(g.time * 3));
+            this.tmp.set(255, 255, 255, 95 + 20 * Math.sin(g.time * 3));
             this.dom.color = this.tmp;
         }
 
@@ -527,10 +533,10 @@ export class KiemVuc extends Skill {
             e.slowMul = 0.65 - 0.03 * lv;
             g.damageEnemy(e, dmg);
             // kiếm khí cứa lên người quái
-            if (cuts++ < 6) g.fx.spr(SLASH, e.x, e.y + 6, 36, 0.16, { rot: Math.random() * 360, tint: this.c2 });
+            if (cuts++ < 3) g.fx.spr(SLASH, e.x, e.y + 6, 36, 0.16, { rot: Math.random() * 360, tint: this.c2 });
         }
         // gió kiếm cuốn bụi linh khí theo vòng xoáy
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 3; i++) {
             const a = Math.random() * TAU, d = R * (0.3 + Math.random() * 0.6);
             const sp = 60 + Math.random() * 60;
             g.fx.particle(g.px + Math.cos(a) * d, g.py + Math.sin(a) * d, -Math.sin(a) * sp, Math.cos(a) * sp, 0.5, 1.6, this.c2, 3);
@@ -540,14 +546,14 @@ export class KiemVuc extends Skill {
     /** vệt chém cong: quét ra trong 35% đầu đời rồi mờ dần, dày ở giữa nhọn hai đầu */
     private updateSlashes(dt: number, R: number, gr: Graphics, g: GameApi) {
         this.spawnT -= dt;
-        const every = 0.085 - 0.007 * this.level; // cấp cao chém dày hơn
+        const every = 0.2 - 0.012 * this.level; // cấp cao chém dày hơn, vẫn thưa để chiêu khác còn nổi
         const pixel = Sprites.has(SLASH[0]);
         while (this.spawnT <= 0) {
             this.spawnT += every;
             const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * R * 0.8;
             if (pixel) {
                 // cùng vệt chém pixel với Kiếm Khí Trảm: loé ở chỗ ngẫu nhiên, góc ngẫu nhiên, xanh / trắng xen kẽ
-                const size = Math.round((64 + Math.random() * 40) / 8) * 8;
+                const size = Math.round((48 + Math.random() * 24) / 8) * 8;
                 g.fx.spr(SLASH, g.px + Math.cos(a) * d, g.py + Math.sin(a) * d, size, 0.26,
                     { rot: Math.random() * 360, tint: Math.random() < 0.5 ? this.c1 : this.c2, s1: 1.15 });
                 continue;

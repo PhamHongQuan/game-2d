@@ -30,7 +30,7 @@ export const SKILLS: SkillDef[] = [
         make: (d) => new HoThe(d),
     },
     {
-        id: 'van_kiem', name: 'Vạn Kiếm Quy Tông', short: 'VK', kind: 'active', maxLevel: 6, color: '#9fd8ff', chars: KT,
+        id: 'van_kiem', name: 'Thiên Kiếm Phá Không', short: 'TK', kind: 'active', maxLevel: 6, color: '#9fd8ff', chars: KT,
         desc: ['Triệu hồi 3 cự kiếm từ trời giáng xuống, nổ diện rộng.', '+1 cự kiếm, +sát thương.', '+1 cự kiếm, hồi chiêu nhanh hơn.', '+1 cự kiếm, +sát thương.', '+1 cự kiếm, +phạm vi nổ.', '+1 cự kiếm, sát thương tăng mạnh.'],
         make: (d) => new VanKiem(d),
     },

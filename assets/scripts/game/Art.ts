@@ -343,7 +343,7 @@ export const Art = {
         }
     },
 
-    /** kiếm lớn cắm thẳng xuống (Vạn Kiếm Quy Tông) — vẽ trực tiếp vào toạ độ thế giới */
+    /** kiếm lớn cắm thẳng xuống (Thiên Kiếm Phá Không) — vẽ trực tiếp vào toạ độ thế giới */
     bigSwordDown(g: Graphics, x: number, y: number, s: number, glow: Color, blade: Color) {
         g.fillColor = glow;
         g.ellipse(x, y + 40 * s, 14 * s, 50 * s); g.fill();
