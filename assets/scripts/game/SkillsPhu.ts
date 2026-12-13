@@ -48,7 +48,7 @@ export class HoaPhu extends Skill {
             });
         }
         g.shake(0.6);
-        Audio.play('shoot', 0.5);
+        Audio.play('phu_hoa', 0.5);
     }
 
     private pick(g: GameApi, maxR: number, n: number): Enemy[] {
@@ -147,7 +147,7 @@ export class HanBangPhu extends Skill {
             }
             g.fx.burst(tx, ty, this.core, 12, 180, 2.5, 0.5);
             g.shake(1.4);
-            Audio.play('magnet', 0.6);
+            Audio.play('phu_bang', 0.6);
         });
     }
 }
@@ -200,7 +200,7 @@ export class BatQuaiPhuTran extends Skill {
             }
             gr.fill();
         });
-        Audio.play('magnet', 0.7);
+        Audio.play('phu_bat_quai', 0.7);
     }
 
     private updateField(dt: number, g: GameApi) {
@@ -238,7 +238,7 @@ export class BatQuaiPhuTran extends Skill {
         }
         g.fx.burst(g.px, g.py, this.col, 20, 300, 3, 0.6);
         g.shake(2);
-        Audio.play('impact', 0.6);
+        Audio.play('phu_bat_quai_no', 0.6);
         this.field = null;
     }
 
@@ -271,7 +271,7 @@ export class ThoPhuTran extends Skill {
             g.fx.ring(start.x, start.y, 8, R, this.core, 0.4, 3, true);
             start = i + 1 < n ? nextTarget(g, start.x, start.y, R) : null;
         }
-        Audio.play('magnet', 0.5);
+        Audio.play('phu_tho', 0.5);
     }
 
     private updateTraps(dt: number, g: GameApi) {
@@ -316,7 +316,7 @@ export class ThoPhuTran extends Skill {
         }
         g.fx.burst(t.x, t.y, this.core, 12, 200, 3, 0.5);
         g.shake(2.5);
-        Audio.play('impact');
+        Audio.play('phu_tho_no');
     }
 
     destroy() { this.traps.length = 0; }
@@ -357,7 +357,7 @@ export class DocPhu extends Skill {
                 addPhuMark(t, g, 1, 6);
             });
         });
-        Audio.play('magnet', 0.5);
+        Audio.play('phu_moc', 0.5);
     }
 
     /** hạt giống pixel nảy theo đường vòng cung, đáp đúng thân mục tiêu dù nó đang chạy */
@@ -534,7 +534,7 @@ export class KimQuangBaoPhu extends Skill {
                 g.fx.burst(tx, ty, this.col, 14, 240, 3, 0.5);
             }
             g.shake(2);
-            Audio.play('impact', 0.8);
+            Audio.play('phu_kim_quang', 0.8);
         });
     }
 }
@@ -573,7 +573,7 @@ export class VanPhuTePhat extends Skill {
             this.leaves.push(lf);
         }
         g.fx.spr('fx_runes_0', g.px, g.py, 84, 0.4, { tint: this.col, spin: 120, ground: true });
-        Audio.play('magnet', 0.5);
+        Audio.play('phu_van_tu', 0.5);
     }
 
     private makeLeaf(g: GameApi): PhuLeaf {
@@ -606,7 +606,7 @@ export class VanPhuTePhat extends Skill {
                     const a = lf.tgt ? Math.atan2(lf.tgt.y - lf.y, lf.tgt.x - lf.x) : lf.fan;
                     lf.vx = Math.cos(a) * SPEED; lf.vy = Math.sin(a) * SPEED;
                     g.fx.spr(SPARK, lf.x, lf.y, 24, 0.15, { tint: this.core });
-                    Audio.play('shoot', 0.35);
+                    Audio.play('phu_van_bay', 0.35);
                 }
                 continue;
             }
@@ -649,7 +649,7 @@ export class VanPhuTePhat extends Skill {
             g.fx.flash(x, y, this.R * 0.6, this.col, 0.14);
         }
         g.fx.burst(x, y, this.col, 4, 110, 2, 0.32);
-        Audio.play('impact', 0.3);
+        Audio.play('phu_van_no', 0.3);
     }
 
     destroy() {
@@ -688,7 +688,7 @@ export class ThaiHuPhu extends Skill {
             const a = i * TAU / 8;
             g.fx.spr(SPARK, t.x + Math.cos(a) * R, t.y + Math.sin(a) * R * FLAT, 26, 0.35, { tint: this.core });
         }
-        Audio.play('magnet', 0.8);
+        Audio.play('phu_thai_hu', 0.8);
     }
 
     private updateFields(dt: number, g: GameApi) {
@@ -755,7 +755,7 @@ export class BaoPhu extends Skill {
         addPhuMark(t, g, 2, 6);
         g.fx.spr(RUNEBURST, t.x, t.y, Math.round(r * 1.2), 1.2, { tint: this.col });
         g.fx.spr('fx_runes_0', t.x, t.y, 80, 1.2, { tint: this.col, spin: 90, loop: true, fps: 8, ground: true });
-        Audio.play('magnet', 0.5);
+        Audio.play('phu_bao_dan', 0.5);
     }
 
     private updateMarks(dt: number, g: GameApi) {
@@ -793,7 +793,7 @@ export class BaoPhu extends Skill {
         }
         g.fx.burst(m.x, m.y, this.col, 12, 220, 3, 0.5);
         g.shake(2.5);
-        Audio.play('impact', 0.7);
+        Audio.play('phu_bao_no', 0.7);
     }
 
     destroy() { this.marks.length = 0; }
@@ -820,7 +820,7 @@ export class DietVuongPhu extends Skill {
         const sp = Sprites.make(node, Sprites.has(PHU_LA) ? PHU_LA : 'proj_phu', 44, 44);
         this.seals.push({ e: t, node, sp, st: 0, t: 0, x: g.px, y: g.py + 14 });
         g.fx.spr('fx_runes_0', g.px, g.py + 8, 80, 0.3, { tint: this.col, spin: 120 });
-        Audio.play('shoot', 0.8);
+        Audio.play('phu_diet_nem', 0.8);
     }
 
     private updateSeals(dt: number, g: GameApi) {
@@ -842,7 +842,7 @@ export class DietVuongPhu extends Skill {
                     // vòng phù văn đối xứng dưới chân, xoay chậm trong lúc trấn
                     g.fx.spr('fx_runes_0', e.x, e.y, Math.round(e.radius * 3.2 + 50), HOLD + 0.2, { tint: this.col, spin: 80, ground: true, fadeIn: 0.15 });
                     g.fx.spr(SPARK, hx, hy, 40, 0.2, { tint: this.core });
-                    Audio.play('pick', 0.8);
+                    Audio.play('phu_diet_tran', 0.8);
                 } else {
                     s.x += dx / d * step; s.y += dy / d * step;
                     s.node.angle = Math.atan2(dy, dx) * 180 / Math.PI - 90;
@@ -871,7 +871,7 @@ export class DietVuongPhu extends Skill {
             }
             this.burn(g, s);
             g.shake(5);
-            Audio.play('impact');
+            Audio.play('phu_diet_no');
             this.seals.splice(i, 1);
         }
     }

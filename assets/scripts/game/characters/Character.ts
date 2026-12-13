@@ -80,6 +80,8 @@ export interface TierStyle {
     none: string;
     /** tên field trong bản lưu ván, giữ tên cũ để save cũ vẫn nạp được */
     saveKey: string;
+    /** tiếng lúc lên tầng, mặc định breakthrough */
+    sfx?: string;
     /** màu từng chấm tròn; không có thì chấm hình thoi màu col */
     pips?: Color[];
 }
@@ -251,7 +253,7 @@ export abstract class Character {
         this.tier = t;
         G.recalcStats();
         G.screenFlash(0.5, S.edge.r, S.edge.g, S.edge.b);
-        Audio.play('breakthrough');
+        Audio.play(S.sfx || 'breakthrough');
         G.fx.ring(G.px, G.py, 20, 260, S.col, 0.7, 8);
         G.fx.burst(G.px, G.py, S.col, 40, 300, 4, 0.8);
         G.fx.spr(FX_RUNEBURST, G.px, G.py, 192, 0.8, { s1: 1.6, tint: S.col });

@@ -84,7 +84,8 @@ export class KiemTu extends Character {
     readonly skillName = 'Kiếm Khí Trảm';
     readonly realms = REALMS;
 
-    protected readonly tierStyle: TierStyle = { at: KIEM_DAO_AT, col: KIEM_COL, edge: KIEM_COL, soft: new Color(200, 230, 255, 255), none: 'Chưa lĩnh ngộ', saveKey: 'kiemDao' };
+    protected readonly tierStyle: TierStyle = { at: KIEM_DAO_AT, col: KIEM_COL, edge: KIEM_COL, soft: new Color(200, 230, 255, 255), none: 'Chưa lĩnh ngộ', saveKey: 'kiemDao', sfx: 'kiem_dao' };
+    protected readonly cineSfx = '';
     private streak = 0; // số cú trúng liên tiếp, reset khi bị đánh
     private streakL: Label | null = null; // số chuỗi trúng trên đầu nhân vật
     private ring: Graphics | null = null; // vòng kiếm khí quanh người
@@ -356,7 +357,7 @@ export class KiemTu extends Character {
         } else if (U.ghost) { U.ghost.node.destroy(); U.ghost = null; }
         if (passed(ULT_RAISE + 0.25)) {
             U.title.node.active = U.sub.node.active = true;
-            Audio.play('slash');
+            Audio.play('kiem_ult_rut');
             G.shake(5);
         }
         if (passed(ULT_LAUNCH)) {
@@ -367,7 +368,7 @@ export class KiemTu extends Character {
             G.fx.ring(px, hy, 10, 200, ULT_GOLD, 0.45, 6);
             G.screenFlash(0.25, 255, 245, 210);
             G.shake(10);
-            Audio.play('lightning');
+            Audio.play('kiem_ult_phong');
         }
         // ---- mưa kiếm ----
         if (T >= ULT_RAIN0 && T < ULT_RAIN1) {
@@ -399,7 +400,7 @@ export class KiemTu extends Character {
             G.fx.spr('proj_sword', x, y + 22, 52, 0.45, { rot: 180, tint: this.swordTint() });
             G.fx.spr(FX_SPARK, x, y, 48, 0.2);
             G.fx.ring(x, y, 4, 40, KIEM_COL, 0.25, 2, true);
-            if (Math.random() < 0.25) { G.shake(3); Audio.play('impact', 0.5); }
+            if (Math.random() < 0.25) { G.shake(3); Audio.play('kiem_ult_mua', 0.5); }
         }
         // ---- cự kiếm giáng: nhắm boss / yêu thú mạnh nhất trong tầm nhìn ----
         if (passed(ULT_DIVE)) {
@@ -414,13 +415,13 @@ export class KiemTu extends Character {
             const V = 2600, fall = ULT_IMPACT - ULT_DIVE;
             if (Sprites.has('proj_bigsword')) G.fx.spr('proj_bigsword', U.tx, U.ty + 64 + V * fall, 288, fall, { rot: 180, vy: -V, tint: ULT_GOLD });
             G.fx.streak(U.tx, U.ty + G.h / G.zoom, U.tx, U.ty + 80, ULT_GOLD, fall + 0.1, 14);
-            Audio.play('slash');
+            Audio.play('kiem_ult_giang');
         }
         if (passed(ULT_IMPACT)) {
             const tx = U.tx, ty = U.ty;
             G.screenFlash(0.35, 255, 250, 225);
             G.shake(18);
-            Audio.play('bossdie');
+            Audio.play('kiem_ult_cham');
             Audio.play('thunder');
             if (Sprites.has('proj_bigsword')) G.fx.spr('proj_bigsword', tx, ty + 120, 288, 1.4, { rot: 180, tint: ULT_GOLD });
             G.fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10, true);

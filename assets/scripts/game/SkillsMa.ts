@@ -76,7 +76,7 @@ export class HuyetTrao extends Skill {
                 g.fx.burst(bx, by, this.col, 3 + hits, 150, 2.5, 0.3);
             }
         }
-        Audio.play('slash');
+        Audio.play('ma_trao');
     }
 }
 
@@ -133,7 +133,7 @@ export class MaViem extends Skill {
                 }
             });
         }
-        Audio.play('shoot');
+        Audio.play('ma_viem');
     }
 }
 
@@ -165,7 +165,7 @@ export class HuyetBao extends Skill {
         g.fx.pillar(g.px, g.py, 240, R * 0.3, this.col, 0.35);
         g.fx.burst(g.px, g.py, hasBurst ? MA_ACCENT : this.col, hasBurst ? 10 : 16, 260, 3, 0.5);
         g.shake(3);
-        Audio.play('impact', 0.8);
+        Audio.play('ma_huyet_bao', 0.8);
     }
 }
 
@@ -191,6 +191,7 @@ export class OanHon extends Skill {
             const sp = frames ? Sprites.make(node, frames[0], 46, 46) : null;
             this.spirits.push({ node, sp, x: p.x, y: p.y + 10, tgt, t: 0, id: this.seq++, fxT: 0 });
             g.fx.spr(SMOKE, p.x, p.y + 10, 50, 0.35, { tint: this.col });
+            Audio.play('ma_oan_hon', 0.4);
         }
         maDeathQueue.length = 0;
         for (let i = this.spirits.length - 1; i >= 0; i--) {
@@ -258,7 +259,7 @@ export class HuyetNoAn extends Skill {
                 g.fx.spr(SPARK, e.x, e.y + e.radius + 18, 30, 0.2, { tint: this.col });
                 marked++;
             }
-            Audio.play('rune', 0.5);
+            Audio.play('ma_no_an', 0.5);
         }
         // kiểm tra nổ: quái mang dấu chết -> nổ dây chuyền
         const dmg = 18.7 + 6.8 * (lv - 1);
@@ -312,7 +313,7 @@ export class HuyetNoAn extends Skill {
         g.fx.flash(x, y, blastR * 0.5, MA_ACCENT, 0.16);
         if (!hasBurst) g.fx.burst(x, y, this.col, 8, 180, 2.5, 0.4);
         g.shake(1.5);
-        Audio.play('impact', 0.5);
+        Audio.play('ma_no_an_no', 0.5);
     }
     destroy() {
         for (const m of this.marks) if (m.node.isValid) m.node.destroy();
@@ -381,7 +382,7 @@ export class HuyetTran extends Skill {
         const hasField = maSkillFx(g, 'skill_huyet_tran', null, this.cx, this.cy, Math.round(R * 2), this.dur,
             { loop: true, fps: 8, spin: -8, ground: true, fadeIn: 0.1 });
         if (!hasField) g.fx.spr(RUNES, this.cx, this.cy, Math.round(R * 2), 0.6, { tint: this.col, spin: -60, ground: true });
-        Audio.play('rune', 0.6);
+        Audio.play('ma_huyet_tran', 0.6);
     }
 }
 
@@ -417,6 +418,7 @@ export class TaAnh extends Skill {
         g.fx.particle(sx, sy, 0, 20, 0.3, 2, MA_ACCENT, 4);
         // vệt bóng lao theo hướng bắn
         g.fx.streak(sx, sy, sx + Math.cos(a) * 60, sy + Math.sin(a) * 60, this.col, 0.18, 3);
+        Audio.play('ma_ta_anh', 0.6);
     }
 
     /** phân thân bám sau lưng Ma Tu, hơi trễ nhịp như cái bóng; lúc ra đòn thì loé sáng và nhô tới */
@@ -490,7 +492,7 @@ export class MaHuyetPhun extends Skill {
                 Math.cos(a) * 60, Math.sin(a) * 60, 0.4, 3, this.col, 5);
         }
         g.shake(1.5);
-        Audio.play('slash');
+        Audio.play('ma_huyet_phun');
     }
 }
 
@@ -519,7 +521,7 @@ export class MaHoa extends Skill {
                 g.fx.pillar(g.px, g.py, 300, R * 0.3, this.col, 0.45);
                 if (!hasBurst) g.fx.burst(g.px, g.py, this.col, 20, 300, 3.5, 0.6);
                 g.shake(4);
-                Audio.play('impact', 0.9);
+                Audio.play('ma_hoa_no', 0.9);
                 return;
             }
             // periodic AoE
@@ -561,7 +563,7 @@ export class MaHoa extends Skill {
         g.fx.ring(g.px, g.py, 12, 140, MA_ACCENT, 0.45, 5, true);
         // ma khí cuộn quanh thân lúc biến thân
         g.fx.vortex(g.px, g.py, 110, this.col, 0.7, 4);
-        Audio.play('magnet', 0.6);
+        Audio.play('ma_hoa', 0.6);
     }
     destroy() { this.transforming = false; }
 }
@@ -599,8 +601,8 @@ export class HonDoat extends Skill {
         g.fx.pillar(e.x, e.y, 220, 30, this.col, 0.35);
         g.fx.burst(e.x, e.y, this.col, 12 + lv * 2, 240, 3, 0.5);
         g.shake(lowHp ? 4 : 2.5);
-        Audio.play('slash');
-        Audio.play('impact', 0.7);
+        Audio.play('ma_hon_doat');
+        Audio.play('ma_hon_doat_no', 0.7);
         const wasAlive = e.alive;
         g.damageEnemy(e, dmg, 0, 0, e.boss ? 0.08 : e.elite ? 0.25 : 0);
         if (wasAlive && !e.alive) g.heal(2 + 1 * lv, true);

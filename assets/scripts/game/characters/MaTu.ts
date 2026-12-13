@@ -81,7 +81,8 @@ export class MaTu extends Character {
     readonly skillName = 'Ma Viêm';
     readonly realms = MA_REALMS;
 
-    protected readonly tierStyle: TierStyle = { at: MA_DAO_AT, col: MA_COL, edge: MA_COL, soft: new Color(230, 180, 200, 255), none: 'Chưa nhập ma', saveKey: 'maDao' };
+    protected readonly tierStyle: TierStyle = { at: MA_DAO_AT, col: MA_COL, edge: MA_COL, soft: new Color(230, 180, 200, 255), none: 'Chưa nhập ma', saveKey: 'maDao', sfx: 'ma_dao' };
+    protected readonly cineSfx = '';
     private cast: UltCast | null = null;
     private formOn = false;
     private formT = 0;
@@ -297,6 +298,7 @@ export class MaTu extends Character {
         maSkillFx(G, 'skill_ma_ult', null, G.px, G.py, 340, ULT_END,
             { loop: true, fps: 9, ground: true, fadeIn: 0.15 });
         G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5, true);
+        Audio.play('ma_ult_hoa'); // gầm ngay lúc bấm, không chờ chữ đổi
         // Tuyệt Kỹ hồi đầy sinh lực ngay khi nhập ma
         G.heal(G.stats.maxHp, true);
         G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5, true);
@@ -351,7 +353,6 @@ export class MaTu extends Character {
             U.switched = true;
             setText(U.title, 'HÓA MA');
             setText(U.sub, 'Chân thân ma hiện thế');
-            Audio.play('breakthrough');
             G.screenFlash(0.2, 200, 40, 70);
             this.qiSurge();
         }
@@ -386,7 +387,7 @@ export class MaTu extends Character {
         const G = this.g, t = this.tier;
         G.screenFlash(0.45 + 0.02 * t, 200, 50, 80);
         G.shake(22 + 2 * t);
-        Audio.play('bossdie');
+        Audio.play('ma_ult_no');
         Audio.play('thunder');
         G.fx.ring(G.px, G.py, 20, 600 + 40 * t, MA_COL, 0.75, 12, true);
         G.fx.ring(G.px, G.py, 10, 360 + 16 * t, MA_LIGHT, 0.45, 6, true);
@@ -453,7 +454,7 @@ export class MaTu extends Character {
         G.iframe = Math.max(G.iframe, 0.9);
         G.screenFlash(0.35, 200, 30, 60);
         G.shake(16 + this.tier * 2);
-        Audio.play('bossdie');
+        Audio.play('ma_ult_than');
         G.fx.ring(G.px, G.py, 20, 380 + this.tier * 20, MA_COL, 0.6, 8, true);
         G.fx.burst(G.px, G.py, MA_COL, 46, 340, 4, 0.7);
         if (!maSkillFx(G, 'skill_ma_hoa', null, G.px, G.py, 260, 0.8,

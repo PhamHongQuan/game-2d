@@ -33,7 +33,7 @@ export class PhiKiem extends Skill {
             const a = base + (Math.random() - 0.5) * 1.2;
             g.fx.particle(ox, oy, Math.cos(a) * 140, Math.sin(a) * 140, 0.2, 2, this.col, 6);
         }
-        Audio.play('shoot');
+        Audio.play('kiem_phi');
     }
 }
 
@@ -83,7 +83,7 @@ export class KiemKhi extends Skill {
             }
         }
         g.shake(1.5);
-        Audio.play('slash');
+        Audio.play('kiem_khi');
     }
 }
 
@@ -137,7 +137,7 @@ export class HoThe extends Skill {
                 sl.tx = t.x; sl.ty = t.y;
                 this.timer = this.cd = (lv >= 6 ? 0.65 : 0.9) * g.stats.cdMult;
                 g.fx.spr(SPARK, sl.x, sl.y, 40, 0.15, { tint: this.col2 });
-                Audio.play('shoot');
+                Audio.play('kiem_ho');
             } else this.timer = 0.15;
         }
         const gr = this.gfx;
@@ -245,7 +245,7 @@ export class HoThe extends Skill {
         g.fx.ring(x, y, 8, r, this.col, 0.3, 4);
         g.fx.burst(x, y, this.col, 10, 220, 2.5, 0.35);
         g.shake(1.2);
-        Audio.play('impact', 0.7);
+        Audio.play('kiem_ho_no', 0.7);
     }
     destroy() {
         for (const n of this.nodes) if (n.isValid) n.destroy();
@@ -360,7 +360,7 @@ export class VanKiem extends Skill {
             fx.pillar(tx, ty, 170, R * 0.35, this.blade, 0.28);
             fx.vortex(tx, ty, R * 0.9, this.mark, 0.45, 3);
             g.shake(3);
-            Audio.play('impact');
+            Audio.play('kiem_thien');
         });
     }
 
@@ -435,7 +435,7 @@ export class LoiKiem extends Skill {
             }
         }
         g.shake(1 + 0.4 * heads);
-        Audio.play('thunder');
+        Audio.play('kiem_loi');
     }
 
     private chain(g: GameApi, first: Enemy, hops: number, dmg: number, range: number, hit: { [id: number]: boolean }) {
@@ -527,6 +527,7 @@ export class KiemVuc extends Skill {
         const dmg = 4.6 + 2.8 * (lv - 1);
         // kiếm vực đập theo nhịp sát thương: sóng sáng nở từ tâm ra mép vùng
         g.fx.ring(g.px, g.py, R * 0.3, R, this.c2, 0.4, 3);
+        Audio.play('kiem_vuc');
         let cuts = 0;
         for (const e of g.enemiesInRadius(g.px, g.py, R)) {
             e.slowT = 0.6;
@@ -676,7 +677,7 @@ export class KiemHa extends Skill {
             }
         }
         g.shake(4);
-        Audio.play('shoot');
+        Audio.play('kiem_ha');
     }
 }
 
@@ -715,7 +716,7 @@ export class HuyetKiem extends Skill {
                 this.tick = 0.5;
                 g.damageEnemy(e, 7.4 + 2.8 * (this.level - 1));
                 g.heal(1 + 0.5 * this.level);
-                Audio.play('heal', 0.3); // nhịp hút máu, nhỏ vì lặp lại
+                Audio.play('kiem_huyet_hut', 0.3); // nhịp hút máu, nhỏ vì lặp lại
                 // giọt máu bay từ quái về người chơi
                 for (let i = 0; i < 6; i++) {
                     const sx = e.x + (Math.random() - 0.5) * e.radius * 2, sy = e.y + (Math.random() - 0.5) * e.radius * 2;
@@ -737,7 +738,7 @@ export class HuyetKiem extends Skill {
         this.sealT = 0;
         this.linkT = 0;
         this.timer = this.cd = (6 - 0.4 * (this.level - 1)) * g.stats.cdMult;
-        Audio.play('pick', 0.7); // ấn máu hiện ra
+        Audio.play('kiem_huyet_an', 0.7); // ấn máu hiện ra
     }
 }
 
@@ -766,7 +767,7 @@ export class DoanHon extends Skill {
             const pct = 0.12 + 0.035 * (lv - 1), flat = 27.6 + 18.4 * (lv - 1);
             const mult = e.boss ? (lv >= 6 ? 0.7 : 0.45) : 1;
             g.damageEnemy(e, (e.maxHp * pct + flat) * mult, 0, 0, e.boss ? 0.18 : e.elite ? 0.4 : 0);
-            Audio.play('impact', 2); // tiếng nổ mạnh khi chém
+            Audio.play('kiem_doan_tram', 2); // tiếng nổ mạnh khi chém
             Audio.play('slash');
             // vệt chém lớn ngang quái
             const rot = Math.random() * 360;
@@ -785,7 +786,7 @@ export class DoanHon extends Skill {
         this.target = t;
         this.wait = this.total;
         this.timer = this.cd = (8 - 0.3 * (this.level - 1)) * g.stats.cdMult;
-        Audio.play('magnet', 0.6); // bắt đầu tụ lực
+        Audio.play('kiem_doan_tu', 0.6); // bắt đầu tụ lực
         // ký hiệu tụ lực dưới chân quái, kéo dài suốt thời gian chờ
         if (Sprites.has(DOAN_HON_AN[0])) g.fx.spr(DOAN_HON_AN, t.x, t.y, 120, this.total, { loop: true, fps: 8, ground: true });
         else g.fx.spr(RUNEBURST, t.x, t.y, 110, this.total, { tint: this.col });
@@ -838,6 +839,6 @@ export class ThoiKhong extends Skill {
         g.fx.ring(g.px, g.py, 10, R * 0.6, this.col, 0.45, 4, true);
         g.fx.vortex(g.px, g.py, R * 0.55, this.col, 0.8, 4);
         g.shake(5);
-        Audio.play('magnet', 0.9); // Spirit — tiếng linh khí rít, hợp với thời không đình trệ
+        Audio.play('kiem_thoi_khong', 0.9); // chưa có file thì phát tiếng linh khí rít
     }
 }

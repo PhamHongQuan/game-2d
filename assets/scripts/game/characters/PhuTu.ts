@@ -15,7 +15,7 @@ const THUY = hex('#8fd3ff');
 const HOA = hex('#ff8a4a');
 const THO = hex('#d8a05a');
 const ELEM = [KIM, MOC, THUY, HOA, THO];
-const ELEM_SFX = ['slash', 'heal', 'magnet', 'shoot', 'impact'];
+const ELEM_SFX = ['phu_ult_kim', 'phu_ult_moc', 'phu_ult_thuy', 'phu_ult_hoa', 'phu_ult_tho'];
 const DARK = hex('#120a1e');
 
 const AN_AT = [20, 60, 120, 200, 320];
@@ -92,7 +92,8 @@ export class PhuTu extends Character {
     private cast: UltCast | null = null;
     private burns: { e: Enemy; left: number; tick: number; dmg: number }[] = [];
 
-    protected readonly tierStyle: TierStyle = { at: AN_AT, col: AN_COL, edge: hex('#ffd76a'), soft: new Color(255, 230, 170, 255), none: 'Ngũ Hành Ấn', saveKey: 'phuAn', pips: AN_PIPS };
+    protected readonly tierStyle: TierStyle = { at: AN_AT, col: AN_COL, edge: hex('#ffd76a'), soft: new Color(255, 230, 170, 255), none: 'Ngũ Hành Ấn', saveKey: 'phuAn', pips: AN_PIPS, sfx: 'phu_an' };
+    protected readonly cineSfx = '';
 
     get hasUlt() { return true; }
     get casting() { return this.cast !== null; }
@@ -297,7 +298,7 @@ export class PhuTu extends Character {
         const power = 1 + 0.06 * tier;
         G.screenFlash(0.35 + tier * 0.02, 255, 245, 210);
         G.shake(16 + tier * 2);
-        Audio.play('bossdie');
+        Audio.play('phu_ult_no');
         Audio.play('thunder');
         G.fx.ring(G.px, G.py, 20, 620 + tier * 35, ULT_GOLD, 0.8, 10 + tier, true);
         G.fx.ring(G.px, G.py, 10, 380 + tier * 20, WHITE, 0.5, 6, true);
