@@ -13,7 +13,7 @@ import { Fx, FX_SPARK as SPARK } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { realmSfx } from '../game/Breakthrough';
-import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage } from '../game/Skills';
+import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage, thiMark, THI } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 import { PreviewHost } from './PreviewUlt';
 
@@ -46,6 +46,7 @@ export class PreviewScreen implements GameApi {
     time = 0;
     px = 0;
     py = 0;
+    homeT = 0;
     stats: PlayerStats;
     fx: Fx;
     projLayer: Node;
@@ -531,7 +532,7 @@ export class PreviewScreen implements GameApi {
             d.x = d.hx; d.y = d.hy;
             d.node.setPosition(d.x, d.y);
         }
-        this.deathDemo = false; this.deathDemoT = 0;
+        this.deathDemo = false; this.deathDemoT = 0; this.px = this.py = 0;
         maDeathQueue.length = 0;
         this.btQueue.length = 0;
         for (const t of this.texts) t.label.node.destroy();
@@ -715,8 +716,17 @@ export class PreviewScreen implements GameApi {
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (giống Game)
         const big = this.playerNode.scale.x;
         // phóng to quanh bàn chân như trong trận
-        this.playerNode.setPosition(0, 24 * (big - 1));
-        this.aura.setPosition(0, 20 * (big - 1) + (casting && this.avatar ? this.avatar.lift * big : 0));
+        // chiêu dịch chuyển như Hoán Thi dời người đi: đứng đó một lúc rồi về giữa sân
+        if (this.px || this.py) {
+            this.homeT += realDt;
+            if (this.homeT > 1.5) {
+                this.fx.burst(this.px, this.py, WHITE, 10, 120, 2.5, 0.3);
+                this.px = this.py = 0;
+                this.homeT = 0;
+            }
+        } else this.homeT = 0;
+        this.playerNode.setPosition(this.px, this.py + 24 * (big - 1));
+        this.aura.setPosition(this.px, this.py + 20 * (big - 1) + (casting && this.avatar ? this.avatar.lift * big : 0));
         this.aura.setScale(big);
         this.aura.update(dt, this.realm, t);
         this.runDeathDemo(dt);
@@ -726,6 +736,7 @@ export class PreviewScreen implements GameApi {
             this.deathDemo = false;
         }
         // như Game: nhân vật tự cập nhật mỗi khung hình, nên hiệu ứng theo tầng tự bật tắt khi đổi tầng
+        THI.raised = 0; // sân tập: tầng do người xem chọn, thi binh dựng lên không cộng điểm Thi Đạo
         H.update(dt);
         // tab hệ tầng: khung hoạt ảnh đặc trưng chạy theo nhịp thật
         if (this.tierPrev) this.tierPrev.update(realDt);
@@ -820,6 +831,19 @@ export class PreviewScreen implements GameApi {
      */
     runDeathDemo(dt: number) {
         const id = this.defs[this.sel].id;
+        // Thi Tu: cứ chừng 1 giây giả lập hạ một tượng đá, tượng đang dính dây mực sẽ đứng dậy thành thi binh
+        if (this.char.id === 'thi_tu') {
+            this.deathDemoT -= dt;
+            if (this.deathDemoT > 0) return;
+            this.deathDemoT = 1.1;
+            const d = this.dummies[Math.floor(Math.random() * this.dummies.length)];
+            if (!d) return;
+            // chiêu cần thi binh có sẵn: cho tượng dính dây mực trước khi hạ để chắc chắn đứng dậy
+            if (id !== 'cau_thi_tuyen' && id !== 'khoi_thi') thiMark(d, this, 3);
+            this.hero.onEnemyKilled(d);
+            this.skills[0]?.previewKill(this);
+            return;
+        }
         if (id !== 'oan_hon' && id !== 'huyet_no_an') return;
         this.deathDemoT -= dt;
         if (this.deathDemoT > 0) return;

@@ -81,11 +81,12 @@ export class Avatar {
             this.cols2.push(hex(r.c2));
         }
         this.finalRealm = Math.max(0, realms.length - 1);
-        this.auraStyle = name === 'char_phu_tu' ? 'phu' : name === 'char_ma_tu' ? 'ma' : name === 'char_phat_tu' ? 'phat' : 'kiem';
+        this.auraStyle = name === 'char_phu_tu' ? 'phu' : name === 'char_ma_tu' ? 'ma' : name === 'char_phat_tu' ? 'phat' : name === 'char_thi_tu' ? 'thi' : 'kiem';
         this.backKind = this.auraStyle === 'ma' ? 'blade' : weapon === 'sword' ? 'sword' : 'phu';
-        this.backItem = this.backKind === 'blade' ? 'proj_ma_blade_fan' : this.backKind === 'sword' ? 'proj_sword' : weapon === 'staff' ? 'proj_trang_hat' : 'proj_phu';
-        this.backCount = this.backKind === 'phu' ? 5 : 6; // Phù Tu: 5 lá phù cho 5 hệ
-        this.backSize = this.backKind === 'sword' ? 48 : this.backKind === 'blade' ? 140 : weapon === 'staff' ? 18 : 36;
+        const thi = this.auraStyle === 'thi'; // Thi Tu: quan tài nhỏ xoè sau lưng
+        this.backItem = this.backKind === 'blade' ? 'proj_ma_blade_fan' : this.backKind === 'sword' ? 'proj_sword' : thi ? 'skill_quan_tai' : weapon === 'staff' ? 'proj_trang_hat' : 'proj_phu';
+        this.backCount = thi ? 4 : this.backKind === 'phu' ? 5 : 6; // Phù Tu: 5 lá phù cho 5 hệ
+        this.backSize = this.backKind === 'sword' ? 48 : this.backKind === 'blade' ? 140 : thi ? 28 : weapon === 'staff' ? 18 : 36;
         this.base = name;
         this.skin = name;
         this.glowBase = name;
@@ -124,7 +125,8 @@ export class Avatar {
     /** hình aura riêng của hệ (aura_<hệ>_3 / aura_<hệ>_6); chưa có thì dùng art Kiếm Tu */
     private realmArt(slot: string, fallback: string): string {
         const f = 'aura_' + this.auraStyle + '_' + slot;
-        return this.auraStyle !== 'kiem' && Sprites.has(f) ? f : fallback;
+        // Thi Tu chưa có hình riêng thì dùng bóng nhân vật, không mượn hình Kiếm Tu
+        return this.auraStyle !== 'kiem' && (Sprites.has(f) || this.auraStyle === 'thi') ? f : fallback;
     }
 
     /** đổi bộ y phục + số kiếm sau lưng theo cảnh giới k (0..8) */

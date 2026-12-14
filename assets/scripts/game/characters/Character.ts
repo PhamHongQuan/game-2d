@@ -329,8 +329,8 @@ export abstract class Character {
 
     // ---------------- lưu ván ----------------
     /** các field gộp thẳng vào bản lưu ván, giữ tên cũ để save cũ vẫn nạp được */
-    saveState(): { [k: string]: number } {
-        const o: { [k: string]: number } = this.hasUlt ? { ult: Math.round(this.ult * 1000) / 1000 } : {};
+    saveState(): { [k: string]: number | object } {
+        const o: { [k: string]: number | object } = this.hasUlt ? { ult: Math.round(this.ult * 1000) / 1000 } : {};
         if (this.tierStyle) o[this.tierStyle.saveKey] = this.tierPts;
         return o;
     }

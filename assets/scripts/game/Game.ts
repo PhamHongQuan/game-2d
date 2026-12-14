@@ -19,7 +19,7 @@ import { realmSfx } from './Breakthrough';
 import { Obstacles } from './Obstacles';
 import { Avatar } from './Avatar';
 import { setWorldSeed, inDeepWater } from './World';
-import { SKILLS, Skill, getSkillDef, rollDamage, phatDecoys, DECOY_R2 } from './Skills';
+import { SKILLS, Skill, getSkillDef, rollDamage, phatDecoys, DECOY_R2, thiBodies, thiLure } from './Skills';
 import type { PhatDecoy } from './Skills';
 import type { Enemy, Projectile, ProjectileSpec, PlayerStats, GameApi } from './Types';
 import { CodexScreen } from '../ui/CodexScreen';
@@ -952,6 +952,8 @@ export class Game implements GameApi, CharHost {
             // Phật Tu: tượng La Hán kéo quái thường trong tầm về phía mình
             let lure: PhatDecoy | null = null;
             if (phatDecoys.length && !e.boss) for (const s of phatDecoys) if (s.hp > 0 && s.node.isValid && (s.x - e.x) ** 2 + (s.y - e.y) ** 2 < DECOY_R2) { lure = s; break; }
+            // Thi Tu: quái thường chạm thi binh thì đứng lại cắn nó
+            if (!lure && thiBodies.length) lure = thiLure(e);
             let dx = (lure ? lure.x : px) - e.x, dy = (lure ? lure.y : py) - e.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
             dx /= d; dy /= d;

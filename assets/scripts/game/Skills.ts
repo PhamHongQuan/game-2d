@@ -3,6 +3,7 @@ import { PhiKiem, KiemKhi, HoThe, VanKiem, LoiKiem, KiemVuc, KiemHa, HuyetKiem, 
 import { HoaPhu, HanBangPhu, BatQuaiPhuTran, ThoPhuTran, DocPhu, KimQuangBaoPhu, VanPhuTePhat, ThaiHuPhu, BaoPhu, DietVuongPhu } from './SkillsPhu';
 import { HuyetTrao, MaViem, HuyetBao, OanHon, HuyetNoAn, HuyetTran, TaAnh, MaHuyetPhun, MaHoa, HonDoat } from './SkillsMa';
 import { ThienTruong, SuTuHong, TrangHat, MoTung, PhatThuAn, KimCangXu, LienHoaToa, DuAm, CongMinhChung, DaiBiChu } from './SkillsPhat';
+import { CauThiTuyen, KhoiThi, ThiBao, DanThiLinh, HoanThiThuat, MacDauTuyen, ThiDocVu, DuongThiQuan, DongGiapThi, AmKhiQuanThe, ThiTrieu } from './SkillsThi';
 
 // logic chiêu: SkillBase.ts (lớp gốc, hàm dùng chung), SkillsKiem.ts, SkillsPhu.ts, SkillsMa.ts
 export { Skill, skillGlyph, skillIcon, rollDamage } from './SkillBase';
@@ -10,11 +11,13 @@ export type { SkillDef } from './SkillBase';
 export { maDeathQueue, maSkillFx } from './SkillsMa';
 export { PHAT, phatDecoys, phatReset, phatWave, phatRing, isDinh, drawBell, DECOY_R2, PHAT_GOLD, PHAT_BRONZE, PHAT_LIGHT } from './SkillsPhat';
 export type { PhatDecoy } from './SkillsPhat';
+export { THI, thiBodies, thiLure, thiMark, thiReset, thiOnKill, thiRaise, thiBlast, thiSave, thiLoad, THI_GREEN, THI_DARK, COFFIN } from './SkillsThi';
 
 const KT = ['kiem_tu'];
 const PT = ['phu_tu'];
 const MT = ['ma_tu'];
 const BT = ['phat_tu'];
+const TT = ['thi_tu'];
 
 export const SKILLS: SkillDef[] = [
     // --- Chủ động: Kiếm Tu ---
@@ -255,6 +258,73 @@ export const SKILLS: SkillDef[] = [
         id: 'hong_chung_quyet', name: 'Hồng Chung Quyết', short: 'HC', kind: 'passive', maxLevel: 3, color: '#c08a28', chars: BT,
         desc: ['Chuông cần ít hơn 1 Âm, sóng rộng thêm 8%.', 'Bớt thêm 1 Âm, sóng rộng thêm 8%.', 'Bớt thêm 1 Âm, sóng rộng thêm 8%.'],
         apply: (s, lv) => { s.bellCut = (s.bellCut || 0) + lv; },
+    },
+    // --- Chủ động: Thi Tu ---
+    {
+        id: 'cau_thi_tuyen', name: 'Câu Thi Tuyến', short: 'CT', kind: 'active', maxLevel: 6, color: '#5a6a5a', chars: TT,
+        desc: ['Đánh thường. Búng dây mực quất quái gần nhất. Quái chết khi còn vết mực thì đứng dậy làm thi binh.', '+Sát thương.', 'Quất nhanh hơn.', 'Dây nảy sang con thứ hai.', '+Sát thương, quất nhanh hơn.', 'Vết mực giữ lâu hơn, 5 giây.'],
+        make: (d) => new CauThiTuyen(d),
+    },
+    {
+        id: 'khoi_thi', name: 'Khởi Thi', short: 'KT', kind: 'active', maxLevel: 6, color: '#5ef0d0', chars: TT,
+        desc: ['Đánh thức xác quái gần nhất thành thi binh, không cần vết mực.', '+Máu thi binh, hồi chiêu nhanh hơn.', 'Hồi chiêu nhanh hơn.', 'Mỗi lần dựng 2 xác.', '+Máu thi binh, hồi chiêu nhanh hơn.', 'Hồi chiêu nhanh hơn nhiều.'],
+        make: (d) => new KhoiThi(d),
+    },
+    {
+        id: 'thi_bao', name: 'Thi Bạo', short: 'TB', kind: 'active', maxLevel: 6, color: '#6f9a5a', chars: TT,
+        desc: ['Thi binh yếu nhất đứng cạnh quái tự nổ, gây sát thương diện rộng.', '+Sát thương, +phạm vi.', 'Hồi chiêu nhanh hơn.', '+Sát thương, +phạm vi.', 'Hồi chiêu nhanh hơn.', '+Sát thương lớn, +phạm vi.'],
+        make: (d) => new ThiBao(d),
+    },
+    {
+        id: 'dan_thi_linh', name: 'Dẫn Thi Linh', short: 'DL', kind: 'active', maxLevel: 6, color: '#c8b070', chars: TT,
+        desc: ['Lắc chuông. Mọi thi binh dồn vào con quái nhiều máu nhất, cắn nhanh hơn 50% trong 3 giây.', 'Cắn nhanh hơn.', 'Hồi chiêu nhanh hơn.', 'Cắn nhanh hơn.', 'Hồi chiêu nhanh hơn.', 'Dồn lâu hơn, 4 giây.'],
+        make: (d) => new DanThiLinh(d),
+    },
+    {
+        id: 'hoan_thi', name: 'Hoán Thi Thuật', short: 'HT', kind: 'active', maxLevel: 6, color: '#7a9a8a', chars: TT,
+        desc: ['Bị vây thì đổi chỗ với thi binh xa nhất, để lại xác giả hút quái.', '+Máu xác giả.', 'Hồi chiêu nhanh hơn.', 'Đổi xong 2 giây không nhận sát thương.', '+Máu xác giả, hồi chiêu nhanh hơn.', 'Xác giả nổ khi gục.'],
+        make: (d) => new HoanThiThuat(d),
+    },
+    {
+        id: 'muc_tuyen', name: 'Mặc Đẩu Tuyến', short: 'MĐ', kind: 'active', maxLevel: 6, color: '#5a5a66', chars: TT,
+        desc: ['Dây mực nối các thi binh. Quái băng qua dây bị sát thương và chậm 30%.', '+Sát thương.', 'Chậm 40%.', '+Sát thương.', 'Dây cắt nhanh hơn.', '+Sát thương lớn.'],
+        make: (d) => new MacDauTuyen(d),
+    },
+    {
+        id: 'thi_doc_vu', name: 'Thi Độc Vụ', short: 'ĐV', kind: 'active', maxLevel: 6, color: '#7ab04a', chars: TT,
+        desc: ['Thi binh tỏa khí độc, quái đứng sát bị trúng độc mỗi giây.', '+Sát thương, +vùng độc.', '+Sát thương, +vùng độc.', '+Sát thương, +vùng độc.', '+Sát thương, +vùng độc.', '+Sát thương, +vùng độc.'],
+        make: (d) => new ThiDocVu(d),
+    },
+    {
+        id: 'duong_thi_quan', name: 'Dưỡng Thi Quan', short: 'DQ', kind: 'active', maxLevel: 6, color: '#8a5a3a', chars: TT,
+        desc: ['Đặt quan tài 6 giây. Thi binh đứng gần hồi 10% máu mỗi giây.', 'Hồi chiêu nhanh hơn.', 'Quan tài đứng 8 giây.', '+Vùng hồi máu.', 'Hồi chiêu nhanh hơn.', 'Thi binh trong vùng cắn mạnh hơn 30%.'],
+        make: (d) => new DuongThiQuan(d),
+    },
+    {
+        id: 'dong_giap', name: 'Đồng Giáp Thi', short: 'ĐG', kind: 'active', maxLevel: 6, color: '#c08a50', chars: TT,
+        desc: ['Ghép 3 thi binh yếu nhất thành một Đồng Thi to, máu gộp lại tăng 50%. Đồng Thi kéo quái thường về phía nó.', '+Máu, +tầm kéo quái.', 'Hồi chiêu nhanh hơn.', '+Máu, +tầm kéo quái.', 'Hồi chiêu nhanh hơn.', '+Máu lớn, +tầm kéo quái.'],
+        make: (d) => new DongGiapThi(d),
+    },
+    {
+        id: 'am_khi', name: 'Âm Khí Quán Thể', short: 'ÂK', kind: 'active', maxLevel: 6, color: '#5aa08a', chars: TT,
+        desc: ['Máu dưới 65% thì hút 20% máu mọi thi binh, mỗi thi binh hồi 2% sinh lực. Tối đa 30% mỗi lần.', '+Máu hồi.', 'Hồi chiêu nhanh hơn.', '+Máu hồi.', 'Hồi chiêu nhanh hơn.', '+Máu hồi, hồi chiêu nhanh hơn.'],
+        make: (d) => new AmKhiQuanThe(d),
+    },
+    {
+        id: 'thi_trieu', name: 'Thi Triều', short: 'TR', kind: 'active', maxLevel: 6, color: '#4a5a40', chars: TT,
+        desc: ['Đất nứt, 4 thi binh tạm thời trồi lên cạnh quái gần nhất, đứng 5 giây.', '+1 thi binh.', 'Hồi chiêu nhanh hơn.', '+1 thi binh.', 'Hồi chiêu nhanh hơn.', '+1 thi binh, hồi chiêu nhanh hơn.'],
+        make: (d) => new ThiTrieu(d),
+    },
+    // --- Bị động: Thi Tu ---
+    {
+        id: 'thi_y', name: 'Thi Ý Thông Huyền', short: 'TY', kind: 'passive', maxLevel: 5, color: '#5ef0d0', chars: TT,
+        desc: ['+10% sát thương.', '+10% sát thương.', '+10% sát thương.', '+10% sát thương.', '+10% sát thương.'],
+        apply: (s, lv) => { s.dmgMult *= 1 + 0.1 * lv; },
+    },
+    {
+        id: 'thi_khi', name: 'Thi Khí Hộ Thân', short: 'TK', kind: 'passive', maxLevel: 5, color: '#6a8a6a', chars: TT,
+        desc: ['Mỗi thi binh đang đứng giảm 1% sát thương nhận vào, tối đa 8%.', 'Tối đa 10%.', 'Tối đa 12%.', 'Tối đa 14%.', 'Tối đa 15%.'],
+        apply: (s, lv) => { s.thiGuard = Math.min(0.15, 0.06 + 0.02 * lv); },
     },
     // --- Bị động: dùng chung ---
     {

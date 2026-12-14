@@ -15,6 +15,7 @@ export interface PlayerStats {
     crit: number; // tỉ lệ bạo kích (x2 sát thương)
     projBonus: number; // số kiếm/đạn cộng thêm
     bellCut?: number; // Phật Tu: số Âm chuông bớt cần, từ Hồng Chung Quyết
+    thiGuard?: number; // Thi Tu: mức giảm sát thương tối đa của Thi Khí Hộ Thân
 }
 
 export interface Enemy {

@@ -145,3 +145,27 @@ Lưu ý:
 - `phat_truong` và `phat_mo` phát rất dày: chọn tiếng ngắn, nhẹ, không chói, nghe 100 lần không mệt.
 - `phat_dai_chuong` phát 9 lần cách nhau 0,33 giây: phần ngân dài sẽ chồng lên nhau, nên đầu tiếng phải gọn.
 - `phat_chuong` và `phat_dai_chuong` cần khác nhau rõ: chuông nhỏ cao và trong, chuông lớn trầm và dày.
+
+## Thi Tu
+
+Chất chung: gỗ mục, chuông đồng nhỏ khô, đất đá, tiếng khò khè trầm. Rùng rợn nhưng không máu me. Tránh tiếng zombie phim Mỹ, tiếng hét, tiếng xé thịt.
+
+| File | Dài | Phát khi | Nghe như | Từ khóa tìm | Đang dùng tạm | Prompt tạo bằng AI |
+|---|---|---|---|---|---|---|
+| `thi_tuyen` | 0,1–0,2 s | Câu Thi Tuyến, đòn thường, rất thường xuyên | tiếng dây quất vút rồi tách gọn | `whip crack light`, `string snap`, `rope lash` | slash | `Very short light lash of a thin taut string snapping through the air, quick whip swish ending in a soft dry snap, close, no reverb, 0.15 seconds` |
+| `thi_day` | 0,4–0,6 s | thi binh đứng dậy | tiếng khớp xương răng rắc rồi một hơi khò trầm | `bones crack rise`, `undead rise groan short` | magnet | `A corpse stiffly rising from the ground, a few dry joint cracks followed by a short low raspy breath, eerie but not gory, 0.5 seconds` |
+| `thi_can` | dưới 0,15 s | thi binh cắn, phát rất dày | tiếng ngoạm khô, gọn | `bite snap short`, `jaw snap` | hit | `Single quick dry jaw snap, short muted bite, no gore, no squish, very short, 0.1 seconds` |
+| `thi_bao` | 0,4–0,6 s | Thi Bạo, thi binh nổ, Tuyệt Kỹ hết giờ | tiếng nổ bụp trầm kèm khí phụt | `muffled explosion gas`, `poison burst` | impact | `Muffled low burst of a body releasing a cloud of toxic gas, soft boom with a hissing gas puff, no gore, 0.5 seconds` |
+| `thi_linh` | 0,8–1,2 s | Dẫn Thi Linh lắc chuông | chuông đồng nhỏ lắc leng keng vài nhịp | `hand bell shake`, `small bell ring rhythmic` | phat_chuong | `A small bronze taoist hand bell shaken three times in a quick rhythm, dry metallic ringing, slightly eerie, short decay, 1 second` |
+| `thi_hoan` | 0,3–0,5 s | Hoán Thi Thuật đổi chỗ | tiếng hút gió ngược rồi bụp nhẹ | `teleport swap whoosh`, `reverse whoosh pop` | magnet | `Quick reverse whoosh sucking inward followed by a soft hollow pop, dark magical swap, 0.4 seconds` |
+| `thi_quan` | 0,6–0,9 s | đặt Dưỡng Thi Quan | quan tài gỗ nặng dộng xuống đất | `wooden coffin thud`, `heavy wood drop` | impact | `Heavy wooden coffin dropped upright onto dirt ground, deep hollow wooden thud with a short creak, 0.8 seconds` |
+| `thi_dong` | 0,5–0,8 s | ghép Đồng Giáp Thi | tiếng kim loại đồng đập vào nhau, nặng | `metal armor clank heavy`, `bronze plates` | impact | `Several heavy bronze plates slamming together into armor, dull metallic clank with a short low ring, 0.6 seconds` |
+| `thi_am_khi` | 0,8–1,2 s | Âm Khí Quán Thể hút máu | luồng khí lạnh hút vào, có tiếng thở dài | `dark energy absorb`, `cold wind inhale` | heal | `Cold ghostly wind being drawn inward in a smooth swell, with a faint low sigh at the end, dark and calm, 1 second` |
+| `thi_trieu` | 0,8–1,2 s | Thi Triều, đất nứt | đất nứt răng rắc, đá vụn lăn | `ground crack rumble`, `earth break` | impact | `Ground cracking open with a deep rumble and crumbling dirt and pebbles, short and heavy, 1 second` |
+| `thi_ult_roi` | 1–1,5 s | Tuyệt Kỹ: quan tài rơi cắm xuống | nhiều quan tài gỗ dộng xuống gần như cùng lúc | `many wooden impacts`, `heavy wood crash` | impact | `A rapid volley of a dozen heavy wooden coffins slamming into the ground almost at once, deep hollow thuds with dust and a short rumble, 1.2 seconds` |
+| `thi_ult_mo` | 1,5–2,5 s | Tuyệt Kỹ: nắp bật ra, thi binh đứng dậy | nắp gỗ bật kẽo kẹt, rồi tiếng khò trầm nhiều giọng dâng lên | `coffin lid creak open`, `undead chorus groan` | breakthrough | `Many coffin lids creaking and bursting open together, followed by a low chorus of raspy undead breaths rising in a dark swell, eerie, no screams, 2 seconds` |
+
+Lưu ý:
+- `thi_tuyen` và `thi_can` phát rất dày: chọn tiếng ngắn, khô, nhỏ. Code đã giãn cách 0,08 giây.
+- `thi_day` phát mỗi lần dựng thi binh, có thể vài lần mỗi giây khi đông quái: tiếng phải nhẹ.
+- `thi_ult_roi` và `thi_ult_mo` cách nhau 0,5 giây: đuôi tiếng rơi nên tắt nhanh.

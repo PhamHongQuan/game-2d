@@ -100,11 +100,17 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'icon_cong_minh_chung': 48, 'icon_dai_bi_chu': 48, 'icon_phat_y': 48, 'icon_hong_chung_quyet': 48,
             'aura_phat_0': 64, 'aura_phat_1': 64, 'aura_phat_2': 16, 'aura_phat_3': 24,
             'aura_phat_4': 32, 'aura_phat_5': 64, 'aura_phat_6': 64,
-            'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128}
+            'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128,
+            # Thi Tu (art/THI_TU.md)
+            'skill_quan_tai': 48, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64,
+            'icon_cau_thi_tuyen': 48, 'icon_khoi_thi': 48, 'icon_thi_bao': 48, 'icon_dan_thi_linh': 48,
+            'icon_hoan_thi': 48, 'icon_muc_tuyen': 48, 'icon_thi_doc_vu': 48, 'icon_duong_thi_quan': 48,
+            'icon_dong_giap': 48, 'icon_am_khi': 48, 'icon_thi_trieu': 48, 'icon_thi_y': 48,
+            'icon_thi_khi': 48, 'icon_ult_bach_quan': 48}
 
 # AI tô trắng các khoang kín: vòng chú, bánh xe, quai chuông, càng chày. Xoá nền từ góc không lọt vào được
 WHITE_HOLES = {'skill_dai_bi', 'skill_dinh', 'proj_kim_cang_xu', 'skill_chuong', 'skill_mo',
-               'aura_phat_0', 'aura_phat_1', 'aura_phat_5'}
+               'aura_phat_0', 'aura_phat_1', 'aura_phat_5', 'aura_thi_0', 'aura_thi_5'}
 
 # Nền đất và nước: ảnh phủ kín khung, KHÔNG cắt sát, KHÔNG xoá nền — phải giữ đúng mép để ghép liền mạch
 TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')

@@ -10,6 +10,9 @@ interface Petal { x: number; y: number; vx: number; vy: number; rot: number; spi
 interface Bolt { pts: number[]; life: number; max: number; big: boolean; }
 
 const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân vật)
+const INK = new Color(26, 26, 26, 255);
+const BRONZE = new Color(192, 138, 40, 255);
+const COFFIN_WOOD = new Color(58, 38, 24, 255);
 const KIEP_COL = new Color(200, 150, 255, 255); // tím sét Độ Kiếp
 const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
 
@@ -80,7 +83,7 @@ export class Aura {
     private own(slot: string): string {
         if (this.style === 'kiem') return 'aura_' + slot;
         const f = 'aura_' + this.style + '_' + slot;
-        return Sprites.has(f) || Sprites.has(f + '_0') ? f : 'aura_' + slot;
+        return Sprites.has(f) || Sprites.has(f + '_0') || this.style === 'thi' ? f : 'aura_' + slot;
     }
 
     /** cảnh 4: dải lửa riêng (aura_<hệ>_4_0..3) hoặc một hình đơn (aura_<hệ>_4) lặp quanh chân */
@@ -135,7 +138,9 @@ export class Aura {
         if (realm <= 3 && this.style === 'kiem') this.earlyRing(g, t, realm, c1, c2, pulse);
 
         // ---- mỗi cảnh giới một biểu hiện riêng (không cộng dồn) ----
-        switch (realm) {
+        // Thi Tu chưa có hình riêng: vẽ bằng code theo chất luyện thi
+        const custom = this.style === 'thi' && this.thiAura(g, fg, dt, t, realm, c1, c2, pulse);
+        if (!custom) switch (realm) {
             case 0: // Luyện Khí: vòng linh khí xoáy (hình riêng), hạt linh khí bên dưới
                 this.groundSpr('khi', this.own('0'), 128, t * 25, 205 + 30 * pulse);
                 break;
@@ -223,6 +228,81 @@ export class Aura {
             if (!this.used[k]) this.sprs[k].node.active = false;
         }
         this.used = {};
+    }
+
+    /** aura Thi Tu theo cảnh giới; false = dùng cách chung của mọi hệ */
+    private thiAura(g: Graphics, fg: Graphics, dt: number, t: number, realm: number, c1: Color, c2: Color, pulse: number): boolean {
+        if (Sprites.has('aura_thi_' + realm)) return false;
+        switch (realm) {
+            case 0: { // Dưỡng Thi: khói xác xoáy dưới chân
+                for (let i = 0; i < 12; i++) {
+                    const a = i * TAU / 12 + t * 0.8, R = 38 + 4 * Math.sin(t * 2 + i);
+                    g.fillColor = this.c(i % 2 ? c1 : c2, 70 + 40 * Math.sin(t * 3 + i * 1.7));
+                    g.ellipse(Math.cos(a) * R, FOOT + Math.sin(a) * R * 0.42, 9, 4.5);
+                    g.fill();
+                }
+                return true;
+            }
+            case 1: { // Khu Thi: trận dây mực, hai khung vuông xoay ngược chiều
+                for (const [R, rot, col, a] of [[46, t * 0.5, INK, 210], [32, -t * 0.7, c2, 170]] as [number, number, Color, number][]) {
+                    g.lineWidth = 2;
+                    g.strokeColor = this.c(col, a);
+                    for (let k = 0; k <= 4; k++) {
+                        const ang = rot + k * TAU / 4, x = Math.cos(ang) * R, y = FOOT + Math.sin(ang) * R * 0.42;
+                        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+                    }
+                    g.stroke();
+                }
+                g.fillColor = this.c(c1, 40 + 30 * pulse);
+                g.ellipse(0, FOOT, 22, 9); g.fill();
+                return true;
+            }
+            case 2: { // Thiết Thi: ba chuông dẫn thi bay vòng quanh người
+                for (let i = 0; i < 3; i++) {
+                    const a = t * 1.4 + i * TAU / 3, sy = Math.sin(a);
+                    this.thiBell(sy > 0 ? g : fg, Math.cos(a) * 38, 14 + sy * 14 + Math.sin(t * 4 + i) * 2, c2);
+                }
+                return true;
+            }
+            case 5: { // Dạ Xoa: sáu quan tài nhỏ xếp vòng dưới chân, gợn sóng không gian
+                for (let i = 0; i < 6; i++) {
+                    const a = i * TAU / 6 + t * 0.4, sy = Math.sin(a);
+                    this.thiCoffin(sy > 0 ? g : fg, Math.cos(a) * 48, FOOT + 6 + sy * 20, 0.55, c1);
+                }
+                this.updateRipples(g, dt, realm, c1, c2);
+                return true;
+            }
+            case 7: { // Kim Thân Thi: quan tài lớn dựng sau lưng, toả khí xác
+                g.fillColor = this.c(c2, 50 + 30 * pulse);
+                g.ellipse(0, 34, 40, 50); g.fill();
+                const s = this.spr('thiquan', 'skill_quan_tai', this.node, 96);
+                if (s) {
+                    s.node.setPosition(0, 34 + Math.sin(t * 1.5) * 2);
+                    s.color = this.tmp.set(255, 255, 255, 215);
+                } else this.thiCoffin(g, 0, 34, 2.2, c1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private thiBell(g: Graphics, x: number, y: number, c: Color) {
+        g.fillColor = this.c(BRONZE, 235);
+        g.moveTo(x - 3, y + 6); g.lineTo(x + 3, y + 6); g.lineTo(x + 6, y - 4); g.lineTo(x - 6, y - 4); g.close(); g.fill();
+        g.fillColor = this.c(c, 200);
+        g.circle(x, y - 6, 2); g.fill();
+        g.rect(x - 1, y + 6, 2, 3); g.fill();
+    }
+
+    private thiCoffin(g: Graphics, x: number, y: number, k: number, glow: Color) {
+        g.fillColor = this.c(glow, 60);
+        g.ellipse(x, y, 13 * k, 18 * k); g.fill();
+        g.fillColor = this.c(COFFIN_WOOD, 240);
+        g.moveTo(x - 6 * k, y - 13 * k); g.lineTo(x + 6 * k, y - 13 * k); g.lineTo(x + 8 * k, y + 7 * k);
+        g.lineTo(x, y + 12 * k); g.lineTo(x - 8 * k, y + 7 * k); g.close(); g.fill();
+        g.strokeColor = this.c(INK, 230);
+        g.lineWidth = Math.max(1, k);
+        g.moveTo(x - 7 * k, y - 2 * k); g.lineTo(x + 7 * k, y + 2 * k); g.stroke();
     }
 
     /** sprite aura theo khoá; null nếu atlas chưa có hình (khi đó vẽ bằng code) */

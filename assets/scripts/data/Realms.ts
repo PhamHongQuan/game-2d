@@ -6,10 +6,10 @@ export interface Realm {
 }
 
 /** hệ hình ảnh aura / đột phá; Kiếm Tu dùng bộ gốc aura_ / breakthrough_ */
-export type AuraStyle = 'kiem' | 'phu' | 'ma' | 'phat';
+export type AuraStyle = 'kiem' | 'phu' | 'ma' | 'phat' | 'thi';
 
 export function auraStyleOf(charId: string): AuraStyle {
-    return charId === 'phu_tu' ? 'phu' : charId === 'ma_tu' ? 'ma' : charId === 'phat_tu' ? 'phat' : 'kiem';
+    return charId === 'phu_tu' ? 'phu' : charId === 'ma_tu' ? 'ma' : charId === 'phat_tu' ? 'phat' : charId === 'thi_tu' ? 'thi' : 'kiem';
 }
 
 /**
@@ -65,6 +65,19 @@ export const PHAT_REALMS: Realm[] = [
     { name: 'Hợp Thể', c1: '#ffd76a', c2: '#ffffff', desc: 'La Hán: dứt hết phiền não' },
     { name: 'Đại Thừa', c1: '#fff2b8', c2: '#ffcf4a', desc: 'Bồ Tát: nguyện độ chúng sinh' },
     { name: 'Độ Kiếp', c1: '#fff2b8', c2: '#a8d8ff', desc: 'Thành Phật: qua kiếp, chứng quả' },
+];
+
+/** Cảnh giới của Thi Tu: cùng 9 bậc chuẩn, bậc luyện thi ghi trong mô tả */
+export const THI_REALMS: Realm[] = [
+    { name: 'Luyện Khí', c1: '#3a8a86', c2: '#a8f0e0', desc: 'Dưỡng Thi: học căng dây mực, giữ xác không rữa' },
+    { name: 'Trúc Cơ', c1: '#3a9a90', c2: '#b8f8e8', desc: 'Khu Thi: lắc chuông là xác đứng dậy' },
+    { name: 'Kim Đan', c1: '#40b0a0', c2: '#c8fff0', desc: 'Thiết Thi: luyện xác cứng như sắt' },
+    { name: 'Nguyên Anh', c1: '#38a0b0', c2: '#b0f0ff', desc: 'Âm Thi: xác chứa âm khí, đi trong đêm không tiếng' },
+    { name: 'Hóa Thần', c1: '#3a7ab0', c2: '#a8e0ff', desc: 'Phi Thi: xác nhảy xa, vồ mồi từ xa' },
+    { name: 'Luyện Hư', c1: '#4a6ab0', c2: '#a8f8f0', desc: 'Dạ Xoa: xác mọc nanh, cắn nát giáp' },
+    { name: 'Hợp Thể', c1: '#8a7a3a', c2: '#f0e0a0', desc: 'Ngân Thi: da xác ánh bạc, đao kiếm khó vào' },
+    { name: 'Đại Thừa', c1: '#b09a3a', c2: '#fff0b0', desc: 'Kim Thân Thi: xác thành thân vàng, không mục' },
+    { name: 'Độ Kiếp', c1: '#c8a040', c2: '#a8f8f0', desc: 'Thi Tổ: qua kiếp, cả nghĩa địa nghe lệnh' },
 ];
 
 export const STAGES = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Đỉnh Phong', 'Đại Viên Mãn'];
