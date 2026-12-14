@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label, EventTouch, Sprite } from 'cc';
+import { Node, Graphics, Color, Label, EventTouch, Sprite, Vec2, UITransform } from 'cc';
 import { TAU, mkNode, mkGfx, mkLabel, rgba, setText, arcPath, hex, panel, lighten, labelWidth, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { Sprites } from '../Sprites';
@@ -87,7 +87,18 @@ export interface TierStyle {
 }
 
 /** phần chung của mọi cảnh Tuyệt Kỹ: lớp tối dưới HUD và hai dòng chữ tên chiêu */
-export interface UltCine { t: number; g: Graphics; title: Label; sub: Label; }
+/** màn chen hình đầu Tuyệt Kỹ: dải chéo lướt ngang màn hình, tranh nhân vật cỡ lớn trượt vào */
+export interface UltCutIn {
+    node: Node; g: Graphics; art: Node; spr: Sprite | null; bh: number;
+    /** tên chiêu nằm trên dải: từng chữ đập xuống lần lượt, lúc dải khép thì bay lên chỗ tiêu đề */
+    name: Node; words: { node: Node; at: number; done: boolean }[]; sub: Label; fs: number; fit: number; slamT: number; nameW: number;
+}
+export interface UltCine { t: number; g: Graphics; title: Label; sub: Label; cut?: UltCutIn; }
+/** thời lượng màn chen hình, giây thật */
+export const CUT_T = 1.1;
+/** vệt mực bút lông đặt sau tên chiêu trên dải, chưa có thì chữ nằm thẳng trên dải */
+const CUT_BRUSH = 'cutin_brush';
+const cutEase = (k: number) => { k = k <= 0 ? 0 : k >= 1 ? 1 : k; return 1 - (1 - k) * (1 - k) * (1 - k); };
 
 /** khung xem trước: nền, vị trí nhân vật, sprite đứng và vung tay theo cảnh giới */
 export function previewBase(parent: Node, charId: string, realm: number, W: number, H: number, fill: Color, edge: Color): { px: number; idle: string; atk: string } {
@@ -435,8 +446,129 @@ export abstract class Character {
     }
 
     /** dọn cảnh, trả nhân vật về lớp cũ, bất tử thêm chốc lát vừa đáp đất */
+    /**
+     * Mở màn chen hình, gọi ngay sau openCine. Tranh `cutin_<id>`, thiếu thì phóng to tư thế đánh nhìn thẳng.
+     * edge: màu nhân vật cho viền dải, vệt tốc độ và bóng chữ. Vẽ mỗi khung bằng drawCutIn, tự gỡ khi hết CUT_T.
+     */
+    protected cutIn(U: UltCine, edge: Color, sfx = 'slash') {
+        const G = this.g, P = G.portrait, bh = Math.min(G.h * (P ? 0.22 : 0.34), 280);
+        const node = mkNode('UltCutIn', G.hud);
+        const g = mkGfx('Band', node);
+        const art = mkNode('Art', node);
+        const H = bh * 1.5, own = 'cutin_' + this.id, pose = 'char_' + this.id + '_atk_d';
+        // chân tranh ngang mép dưới dải, đầu nhô lên khỏi dải
+        const spr = Sprites.has(own) ? Sprites.make(art, own, H, H, 0, H * 0.13)
+            : Sprites.has(pose) ? Sprites.make(art, pose, H * 0.9, H * 0.9, 0, H * 0.12) : null;
+        // tên chiêu: lòng vàng viền đen dày, bóng màu nhân vật lệch xuống phải
+        const fs = P ? 34 : 64, name = mkNode('Name', node);
+        // hạ vệt mực xuống ngang thân chữ: chữ hoa có dấu nằm lệch trên trong khung nhãn, bóng chữ lại lệch xuống
+        const brush = Sprites.has(CUT_BRUSH) ? Sprites.make(name, CUT_BRUSH, 1, 1, 0, -fs * 0.3) : null;
+        const parts = U.title.string.split(' ').map((s) => {
+            const n = mkNode('W', name);
+            const sh = mkLabel(n, s, fs, edge, fs * 0.07, -fs * 0.07, { bold: true });
+            sh.enableOutline = true;
+            sh.outlineColor = edge;
+            sh.outlineWidth = P ? 3 : 5;
+            const l = mkLabel(n, s, fs, ULT_GOLD, 0, 0, { bold: true, outline: true });
+            l.outlineWidth = P ? 3 : 5;
+            n.active = false;
+            return { n, wd: labelWidth(l) };
+        });
+        const gap = fs * 0.3, total = parts.reduce((a, o) => a + o.wd, 0) + gap * (parts.length - 1);
+        let x = -total / 2;
+        const words = parts.map((o, i) => {
+            o.n.setPosition(x + o.wd / 2, 0);
+            x += o.wd + gap;
+            return { node: o.n, at: 0.15 + i * 0.16, done: false };
+        });
+        // hình vuông, vệt mực nằm ngang giữa khung: giữ tỉ lệ, chỉ theo bề ngang chữ
+        if (brush) brush.node.getComponent(UITransform)!.setContentSize(total + fs * 1.2, total + fs * 1.2);
+        // dòng phụ cỡ và khoảng cách sao cho lúc thu về khớp đúng dòng phụ của tiêu đề
+        const endS = U.title.fontSize / fs;
+        const sub = mkLabel(name, U.sub.string, U.sub.fontSize / endS, WHITE, 0, (U.sub.node.position.y - U.title.node.position.y) / endS, { outline: true });
+        sub.outlineWidth = 3;
+        sub.node.active = false;
+        // tiêu đề tiếp nối sau khi dải khép: cùng viền dày và bóng
+        U.title.outlineWidth = P ? 3 : 5;
+        U.title.enableShadow = true;
+        U.title.shadowColor = edge;
+        U.title.shadowOffset = new Vec2(fs * 0.07 * endS, -fs * 0.07 * endS);
+        U.title.shadowBlur = 0;
+        const fit = Math.min(1, (P ? G.w * 0.9 : G.w * 0.46) / total);
+        U.cut = { node, g, art, spr, bh, name, words, sub, fs, fit, slamT: -1, nameW: total };
+        Audio.play(sfx);
+    }
+
+    /** fill: lòng dải, edge: viền và vệt tốc độ */
+    protected drawCutIn(U: UltCine, T: number, fill: Color, edge: Color) {
+        const C = U.cut;
+        if (!C) return;
+        if (T >= CUT_T || !C.node.isValid) { if (C.node.isValid) C.node.destroy(); U.cut = undefined; return; }
+        const G = this.g, w = G.w, h = G.h, P = G.portrait, g = C.g;
+        const out = T > CUT_T - 0.2 ? cutEase((CUT_T - T) / 0.2) : 1;
+        const hh = C.bh / 2 * cutEase(T / 0.16) * out, L = -w / 2 - 40, R = w / 2 + 40, sk = C.bh * 0.3;
+        const yAt = (x: number) => sk * x / R;
+        g.clear();
+        if (T < 0.1) {
+            g.fillColor = G.fx.col(WHITE, 150 * (1 - T / 0.1));
+            g.rect(-w / 2, -h / 2, w, h); g.fill();
+        }
+        if (hh > 0.5) {
+            g.fillColor = G.fx.col(fill, 235);
+            g.moveTo(L, yAt(L) - hh); g.lineTo(R, yAt(R) - hh); g.lineTo(R, yAt(R) + hh); g.lineTo(L, yAt(L) + hh);
+            g.close(); g.fill();
+            // vệt tốc độ lướt từ phải sang trái
+            g.lineWidth = 2;
+            for (let i = 0; i < 16; i++) {
+                const f = (i * 0.618) % 1, len = 60 + 160 * ((i * 0.37) % 1);
+                const x = R - ((T * 2600 + i * 173) % (R - L + len)), y = (f - 0.5) * 1.8 * hh;
+                g.strokeColor = G.fx.col(i % 3 ? edge : WHITE, 150);
+                g.moveTo(x, yAt(x) + y); g.lineTo(x + len, yAt(x + len) + y); g.stroke();
+            }
+            for (const s of [-1, 1]) {
+                g.lineWidth = 5;
+                g.strokeColor = G.fx.col(edge, 255);
+                g.moveTo(L, yAt(L) + s * hh); g.lineTo(R, yAt(R) + s * hh); g.stroke();
+                g.lineWidth = 1.5;
+                g.strokeColor = G.fx.col(WHITE, 220);
+                g.moveTo(L, yAt(L) + s * (hh - 5)); g.lineTo(R, yAt(R) + s * (hh - 5)); g.stroke();
+            }
+        }
+        // tranh trượt vào từ phải, trôi chậm, rồi vụt sang trái lúc dải khép
+        const x0 = P ? w * 0.12 : w * 0.2;
+        const x = x0 + (1 - cutEase(T / 0.3)) * w * 0.7 - T * 40 - (1 - out) * w * 0.5;
+        C.art.setPosition(x, yAt(x));
+        if (C.spr) C.spr.color = G.fx.col(WHITE, 255 * Math.min(1, T / 0.08) * out);
+        // tên chiêu: nghiêng theo dải ở nửa trái, hạ xuống nửa dưới dải cho khỏi đè ngang giữa, lúc dải khép thì thẳng lại và bay lên chỗ tiêu đề
+        const ho = 1 - out, nx = P ? 0 : -w * 0.21, ny = yAt(nx) - C.bh * 0.25;
+        const tp = U.title.node.position, s = C.fit + (U.title.fontSize / C.fs - C.fit) * ho;
+        C.name.setPosition(nx + (tp.x - nx) * ho, ny + (tp.y - ny) * ho);
+        C.name.angle = Math.atan2(sk, R) * 57.3 * (1 - ho);
+        C.name.setScale(s, s, 1);
+        C.sub.node.active = T >= 0.15;
+        for (const W of C.words) {
+            if (T < W.at) continue;
+            const k = (T - W.at) / 0.14, sc = 1 + 1.3 * (1 - cutEase(k));
+            W.node.active = true;
+            W.node.setScale(sc, sc, 1);
+            if (k >= 1 && !W.done) { W.done = true; C.slamT = T; G.shake(4); }
+        }
+        // vạch sáng ngắn mỗi lần một chữ đập xuống
+        const f = C.slamT < 0 ? 1 : (T - C.slamT) / 0.12;
+        if (f < 1 && ho === 0) {
+            const half = C.nameW * C.fit * 0.6, th = C.fs * C.fit * 0.08 * (1 - f);
+            g.fillColor = G.fx.col(WHITE, 230 * (1 - f));
+            const dy = ny - yAt(nx);
+            g.moveTo(nx - half, yAt(nx - half) + dy - th); g.lineTo(nx + half, yAt(nx + half) + dy - th);
+            g.lineTo(nx + half, yAt(nx + half) + dy + th); g.lineTo(nx - half, yAt(nx - half) + dy + th);
+            g.close(); g.fill();
+        }
+    }
+
     protected closeCine(U: UltCine) {
         const G = this.g;
+        if (U.cut && U.cut.node.isValid) U.cut.node.destroy();
+        U.cut = undefined;
         U.g.node.destroy();
         U.title.node.destroy();
         U.sub.node.destroy();

@@ -152,6 +152,46 @@ Cỡ khung 32. Dùng chung cho hai chỗ: Dẫn Thi Linh lắc chuông trên đ�
 A square 1:1 image with a pure white background, showing one object by itself: a small bronze taoist hand bell hanging straight down. A round loop handle on top wrapped in faded red cord, a bell body that widens toward the bottom like a tulip, a flared rim, a small round clapper visible just under the rim, and a short red silk tassel hanging below the clapper. Warm bronze with darker engraved bands around the body and a bright highlight on the left side. Seen from the front. The whole bell is visible from the handle to the tassel, centered, with white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Bold simple shapes, dark 1px outline, flat shading with 3 tones, light from the top-left. Colors: bronze #c08a28 and #8a5a18 and #f0c868, outline #2a1a10, cord and tassel #8a3028. Only this one object on plain white.
 ```
 
+### Màn chen hình Tuyệt Kỹ: `single/cutin_thi_tu.png`
+
+Bấm Space: thế giới gần như đứng lại, chớp trắng, một dải xanh đen chéo lao ngang màn hình, tranh Thi Tu cỡ lớn trượt vào từ phải, vệt tốc độ lướt qua dải. Khoảng 1,1 giây thì dải khép, tên chiêu hiện, rồi mới vào cảnh lắc chuông. Thiếu hình thì code phóng to tư thế đánh nhìn thẳng.
+
+Cỡ khung 128, hiển thị khoảng 420 điểm ảnh trên PC. Code đặt mép dưới tranh ngang mép dưới dải, đầu nhô lên khỏi dải. Nhân vật nhìn sang trái vì tranh nằm bên phải màn hình. Phần dưới eo tan vào dải giấy và khói, không có mép cắt thẳng. Nhân vật khác dùng cùng khung này, đặt tên `cutin_<id>.png`.
+
+```text
+A square 1:1 image with a pure white background, showing one character portrait by itself: a young female taoist corpse-herder seen from the waist up, turned three-quarters to the left, looking left with half-closed cold pale eyes and a faint calm smile. Long pale gray-silver hair in a low ponytail whipping to the right as if in a strong wind, a few loose strands across her face. Pale grayish skin, delicate face. She wears a dark moss-green taoist robe with black trim and wide sleeves billowing to the right, a black sash. Her left arm is raised high in front of her, shaking a small bronze hand bell with a faded red tassel. Her right hand holds a small wooden ink-line reel with a thin black ink string flying out in a curve. The top of a black lacquered coffin shows above her right shoulder, strapped to her back. Below the waist her body dissolves into a few long pale-yellow paper strips with black ink strokes and wisps of pale green mist, with no hard edge at the bottom. Normal anime proportions, not chibi. Centered, the head near the top, filling most of the picture, with a thin white margin on every side. Detailed pixel art with clean square pixels, as if a 128x128 pixel image was scaled up. Dark 1px outline, cel shading with 3 to 4 tones, light from the top-left, a thin turquoise rim light on her right side. Colors: skin #d8d0c0 and #a8a090, hair #c8c8b0 and #8a8a78, robe #3c4a36 and #1e2a20, trim #0e140c, paper #f0e0a0, ink #1a1a1a, bell #c08a28, tassel #8a3028, coffin #2a1a10, mist #8fbf7a, rim light #5ef0d0. No writing, no real Chinese characters. Only this character on plain white.
+```
+
+Avoid: chibi, full body, feet, background, frame, border, sword, hat, talismans in hand, blood, skull, gradient, blur, anti-aliasing, 3D render, realistic render.
+
+Tên chiêu nằm trên dải, nghiêng theo dải, từng chữ đập xuống, lúc dải khép thì bay lên chỗ tiêu đề. Có thể thêm vệt mực bút lông sau chữ, dùng chung mọi nhân vật: `single/cutin_brush.png`, cỡ khung 128. Code kéo theo bề ngang tên chiêu, giữ tỉ lệ. Chưa có thì chữ nằm thẳng trên dải.
+
+```text
+A square 1:1 image with a pure white background, showing one thing by itself: a single wide horizontal stroke of black ink made with a large calligraphy brush, crossing the picture from left to right through the middle. The stroke is about one quarter of the picture tall, thick and wet at the left where the brush pressed down, tapering and splitting into dry bristle streaks at the right end, with a few small ink splatter dots around it. Only the stroke, no letters. The stroke spans almost the full width with a thin white margin at both ends, and plain white above and below it. Chunky pixel art with big square pixels, as if a 128x128 pixel image was scaled up. Colors: ink #141414 and #2a2a2a, dry streaks #4a4a4a. No writing, no Chinese characters. Only this brush stroke on plain white.
+```
+
+### Mở màn Tuyệt Kỹ Bách Quan Khai
+
+Bấm Space: Thi Tu lắc chuông trên đầu, một trận dây mực hiện ra dưới đất quanh người, lửa ma bừng lên ở từng chỗ quan tài sắp cắm. Khoảng 0,7 giây sau quan tài mới rơi. Trận nằm lại dưới đất tới hết chiêu. Cần 3 hình, thiếu hình nào thì phần đó vẽ bằng code:
+
+| File | Cỡ khung | Hiển thị | Code dùng thế nào |
+|---|---|---|---|
+| `single/skill_thi_chuong.png` | 32 | 44 | chuông lắc trên đầu, prompt ở mục chuông dẫn thi phía trên |
+| `single/skill_thi_tran.png` | 128 | 360 | trận dưới đất, code tự nén dẹt theo mặt đất, xoay chậm, hiện dần |
+| `single/skill_lan_hoa.png` | 32 | 36 | lửa ma đứng ở chỗ quan tài sắp cắm, code tự lắc và chập chờn |
+
+**Trận Bách Quan** `single/skill_thi_tran.png`. Vẽ tròn đều nhìn thẳng từ trên xuống, code tự nén dẹt. Giữa để trống vì nhân vật đứng ở đó.
+
+```text
+A square 1:1 image with a pure white background, showing one magic circle by itself, seen straight down from directly above. It is a round taoist corpse-summoning array drawn on the ground. An outer ring made of taut black ink string, with sixteen small dark coffin-shaped marks spaced evenly around it, each coffin pointing toward the center. Just inside, a thinner second ring with short pale-yellow paper strips tied along it at even spacing. Inside that, a thin eight-sided star made of straight black ink lines. Faint turquoise ghost light glows along every line. The center is a large empty white circle. Perfectly round and symmetric, centered, filling most of the picture, with a thin white margin on every side. Chunky pixel art with big square pixels, as if a 128x128 pixel image was scaled up. Clean lines, few colors. Colors: ink #1a1a1a, paper #f0e0a0, glow #5ef0d0 and #8fbf7a, coffin wood #4a3020. No writing, no real Chinese characters. Only this circle on plain white.
+```
+
+**Lửa ma** `single/skill_lan_hoa.png`
+
+```text
+A square 1:1 image with a pure white background, showing one thing by itself: a small ghost flame floating just above the ground, the will-o-wisp of a graveyard. A teardrop-shaped flame with a wavy pointed tip leaning slightly, bright white-turquoise core, turquoise middle, darker sea-green outer edge, and two tiny detached flame sparks above it. Seen from the front. Centered, filling most of the picture, with a thin white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline only on the outer edge, flat shading with 3 tones. Colors: core #e8fff8, middle #5ef0d0, edge #2a8a78, outline #0e2a24. Only this flame on plain white.
+```
+
 Vẽ bằng code, không cần hình: dây mực của đòn thường và Mặc Đẩu Tuyến, khí độc, vòng sáng, xác giả của Hoán Thi, Đồng Thi màu đồng.
 Thi binh: quái chết dựng dậy đều dùng chung hình `single/thi_binh.png`, không dùng lại hình của quái, để nhìn là biết quân mình. Code tự quấn hai vòng dây mực ngang thân. Kim Thân Thi nhuộm vàng, Đồng Giáp Thi nhuộm đồng, lúc sắp tan nhuộm xám. Chưa có hình thì code vẽ tạm một thi binh áo xanh rêu.
 

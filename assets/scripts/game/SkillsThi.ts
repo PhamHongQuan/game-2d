@@ -23,8 +23,55 @@ const LAN_TINT = new Color(130, 255, 220, 255);
 const BRONZE_TINT = hex('#d09a50');
 /** hình riêng của thi binh, để không lẫn với quái; chưa có trong atlas thì vẽ bằng code */
 export const THI_BINH = 'thi_binh';
-/** chuông dẫn thi: Dẫn Thi Linh lắc trên đầu, aura Kim Đan bay quanh người */
-const THI_BELL = 'skill_thi_chuong';
+/** chuông dẫn thi: Dẫn Thi Linh và Tuyệt Kỹ lắc trên đầu, aura Kim Đan bay quanh người */
+export const THI_BELL = 'skill_thi_chuong';
+const bellCol = new Color();
+
+/** chuông cầm tay vẽ tạm khi chưa có hình: quai ở trên, miệng loe xuống, quả lắc đong đưa. sw: nghiêng (radian), a: độ đục */
+export function drawHandBell(gr: Graphics, x: number, y: number, sw: number, a: number, clap = 0) {
+    const C = (c: Color) => bellCol.set(c.r, c.g, c.b, Math.max(0, Math.min(255, Math.round(a))));
+    const cs = Math.cos(sw), sn = Math.sin(sw);
+    const P = (dx: number, dy: number): [number, number] => [x + dx * cs + dy * sn, y + 12 + dy * cs - dx * sn];
+    const body = [P(-4, -3), P(4, -3), P(9, -16), P(11, -20), P(-11, -20), P(-9, -16)];
+    gr.fillColor = C(BRONZE_TINT);
+    body.forEach(([px, py], i) => (i ? gr.lineTo(px, py) : gr.moveTo(px, py)));
+    gr.close(); gr.fill();
+    gr.strokeColor = C(INK_LINE);
+    gr.lineWidth = 2;
+    body.forEach(([px, py], i) => (i ? gr.lineTo(px, py) : gr.moveTo(px, py)));
+    gr.close(); gr.stroke();
+    let [qx, qy] = P(0, 1);
+    gr.circle(qx, qy, 4); gr.stroke();
+    [qx, qy] = P(clap * 4, -23);
+    gr.fillColor = C(PAPER);
+    gr.circle(qx, qy, 3); gr.fill();
+}
+
+/** vòng sóng chuông: ba tiếng ngân nối nhau trong khoảng T 0..0,9 giây, viền lân hỏa mềm, lõi vàng, vạch âm bật ra */
+export function drawChime(gr: Graphics, x: number, y: number, T: number, a = 1) {
+    const C = (c: Color, al: number) => bellCol.set(c.r, c.g, c.b, Math.max(0, Math.min(255, Math.round(al * a))));
+    for (let i = 0; i < 3; i++) {
+        const q = (T - i * 0.18) / 0.5;
+        if (q <= 0 || q >= 1) continue;
+        const e = 1 - (1 - q) * (1 - q), r = 12 + 66 * e, fade = 1 - q;
+        gr.strokeColor = C(THI_GREEN, 80 * fade);
+        gr.lineWidth = 2 + 7 * fade;
+        gr.ellipse(x, y, r, r * 0.8); gr.stroke();
+        gr.strokeColor = C(PAPER, 235 * fade);
+        gr.lineWidth = 1.5 + fade;
+        gr.ellipse(x, y, r, r * 0.8); gr.stroke();
+        if (q < 0.45) {
+            const d0 = 16 + 30 * q, d1 = d0 + 7 * (1 - q / 0.45);
+            gr.strokeColor = C(PAPER, 255 * (1 - q / 0.45));
+            gr.lineWidth = 2;
+            for (let j = 0; j < 8; j++) {
+                const ang = j * TAU / 8 + i * 0.4, c = Math.cos(ang), s = Math.sin(ang) * 0.8;
+                gr.moveTo(x + c * d0, y + s * d0); gr.lineTo(x + c * d1, y + s * d1);
+            }
+            gr.stroke();
+        }
+    }
+}
 const TB_ROBE = hex('#3c4a36');
 const TB_DARK = hex('#1e2a20');
 const TB_SKIN = hex('#a8b0a0');
@@ -554,51 +601,9 @@ export class DanThiLinh extends Skill {
         const px = g.px, py = g.py + 64, tgt = best, dur = THI.rushT - g.time;
         const spr = Sprites.has(THI_BELL);
         if (spr) g.fx.spr([THI_BELL], px, py, 44, 0.6, { rot: -12, spin: 40 });
-        g.fx.add(0.6, (gr, k) => {
-            // chưa có hình: vẽ chuông cầm tay, quai ở trên, miệng loe xuống, quả lắc đong đưa dưới miệng
-            if (!spr) {
-                const a = 255 * (1 - k * 0.6), sw = Math.sin(k * 30) * (1 - k) * 0.5;
-                const cs = Math.cos(sw), sn = Math.sin(sw);
-                const P = (dx: number, dy: number): [number, number] => [px + dx * cs + dy * sn, py + 12 + dy * cs - dx * sn];
-                const body = [P(-4, -3), P(4, -3), P(9, -16), P(11, -20), P(-11, -20), P(-9, -16)];
-                gr.fillColor = g.fx.col(BRONZE_TINT, a);
-                body.forEach(([x, y], i) => (i ? gr.lineTo(x, y) : gr.moveTo(x, y)));
-                gr.close(); gr.fill();
-                gr.strokeColor = g.fx.col(INK_LINE, a);
-                gr.lineWidth = 2;
-                body.forEach(([x, y], i) => (i ? gr.lineTo(x, y) : gr.moveTo(x, y)));
-                gr.close(); gr.stroke();
-                let [x, y] = P(0, 1);
-                gr.circle(x, y, 4); gr.stroke();
-                [x, y] = P(Math.sin(k * 40) * 4, -23);
-                gr.fillColor = g.fx.col(PAPER, a);
-                gr.circle(x, y, 3); gr.fill();
-            }
-        });
-        // ba tiếng ngân nối nhau: vòng sóng toả ra từ chuông, viền lân hỏa mềm, lõi vàng mảnh, vạch âm bật ra quanh chuông
-        g.fx.add(0.9, (gr, k) => {
-            for (let i = 0; i < 3; i++) {
-                const q = (k * 0.9 - i * 0.2) / 0.55;
-                if (q <= 0 || q >= 1) continue;
-                const e = 1 - (1 - q) * (1 - q), r = 12 + 66 * e, fade = 1 - q;
-                gr.strokeColor = g.fx.col(THI_GREEN, 80 * fade);
-                gr.lineWidth = 2 + 7 * fade;
-                gr.ellipse(px, py, r, r * 0.8); gr.stroke();
-                gr.strokeColor = g.fx.col(PAPER, 235 * fade);
-                gr.lineWidth = 1.5 + fade;
-                gr.ellipse(px, py, r, r * 0.8); gr.stroke();
-                if (q < 0.45) {
-                    const d0 = 16 + 30 * q, d1 = d0 + 7 * (1 - q / 0.45);
-                    gr.strokeColor = g.fx.col(PAPER, 255 * (1 - q / 0.45));
-                    gr.lineWidth = 2;
-                    for (let j = 0; j < 8; j++) {
-                        const ang = j * TAU / 8 + i * 0.4, c = Math.cos(ang), s = Math.sin(ang) * 0.8;
-                        gr.moveTo(px + c * d0, py + s * d0); gr.lineTo(px + c * d1, py + s * d1);
-                    }
-                    gr.stroke();
-                }
-            }
-        });
+        // chưa có hình thì vẽ chuông; ba tiếng ngân toả ra từ chuông
+        if (!spr) g.fx.add(0.6, (gr, k) => drawHandBell(gr, px, py, Math.sin(k * 30) * (1 - k) * 0.5, 255 * (1 - k * 0.6), Math.sin(k * 40)));
+        g.fx.add(0.9, (gr, k) => drawChime(gr, px, py, k * 0.9));
         // lệnh truyền khắp đám thi binh: vòng dẹt lan trên mặt đất dưới chân
         g.fx.ring(px, g.py - 18, 24, 170, THI_GREEN, 0.7, 6, true);
         for (const b of thiBodies) if (!b.decoy) g.fx.streak(b.x, b.y + 10, tgt.x, tgt.y + 10, PAPER, 0.25, 2);

@@ -5,7 +5,7 @@
     python3 -I tools/build_art.py --no-cache  # xử lý lại mọi ảnh, bỏ qua bộ nhớ đệm
 
 Bộ nhớ đệm tools/.art_cache/: ảnh nguồn đã xử lý thì lưu kết quả, lần sau file không đổi thì lấy lại luôn.
-Sửa code trong file này hoặc palette.hex thì cả bộ đệm tự bỏ, trừ NEW_SIDE / SIDE_FORCE: cỡ khung tính riêng từng ảnh.
+Sửa code trong file này hoặc palette.hex thì cả bộ đệm tự bỏ, trừ các bảng theo tên ảnh NEW_SIDE / SIDE_FORCE / WHITE_HOLES / RING_HOLE.
 
 Chồng lớp: khung có hình trong art/ thì dùng hình mới, còn lại lấy từ atlas cũ (tools/legacy/).
 Nhờ vậy mỗi đợt hình mới vào game ngay, không cần chờ đủ bộ. Xong khi --check báo 0 khung cũ.
@@ -108,7 +108,7 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'aura_phat_4': 32, 'aura_phat_5': 64, 'aura_phat_6': 64,
             'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128,
             # Thi Tu (art/THI_TU.md)
-            'skill_quan_tai': 48, 'skill_thi_chuong': 32, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64, 'aura_thi_6': 64,
+            'skill_quan_tai': 48, 'skill_thi_chuong': 32, 'skill_thi_tran': 128, 'cutin_thi_tu': 128, 'cutin_brush': 128, 'skill_lan_hoa': 32, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64, 'aura_thi_6': 64,
             'icon_cau_thi_tuyen': 48, 'icon_khoi_thi': 48, 'icon_thi_bao': 48, 'icon_dan_thi_linh': 48,
             'icon_hoan_thi': 48, 'icon_muc_tuyen': 48, 'icon_thi_doc_vu': 48, 'icon_duong_thi_quan': 48,
             'icon_dong_giap': 48, 'icon_am_khi': 48, 'icon_thi_trieu': 48, 'icon_thi_y': 48,
@@ -116,7 +116,7 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
 
 # AI tô trắng các khoang kín: vòng chú, bánh xe, quai chuông, càng chày. Xoá nền từ góc không lọt vào được
 WHITE_HOLES = {'skill_dai_bi', 'skill_dinh', 'proj_kim_cang_xu', 'skill_chuong', 'skill_mo',
-               'aura_phat_0', 'aura_phat_1', 'aura_phat_5', 'aura_thi_0', 'aura_thi_5'}
+               'aura_phat_0', 'aura_phat_1', 'aura_phat_5', 'aura_thi_0', 'aura_thi_5', 'skill_thi_tran'}
 
 # Nền đất và nước: ảnh phủ kín khung, KHÔNG cắt sát, KHÔNG xoá nền — phải giữ đúng mép để ghép liền mạch
 TILE_FULL = ('ground_', 'sand_', 'earth_', 'snow_', 'water_')
@@ -376,9 +376,11 @@ def opened(sub, fname):
     return Image.open(os.path.join(ART, sub, fname))
 
 
-# chữ ký code: đổi cách xử lý ảnh hay bảng màu thì bỏ cả bộ đệm. Bỏ NEW_SIDE / SIDE_FORCE ra vì cỡ khung đã nằm trong khoá từng ảnh
+# chữ ký code: đổi cách xử lý ảnh hay bảng màu thì bỏ cả bộ đệm.
+# Bỏ các bảng theo tên ảnh ra vì giá trị của từng ảnh đã nằm trong khoá: thêm ảnh vào bảng chỉ xử lý lại đúng ảnh đó
 _src = open(os.path.abspath(__file__), encoding='utf-8').read()
-_src = re.sub(r'^NEW_SIDE = \{.*?\}\n', '', _src, count=1, flags=re.M | re.S)
+for _tbl in ('NEW_SIDE', 'WHITE_HOLES', 'RING_HOLE'):
+    _src = re.sub(r'^' + _tbl + r' = \{.*?\}\n', '', _src, count=1, flags=re.M | re.S)
 _src = re.sub(r'^SIDE_FORCE = .*\n', '', _src, count=1, flags=re.M)
 CODE_SIG = hashlib.sha1(_src.encode('utf-8') + (open(_pal_path, 'rb').read() if os.path.exists(_pal_path) else b'')).hexdigest()
 

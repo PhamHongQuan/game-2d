@@ -367,6 +367,9 @@ export class Game implements GameApi, CharHost {
             }
             this.showBanner(this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)], this.dev ? 'Chế độ dev: bất tử, chiêu ngẫu nhiên' : 'Diệt yêu, nhặt linh thạch để lên cấp', this.realmCols[this.realm]);
             this.saveRun(); // Phi Kiếm đánh thường đã có sẵn; chiêu mới chỉ mở khi lên cấp
+            // bảng Hồi Sinh Đan dừng vòng lặp trước khung hình đầu: dựng sẵn camera và bản đồ để sau bảng không phải nền trơn
+            this.updateCamera(0);
+            this.updateGround();
             if (!this.dev) this.openLifeOffer();
         }
     }

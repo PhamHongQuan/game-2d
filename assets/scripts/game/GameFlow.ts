@@ -270,9 +270,7 @@ export const FlowMethods = {
             mkLabel(ov, info, P ? 15 : 20, WHITE, 0, 95, { width: tw });
             mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, BTN.ok, () => this.togglePause(), P ? 18 : 22);
             mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, BTN.danger, () => this.showQuitConfirm(ov), P ? 16 : 20);
-            const hw = (pw - 12) / 2;
-            mkButton(ov, 'Cài đặt', -hw / 2 - 6, -34, hw, 54, BTN.back, () => this.showPauseSettings(ov), P ? 16 : 20);
-            mkButton(ov, 'Chỉ số', hw / 2 + 6, -34, hw, 54, BTN.back, () => this.showStatsPanel(ov), P ? 16 : 20);
+            mkButton(ov, 'Cài đặt', 0, -34, pw, 54, BTN.back, () => this.showPauseSettings(ov), P ? 16 : 20);
             mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', P ? 12 : 16, PAL.textMute, 0, -186, { width: tw });
             this.panelNode = ov;
             this.saveRun();

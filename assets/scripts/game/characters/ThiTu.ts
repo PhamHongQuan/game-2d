@@ -5,8 +5,8 @@ import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { THI_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
-import { THI, THI_GREEN, THI_DARK, COFFIN, THI_BINH, drawThiBinh, thiBodies, thiReset, thiOnKill, thiRaise, thiSave, thiLoad } from '../Skills';
-import { Character, HeroStory, StoryPreview, previewBase, previewFoes } from './Character';
+import { THI, THI_GREEN, THI_DARK, COFFIN, THI_BINH, drawThiBinh, THI_BELL, drawHandBell, drawChime, thiBodies, thiReset, thiOnKill, thiRaise, thiSave, thiLoad } from '../Skills';
+import { Character, HeroStory, StoryPreview, previewBase, previewFoes, CUT_T } from './Character';
 import type { CharHost, TierTrack, TierStyle, UltPreviewInfo, UltCine } from './Character';
 
 const SOFT = new Color(190, 240, 230, 255);
@@ -25,14 +25,38 @@ const DARK = hex('#0e140c');
 const WOOD = hex('#4a3020');
 const PAPER = hex('#e8c860');
 
-/** Bách Quan Khai: quan tài rơi, bật nắp, thả thi binh tạm thời rồi khép cảnh */
-const ULT_DROP = 0.45;
-const ULT_OPEN = 0.95;
-const ULT_END = 1.8;
+/** Bách Quan Khai: chen hình, lắc chuông vẽ trận, quan tài rơi, bật nắp, thả thi binh tạm thời rồi khép cảnh */
+const INTRO_LEN = 0.7;
+const ULT_INTRO = CUT_T + INTRO_LEN;
+const ULT_DROP = ULT_INTRO + 0.45;
+const ULT_OPEN = ULT_INTRO + 0.95;
+const ULT_END = ULT_INTRO + 1.8;
 const ULT_R = 150;
+/** trận dưới đất và lửa ma đánh dấu chỗ quan tài cắm; chưa có hình thì vẽ bằng code */
+const TRAN = 'skill_thi_tran';
+const LAN_HOA = 'skill_lan_hoa';
 
-interface Coffin { node: Node; x: number; y: number; a: number; gold: boolean; }
-interface UltCast extends UltCine { coffins: Coffin[]; opened: boolean; landed: boolean; }
+interface Coffin { node: Node; x: number; y: number; a: number; gold: boolean; flame: Sprite | null; }
+interface UltCast extends UltCine {
+    coffins: Coffin[]; opened: boolean; landed: boolean; rang: boolean;
+    /** chỗ đứng lúc tung chiêu: trận và chuông bám theo đây */
+    ox: number; oy: number;
+    /** trận dưới đất: nút cha nén dọc thành mặt phẳng đất, bên trong là hình hoặc nét vẽ code */
+    tran: Node; tranSpr: Sprite | null; tranG: Graphics;
+    /** chuông, sóng chuông, lửa ma vẽ code */
+    mo: Graphics; bell: Sprite | null;
+}
+const tc = new Color();
+const ca = (c: Color, a: number) => tc.set(c.r, c.g, c.b, Math.max(0, Math.min(255, Math.round(a))));
+
+/** cung tròn bán kính r từ góc a0, quét da radian */
+function arcPath(g: Graphics, r: number, a0: number, da: number) {
+    const n = Math.max(2, Math.ceil(Math.abs(da) / 0.12));
+    for (let i = 0; i <= n; i++) {
+        const a = a0 + da * i / n;
+        if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+}
 
 const ease01 = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
@@ -159,19 +183,32 @@ export class ThiTu extends Character {
     // =====================================================================
     // Tuyệt Kỹ: Bách Quan Khai
     // =====================================================================
-    ultTimeScale(): number { return this.cast && this.cast.t < ULT_OPEN + 0.2 ? 0.3 : 1; }
+    ultTimeScale(): number { return !this.cast ? 1 : this.cast.t < CUT_T ? 0.08 : this.cast.t < ULT_OPEN + 0.2 ? 0.3 : 1; }
 
     protected beginUlt() {
-        const G = this.g, t = this.tier, n = t >= 2 ? 16 : 12;
+        const G = this.g, t = this.tier, n = t >= 2 ? 16 : 12, ox = G.px, oy = G.py;
         const coffins: Coffin[] = [];
         for (let i = 0; i < n; i++) {
-            const a = i / n * TAU, x = G.px + Math.cos(a) * ULT_R, y = G.py + Math.sin(a) * ULT_R * 0.75;
+            const a = i / n * TAU, x = ox + Math.cos(a) * ULT_R, y = oy + Math.sin(a) * ULT_R * 0.75;
             const node = mkNode('Quan', G.projLayer, x, y + 400);
             if (Sprites.has(COFFIN)) Sprites.make(node, COFFIN, 48, 64, 0, 8).color = t >= 5 && i === 0 ? PAPER : WHITE;
             else drawCoffin(mkGfx('G', node), t >= 5 && i === 0);
-            coffins.push({ node, x, y, a, gold: t >= 5 && i === 0 });
+            node.active = false; // mở màn xong mới rơi
+            coffins.push({ node, x, y, a, gold: t >= 5 && i === 0, flame: null });
         }
-        this.cast = { ...this.openCine('BÁCH QUAN KHAI', 26, 48, 'Tuyệt kỹ của Thi Tu · Tầng ' + t, SOFT), coffins, opened: false, landed: false };
+        const tran = mkNode('BachQuanTran', G.underLayer, ox, oy);
+        tran.setScale(1, 0.75, 1);
+        const D = ULT_R * 2 + 60;
+        const tranSpr = Sprites.has(TRAN) ? Sprites.make(tran, TRAN, D, D) : null;
+        const tranG = mkGfx('TranCode', tran);
+        const mo = mkGfx('MoMan', G.projLayer);
+        const bell = Sprites.has(THI_BELL) ? Sprites.make(G.projLayer, THI_BELL, 44, 44, ox, oy + 72) : null;
+        if (bell) bell.node.active = false;
+        this.cast = {
+            ...this.openCine('BÁCH QUAN KHAI', 26, 48, 'Tuyệt kỹ của Thi Tu · Tầng ' + t, SOFT),
+            coffins, opened: false, landed: false, rang: false, ox, oy, tran, tranSpr, tranG, mo, bell,
+        };
+        this.cutIn(this.cast, THI_GREEN, 'thi_ult_cutin');
     }
 
     updateUlt(dt: number) {
@@ -182,9 +219,13 @@ export class ThiTu extends Character {
         const T = U.t;
         G.iframe = Math.max(G.iframe, 0.6);
         if (G.avatar) G.avatar.act(T < ULT_OPEN ? 'raise' : 'cast', 0.1);
+        const outK = T > ULT_END - 0.5 ? Math.max(0, (ULT_END - T) / 0.5) : 1;
+        this.drawIntro(U, T - CUT_T, outK);
         for (let i = 0; i < U.coffins.length; i++) {
-            const c = U.coffins[i], k = ease01((T - i * 0.015) / ULT_DROP);
-            if (c.node.isValid) c.node.setPosition(c.x, c.y + 400 * (1 - k));
+            const c = U.coffins[i], k = ease01((T - ULT_INTRO - i * 0.015) / (ULT_DROP - ULT_INTRO));
+            if (!c.node.isValid) continue;
+            c.node.active = T >= ULT_INTRO;
+            c.node.setPosition(c.x, c.y + 400 * (1 - k));
         }
         if (!U.landed && T >= ULT_DROP) {
             U.landed = true;
@@ -194,7 +235,7 @@ export class ThiTu extends Character {
             Audio.play('thi_ult_roi');
         }
         if (!U.opened && T >= ULT_OPEN) { U.opened = true; this.ultOpen(U); }
-        if (T >= 0.3) U.title.node.active = U.sub.node.active = true;
+        if (T >= CUT_T) U.title.node.active = U.sub.node.active = true;
         this.drawCinematic(U);
         if (T >= ULT_END) this.stopUlt();
     }
@@ -227,13 +268,81 @@ export class ThiTu extends Character {
         Audio.play('thi_ult_mo');
     }
 
+    /**
+     * Mở màn sau màn chen hình, T tính từ lúc đó, theo giờ thật vì thế giới đang chạy chậm:
+     * lắc chuông trên đầu, ba tiếng ngân; trận dây mực tự vẽ quanh người, quét tới đâu lửa ma bừng lên ở chỗ quan tài sẽ cắm tới đó.
+     * Trận nằm lại dưới đất tới hết chiêu.
+     */
+    private drawIntro(U: UltCast, T: number, outK: number) {
+        const g = U.mo, tg = U.tranG, start = -Math.PI / 2;
+        g.clear(); tg.clear();
+        if (U.tranSpr) U.tranSpr.color = ca(WHITE, 0);
+        if (T < 0) return;
+        if (!U.rang) {
+            U.rang = true;
+            if (U.bell) U.bell.node.active = true;
+            Audio.play('thi_linh');
+        }
+        const sweep = Math.min(1, T / (INTRO_LEN * 0.85));
+        // trận dưới đất
+        const ta = Math.min(1, T / 0.25) * outK;
+        if (U.tranSpr) {
+            const s = 0.7 + 0.3 * ease01(T / INTRO_LEN);
+            U.tranSpr.node.setScale(s, s, 1);
+            U.tranSpr.node.angle = T * 25;
+            U.tranSpr.color = ca(WHITE, 235 * ta);
+        } else {
+            tg.lineWidth = 10;
+            tg.strokeColor = ca(THI_GREEN, 70 * ta);
+            arcPath(tg, ULT_R, start, sweep * TAU); tg.stroke();
+            tg.lineWidth = 3;
+            tg.strokeColor = ca(INK, 235 * ta);
+            arcPath(tg, ULT_R, start, sweep * TAU); tg.stroke();
+            tg.lineWidth = 2;
+            tg.strokeColor = ca(PAPER, 200 * ta);
+            arcPath(tg, ULT_R * 0.62, start + T * 2, -sweep * TAU); tg.stroke();
+        }
+        // lửa ma ở chỗ quan tài sẽ cắm, tắt khi quan tài chạm đất
+        const lanSpr = Sprites.has(LAN_HOA);
+        for (const c of U.coffins) {
+            const rel = ((c.a - start) % TAU + TAU) % TAU, lit = sweep * TAU >= rel && T < ULT_DROP - CUT_T;
+            if (!lit) { if (c.flame && c.flame.isValid) c.flame.node.active = false; continue; }
+            const fl = Math.sin(T * 19 + c.a * 5), fa = 220 * Math.min(1, (sweep * TAU - rel) / 0.6 + 0.3);
+            if (lanSpr) {
+                if (!c.flame) c.flame = Sprites.make(this.g.projLayer, LAN_HOA, 36, 36, c.x, c.y + 14);
+                c.flame.node.active = true;
+                c.flame.node.setPosition(c.x + fl, c.y + 14 + 2 * Math.sin(T * 7 + c.a));
+                c.flame.node.angle = fl * 6;
+                c.flame.color = ca(WHITE, fa);
+                continue;
+            }
+            g.fillColor = ca(THI_GREEN, fa * 0.5);
+            g.ellipse(c.x, c.y, 14, 5); g.fill();
+            g.fillColor = ca(THI_GREEN, fa);
+            g.moveTo(c.x - 6, c.y); g.lineTo(c.x + 6, c.y); g.lineTo(c.x + fl * 2, c.y + 18 + 5 * Math.sin(T * 17 + c.a * 3)); g.close(); g.fill();
+            g.fillColor = ca(WHITE, fa);
+            g.moveTo(c.x - 2.5, c.y + 1); g.lineTo(c.x + 2.5, c.y + 1); g.lineTo(c.x + fl, c.y + 9); g.close(); g.fill();
+        }
+        // chuông lắc trên đầu và ba tiếng ngân
+        const bx = U.ox, by = U.oy + 72, life = INTRO_LEN + 0.3;
+        if (T < life) {
+            const sw = Math.sin(T * 26) * 0.35 * (1 - T / life), ba = T < INTRO_LEN ? 255 : 255 * (1 - (T - INTRO_LEN) / 0.3);
+            if (U.bell) {
+                U.bell.node.angle = sw * 57.3;
+                U.bell.color = ca(WHITE, ba);
+            } else drawHandBell(g, bx, by, sw, ba, Math.sin(T * 40));
+        } else if (U.bell) U.bell.node.active = false;
+        if (T < 0.9) drawChime(g, bx, by, T);
+    }
+
     private drawCinematic(U: UltCast) {
         const g = U.g, T = U.t;
         g.clear();
         const outK = T > ULT_END - 0.5 ? Math.max(0, (ULT_END - T) / 0.5) : 1;
         this.cineDark(g, Math.min(1, T / 0.4) * outK, DARK);
         this.cineBars(g, T, outK);
-        if (U.title.node.active) this.cineTitle(U, 1 + 0.5 * Math.max(0, 1 - (T - 0.3) / 0.2), 255 * outK, SOFT);
+        if (U.title.node.active) this.cineTitle(U, 1, 255 * outK, SOFT);
+        this.drawCutIn(U, T, DARK, THI_GREEN);
     }
 
     private ultDmg(): number {
@@ -249,6 +358,10 @@ export class ThiTu extends Character {
             this.g.fx.burst(c.x, c.y, WOOD, 6, 100, 3, 0.4);
             c.node.destroy();
         }
+        for (const c of U.coffins) if (c.flame && c.flame.isValid) c.flame.node.destroy();
+        if (U.tran.isValid) U.tran.destroy();
+        if (U.mo.isValid) U.mo.node.destroy();
+        if (U.bell && U.bell.isValid) U.bell.node.destroy();
         this.closeCine(U);
         this.cast = null;
     }

@@ -162,10 +162,12 @@ Chất chung: gỗ mục, chuông đồng nhỏ khô, đất đá, tiếng khò 
 | `thi_dong` | 0,5–0,8 s | ghép Đồng Giáp Thi | tiếng kim loại đồng đập vào nhau, nặng | `metal armor clank heavy`, `bronze plates` | impact | `Several heavy bronze plates slamming together into armor, dull metallic clank with a short low ring, 0.6 seconds` |
 | `thi_am_khi` | 0,8–1,2 s | Âm Khí Quán Thể hút máu | luồng khí lạnh hút vào, có tiếng thở dài | `dark energy absorb`, `cold wind inhale` | heal | `Cold ghostly wind being drawn inward in a smooth swell, with a faint low sigh at the end, dark and calm, 1 second` |
 | `thi_trieu` | 0,8–1,2 s | Thi Triều, đất nứt | đất nứt răng rắc, đá vụn lăn | `ground crack rumble`, `earth break` | impact | `Ground cracking open with a deep rumble and crumbling dirt and pebbles, short and heavy, 1 second` |
+| `thi_ult_cutin` | 1–1,3 s | Tuyệt Kỹ: bấm Space, dải chéo và tranh Thi Tu lao vào màn hình | vút gió mạnh lướt ngang, chốt bằng một tiếng chuông đồng ngân trong và tiếng chiêng trầm | `anime cut in whoosh`, `swoosh impact gong`, `dramatic transition hit` | slash | `A fast sharp whoosh sweeping across from right to left, ending in a single bright bronze hand bell ring layered over a deep low gong hit, dark eastern fantasy, instant attack, short reverb tail, 1.2 seconds` |
 | `thi_ult_roi` | 1–1,5 s | Tuyệt Kỹ: quan tài rơi cắm xuống | nhiều quan tài gỗ dộng xuống gần như cùng lúc | `many wooden impacts`, `heavy wood crash` | impact | `A rapid volley of a dozen heavy wooden coffins slamming into the ground almost at once, deep hollow thuds with dust and a short rumble, 1.2 seconds` |
 | `thi_ult_mo` | 1,5–2,5 s | Tuyệt Kỹ: nắp bật ra, thi binh đứng dậy | nắp gỗ bật kẽo kẹt, rồi tiếng khò trầm nhiều giọng dâng lên | `coffin lid creak open`, `undead chorus groan` | breakthrough | `Many coffin lids creaking and bursting open together, followed by a low chorus of raspy undead breaths rising in a dark swell, eerie, no screams, 2 seconds` |
 
 Lưu ý:
 - `thi_tuyen` và `thi_can` phát rất dày: chọn tiếng ngắn, khô, nhỏ. Code đã giãn cách 0,08 giây.
 - `thi_day` phát mỗi lần dựng thi binh, có thể vài lần mỗi giây khi đông quái: tiếng phải nhẹ.
+- `thi_ult_cutin` phát ngay khi bấm, khoảng 1,1 giây sau tới `thi_linh` lắc chuông: đuôi tiếng nên tắt trong 1,3 giây để khỏi chồng.
 - `thi_ult_roi` và `thi_ult_mo` cách nhau 0,5 giây: đuôi tiếng rơi nên tắt nhanh.
