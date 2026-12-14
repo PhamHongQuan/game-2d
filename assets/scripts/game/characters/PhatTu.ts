@@ -214,7 +214,8 @@ export class PhatTu extends Character {
         const halo = mkGfx('Halo', node);
         halo.fillColor = new Color(255, 215, 106, 70);
         halo.ellipse(0, -e.radius * 0.6, e.radius * 1.5, e.radius * 0.55); halo.fill();
-        const frame = e.sprite && e.sprite.spriteFrame ? e.sprite.spriteFrame.name : '';
+        // SpriteFrame trong atlas không mang tên: lấy tên hình từ def của quái
+        const sp = e.def && e.def.sprite, frame = sp ? (Sprites.has(sp) ? sp : sp + '_d0') : '';
         if (Sprites.has('skill_la_han')) Sprites.make(node, 'skill_la_han', 56, 56, 0, 8);
         else if (frame && Sprites.has(frame)) Sprites.make(node, frame, e.radius * 3.2, e.radius * 3.2, 0, 6).color = DECOY_C;
         else {

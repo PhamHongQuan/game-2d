@@ -181,7 +181,7 @@ Aura Thi Tu đã vẽ bằng code, không cần hình. Muốn thay bằng hình 
 | File | Cỡ | Code dùng | Prompt |
 |---|---|---|---|
 | `aura/aura_thi_0.png` | 64 | dưới chân, xoay | `top-down ring of swirling pale green corpse mist wisps, empty center` |
-| `aura/aura_thi_1.png` | 64 | dưới chân, 2 bản xoay ngược | `top-down square seal made of taut black ink lines, crossed lines in a grid, faint green glow, empty center` |
+| `aura/aura_thi_1.png` | 64 | dưới chân, 2 bản xoay ngược | `top-down circular corpse-guiding array, a ring of taut black ink string with eight small bronze bells tied evenly around it, a thin inner octagon of ink lines, faint turquoise glow along the strings, large empty center, perfectly round and symmetric` |
 | `aura/aura_thi_5.png` | 64 | dưới chân, xoay | `top-down circle of six small black coffins lying head to center, pale green glow between them` |
 
 Ảnh vuông, nhìn thẳng từ trên xuống. Có file nào thì cảnh giới đó tự dùng hình, bỏ bản vẽ code.

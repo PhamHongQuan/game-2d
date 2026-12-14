@@ -89,6 +89,7 @@ export class Aura {
     /** cảnh 4: dải lửa riêng (aura_<hệ>_4_0..3) hoặc một hình đơn (aura_<hệ>_4) lặp quanh chân */
     private hasWreathArt(): boolean {
         if (this.style === 'kiem') return Sprites.has('aura_4_0');
+        if (this.style === 'thi' && Sprites.has('aura_4_0')) return true; // mượn lửa Kiếm Tu, xem flameSprites
         return Sprites.has('aura_' + this.style + '_4') || Sprites.has('aura_' + this.style + '_4_0');
     }
 
@@ -131,6 +132,15 @@ export class Aura {
             g.fillColor = this.c(c1, 15 * (0.8 + pulse * 0.3));
             g.circle(0, 4, 26 + i * 7);
             g.fill();
+        }
+
+        // Thi Tu: màu lân hỏa tối nên thêm quầng sáng màu phụ và viền vòng dưới chân cho nổi trên nền cỏ
+        if (this.style === 'thi') {
+            g.fillColor = this.c(c2, 45 + 35 * pulse);
+            g.ellipse(0, FOOT, 46, 46 * 0.42); g.fill();
+            g.lineWidth = 2.5;
+            g.strokeColor = this.c(c2, 150 + 70 * pulse);
+            g.ellipse(0, FOOT, 50, 50 * 0.42); g.stroke();
         }
 
         // ---- 4 cảnh giới đầu của Kiếm Tu: vòng aura dưới chân vẽ bằng code cho rõ;
@@ -273,8 +283,19 @@ export class Aura {
                 return true;
             }
             case 7: { // Kim Thân Thi: quan tài lớn dựng sau lưng, toả khí xác
-                g.fillColor = this.c(c2, 50 + 30 * pulse);
-                g.ellipse(0, 34, 40, 50); g.fill();
+                // thay khối elip đặc: quầng mờ nhiều lớp toả dần ra, vòng lân hỏa xoay quanh quan tài
+                for (let i = 4; i >= 1; i--) {
+                    g.fillColor = this.c(c2, (10 + 6 * pulse) * (5 - i) * 0.5);
+                    g.circle(0, 36, 14 + i * 9); g.fill();
+                }
+                for (let i = 0; i < 10; i++) {
+                    const a = t * 0.8 + i * TAU / 10, x = Math.cos(a) * 40, y = 36 + Math.sin(a) * 46;
+                    const r = 2.2 + 0.8 * Math.sin(t * 6 + i * 1.3);
+                    g.fillColor = this.c(c2, 70);
+                    g.circle(x, y, r * 2.4); g.fill();
+                    g.fillColor = this.c(Color.WHITE, 220);
+                    g.circle(x, y, r); g.fill();
+                }
                 const s = this.spr('thiquan', 'skill_quan_tai', this.node, 96);
                 if (s) {
                     s.node.setPosition(0, 34 + Math.sin(t * 1.5) * 2);
@@ -331,7 +352,9 @@ export class Aura {
     /** Hoá Thần bằng hình riêng: 14 lưỡi lửa (dải aura_4_0..3) quanh chân, nửa trước đè lên người */
     private flameSprites(t: number, realm: number): boolean {
         let base = 'aura_4';
-        if (this.style !== 'kiem') {
+        // Thi Tu chưa có dải lửa riêng: mượn lửa Kiếm Tu, nhuộm lân hỏa
+        const thi = this.style === 'thi' && !Sprites.has('aura_thi_4_0');
+        if (this.style !== 'kiem' && !thi) {
             const own = 'aura_' + this.style + '_4';
             if (!Sprites.has(own + '_0')) return false; // hệ khác dùng hình đơn -> wreathSprites
             base = own;
@@ -346,7 +369,7 @@ export class Aura {
             if (!s) return false;
             s.node.setPosition(Math.cos(a) * R, FOOT + sy * R * 0.42 + 11 * fl);
             s.node.setScale(1, fl, 1);
-            s.color = this.tmp.set(255, 255, 255, 235);
+            s.color = thi ? this.tmp.set(120, 255, 225, 235) : this.tmp.set(255, 255, 255, 235);
         }
         return true;
     }
@@ -528,8 +551,9 @@ export class Aura {
 
     private updateMotes(g: Graphics, dt: number, realm: number, c1: Color, c2: Color) {
         // Luyện Khí: linh khí là biểu hiện chính nên dày; Hoá Thần: hạt lửa; còn lại thưa nhẹ
-        const rate = realm === 0 ? 34 : realm === 4 ? 40 : 8;
-        const flame = realm === 4 && this.style !== 'phu'; // Phù Tu không dùng hạt lửa ở cảnh Phù Tông
+        const thi = this.style === 'thi'; // Thi Tu: lân hỏa bốc lên ở mọi cảnh giới
+        const rate = realm === 0 ? 34 : realm === 4 ? 40 : thi ? 14 : 8;
+        const flame = realm === 4 && this.style !== 'phu' && !thi; // Phù Tu không dùng hạt lửa ở cảnh Phù Tông
         this.acc += dt * rate;
         while (this.acc >= 1) {
             this.acc -= 1;
@@ -550,7 +574,17 @@ export class Aura {
             m.x += m.vx * dt; m.y += m.vy * dt;
             const k = m.life / m.max;
             const a = 230 * Math.min(1, (1 - k) * 5) * k;
-            g.fillColor = this.c(m.alt ? c2 : c1, a);
+            if (thi) { // đốm lân hỏa: quầng mờ, lõi sáng, lắc lư khi bay lên
+                const x = m.x + Math.sin((m.max - m.life) * 5 + m.size * 7) * 5, r = m.size * (0.7 + 0.5 * k);
+                g.fillColor = this.c(c2, a * 0.3);
+                g.circle(x, m.y, r * 2.6); g.fill();
+                g.fillColor = this.c(c2, a);
+                g.circle(x, m.y, r * 1.2); g.fill();
+                g.fillColor = this.c(Color.WHITE, a * 0.9);
+                g.circle(x, m.y, r * 0.55); g.fill();
+                continue;
+            }
+            g.fillColor = this.c(m.alt || this.style === 'thi' ? c2 : c1, a);
             if (m.flame) {
                 const s = m.size * (0.5 + k * 0.7);
                 g.moveTo(m.x - s, m.y); g.lineTo(m.x, m.y + s * 2.4); g.lineTo(m.x + s, m.y); g.close();
@@ -645,7 +679,9 @@ export class Aura {
     private kiepGround(g: Graphics, t: number) {
         // có hình lôi trận riêng thì dùng nguyên màu; chưa có thì mượn trận văn Trúc Cơ nhuộm tím
         const own = this.groundSpr('kiep_tran', this.own('8_tran'), 160, t * 20, 235);
-        if (!own && this.groundSpr('kiep_tran', this.own('1'), 150, t * 30, 220)) this.sprs['kiep_tran'].color = this.tmp.set(205, 175, 255, 220);
+        // Thi Tu: vòng quan tài của Luyện Hư nhuộm tím kiếp lôi, cả nghĩa địa xoay quanh chân
+        const alt = this.style === 'thi' ? this.own('5') : this.own('1');
+        if (!own && this.groundSpr('kiep_tran', alt, this.style === 'thi' ? 170 : 150, t * 30, 220)) this.sprs['kiep_tran'].color = this.tmp.set(205, 175, 255, 220);
         this.dashedRing(g, 58, t * 0.9, KIEP_COL, 200, 12);
         this.dashedRing(g, 46, -t * 1.4, KIEP_HOT, 150, 8);
         for (let i = 0; i < 2; i++) {

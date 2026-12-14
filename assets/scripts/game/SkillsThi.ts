@@ -715,25 +715,49 @@ export class DuongThiQuan extends Skill {
         g.shake(3);
         Audio.play('thi_quan');
     }
-    /** vùng dưỡng thi: quầng xanh thở nhịp, viền dây mực đứt khúc xoay chậm */
+    /** trận dưỡng thi: quầng lân hỏa thở nhịp, vòng đôi dây mực, 8 bia quan tài nhỏ xoay quanh, ấn vuông giữa trận */
     private drawGround(g: GameApi, R: number) {
         const gr = this.gr;
         if (!gr || !gr.isValid) return;
-        const k = 0.5 + 0.5 * Math.sin(this.age * 4);
+        const k = 0.5 + 0.5 * Math.sin(this.age * 4), F = 0.45, rot = this.age * 0.5;
+        const P = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r * F];
         gr.clear();
-        gr.fillColor = g.fx.col(THI_GREEN, 30 + 25 * k);
-        gr.ellipse(0, 0, R, R * 0.45); gr.fill();
+        gr.fillColor = g.fx.col(THI_GREEN, 22 + 20 * k);
+        gr.ellipse(0, 0, R, R * F); gr.fill();
         gr.fillColor = g.fx.col(THI_GREEN, 40 + 30 * k);
-        gr.ellipse(0, 0, R * 0.4, R * 0.18); gr.fill();
-        gr.lineWidth = 3;
-        gr.strokeColor = g.fx.col(INK_LINE, 210);
-        const n = 16, rot = this.age * 0.6;
-        for (let i = 0; i < n; i++) {
-            const a0 = rot + i * TAU / n, a1 = a0 + TAU / n * 0.55;
-            gr.moveTo(Math.cos(a0) * R, Math.sin(a0) * R * 0.45);
-            gr.lineTo(Math.cos(a1) * R, Math.sin(a1) * R * 0.45);
+        gr.ellipse(0, 0, R * 0.45, R * 0.45 * F); gr.fill();
+        // vòng đôi: ngoài mực đậm, trong lân hỏa
+        gr.lineWidth = 4; gr.strokeColor = g.fx.col(INK_LINE, 220);
+        gr.ellipse(0, 0, R, R * F); gr.stroke();
+        gr.lineWidth = 2; gr.strokeColor = g.fx.col(THI_GREEN, 150 + 90 * k);
+        gr.ellipse(0, 0, R * 0.9, R * 0.9 * F); gr.stroke();
+        // nan mực từ tâm ra vòng, sáng chạy theo nhịp
+        for (let i = 0; i < 8; i++) {
+            const a = rot + i * TAU / 8, [x, y] = P(a, R * 0.9), [x0, y0] = P(a, R * 0.45);
+            gr.lineWidth = 2; gr.strokeColor = g.fx.col(INK_LINE, 160);
+            gr.moveTo(x0, y0); gr.lineTo(x, y); gr.stroke();
+            const q = (this.age * 1.2 + i / 8) % 1;
+            gr.fillColor = g.fx.col(THI_GREEN, 220 * (1 - q));
+            gr.circle(x0 + (x - x0) * q, y0 + (y - y0) * q, 2.5); gr.fill();
         }
-        gr.stroke();
+        // bia quan tài nhỏ trên vòng ngoài
+        for (let i = 0; i < 8; i++) {
+            const a = rot + (i + 0.5) * TAU / 8, [x, y] = P(a, R * 0.95), s = 1 + 0.15 * k;
+            gr.fillColor = g.fx.col(WOOD, 240);
+            gr.moveTo(x - 4 * s, y - 6 * s); gr.lineTo(x + 4 * s, y - 6 * s); gr.lineTo(x + 5 * s, y + 4 * s);
+            gr.lineTo(x, y + 7 * s); gr.lineTo(x - 5 * s, y + 4 * s); gr.close(); gr.fill();
+            gr.fillColor = g.fx.col(THI_GREEN, 200);
+            gr.circle(x, y + 1, 1.6); gr.fill();
+        }
+        // ấn vuông giữa trận: hai hình vuông lệch 45 độ, xoay ngược chiều vòng ngoài
+        for (const [off, a0] of [[0, 230], [Math.PI / 4, 170]] as [number, number][]) {
+            gr.lineWidth = 2.5; gr.strokeColor = g.fx.col(off ? THI_GREEN : INK_LINE, a0);
+            for (let c = 0; c <= 4; c++) {
+                const [x, y] = P(-rot * 1.6 + off + c * TAU / 4, R * 0.38);
+                if (c === 0) gr.moveTo(x, y); else gr.lineTo(x, y);
+            }
+            gr.stroke();
+        }
     }
     private clear(g: GameApi) {
         if (this.node && this.node.isValid) {
