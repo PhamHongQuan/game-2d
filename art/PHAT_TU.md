@@ -116,6 +116,18 @@ No text, no labels, no arrows, no grid lines, no watermark.
 Avoid: halo, aura, glow, hair, sword, armor, shield, helmet, swastika, extra limbs, extra fingers, cropped head, cropped hands, cropped feet, blur, anti-aliasing, gradient, 3D render.
 ```
 
+### Prompt 4: màn chen hình Tuyệt Kỹ, `art/single/cutin_phat_tu.png`
+
+Bấm Space: thế giới gần như đứng lại, chớp trắng, dải nâu sẫm viền cam cà sa chéo lao ngang màn hình, tranh Phật Tu cỡ lớn trượt vào từ phải, KIM CHUNG TRÁO đập từng chữ ở nửa dưới dải. Khoảng 1,1 giây thì dải khép, tên chiêu bay lên làm tiêu đề, rồi chuông vàng mới rơi xuống. Thiếu hình thì code phóng to tư thế đánh nhìn thẳng.
+
+Cỡ khung 128, hiển thị khoảng 420 điểm ảnh trên PC. Nhân vật nhìn sang trái vì tranh nằm bên phải màn hình. Phần dưới eo tan vào ánh vàng, không có mép cắt thẳng. Vệt mực sau chữ dùng chung `single/cutin_brush.png`, prompt ở `art/THI_TU.md`.
+
+```text
+A square 1:1 image with a pure white background, showing one character portrait by itself: a young male xianxia buddhist monk seen from the waist up, turned three-quarters to the left, looking left with calm half-open eyes and a serene faint smile. Clean shaven head with six small ordination dots on the scalp, warm pale skin. He wears a saffron-yellow monk robe with a red-brown kasaya draped over the left shoulder, wide sleeves billowing to the right as if in a strong wind, a long string of dark wooden prayer beads around his neck swinging to the right. His left hand is raised upright in front of his chest in a single-palm prayer gesture. His right hand grips a tall golden khakkhara monk staff held diagonally, its top with six metal rings near the top right corner. A faint round golden halo glows behind his head. Below the waist his body dissolves into soft golden light and a few small drifting lotus petals, with no hard edge at the bottom. Normal anime proportions, not chibi. Centered, the head near the top, filling most of the picture, with a thin white margin on every side. Detailed pixel art with clean square pixels, as if a 128x128 pixel image was scaled up. Dark 1px outline, cel shading with 3 to 4 tones, light from the top-left, a thin warm gold rim light on his right side. Colors: outline #1a1423, skin #f5d6b8 and #e0a888, robe #e8a33c and #b8741f, kasaya #a8402e and #6e2a22, staff gold #ffd76a and #b08830, beads #6e4e34, halo #fff2b8, petals #f0b0a0. No writing, no real Chinese characters. Only this character on plain white.
+```
+
+Avoid: chibi, full body, feet, background, frame, border, hair, beard, sword, armor, hat, blood, gradient, blur, anti-aliasing, 3D render, realistic render.
+
 ### Lưu file và cắt
 
 | Ảnh | Lưu thành |
@@ -129,11 +141,14 @@ Xoá lưới Gemini nếu có: dùng đoạn script ở mục "Xoá lưới Gemi
 
 ```bash
 python3 -I tools/slice_sheet.py art/src/actor_phat_tu_clean.png char_phat_tu rows=4 d=0 u=1 l=2 r=3
-python3 -I tools/slice_sheet.py art/src/actor_phat_tu_actions_clean.png char_phat_tu rows=2 \
-  atk_d=0.0 atk_u=0.1 atk_l=0.2 atk_r=0.3 \
+python3 -I tools/slice_sheet.py art/src/actor_phat_tu_actions.png char_phat_tu rows=2 wide=2 \
+  atk_d=0.0 atk_u=0.1 atk_l=0.2 atk_r=0.3
+python3 -I tools/slice_sheet.py art/src/actor_phat_tu_actions.png char_phat_tu rows=2 \
   jmp_d=1.0 jmp_u=1.1 jmp_l=1.2 jmp_r=1.3
-python3 -I tools/slice_sheet.py art/src/char_phat_tu_raise_src.png char_phat_tu rows=1 raise=0.0
+python3 -I tools/slice_sheet.py art/src/char_phat_tu_raise_src.png char_phat_tu rows=1 cols=1 raise=0.0
 ```
+
+`wide=2`: tích trượng thò xa, cắt vào ô gấp 2 cho khỏi mất, cỡ khung 64 đã khai trong `NEW_SIDE`. `cols=1`: tích trượng đứng tách khỏi người, không có thì chỉ cắt được cây gậy.
 
 Sheet hiện tại: hàng 2 nhìn trái, hàng 3 nhìn phải nên `l=2 r=3`. Cắt xong mở `art/actors/char_phat_tu.png` kiểm tra lại.
 

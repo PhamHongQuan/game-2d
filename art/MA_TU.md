@@ -181,6 +181,18 @@ Avoid: sword, katana, samurai, ninja, European armor, shield, helmet, extra limb
 
 ---
 
+## Prompt 4 — Màn chen hình Tuyệt Kỹ: `art/single/cutin_ma_tu.png`
+
+Bấm Space: thế giới gần như đứng lại, chớp trắng, dải đỏ thẫm viền huyết chéo lao ngang màn hình, tranh Ma Tu cỡ lớn trượt vào từ phải, NHẬP MA đập từng chữ ở nửa dưới dải. Khoảng 1,1 giây thì dải khép, tên chiêu bay lên làm tiêu đề, rồi mới vào cảnh nhập ma, gầm và hồi máu. Tới lúc hóa ma chữ đổi thành HÓA MA như cũ. Thiếu hình thì code phóng to tư thế đánh nhìn thẳng.
+
+Cỡ khung 128, hiển thị khoảng 420 điểm ảnh trên PC. Nhân vật nhìn sang trái vì tranh nằm bên phải màn hình. Phần dưới eo tan vào ma khí, không có mép cắt thẳng. Vệt mực sau chữ dùng chung `single/cutin_brush.png`, prompt ở `art/THI_TU.md`.
+
+```text
+A square 1:1 image with a pure white background, showing one character portrait by itself: a young male xianxia demonic cultivator seen from the waist up, turned three-quarters to the left, looking left with sharp narrow glowing crimson eyes and a cold faint smirk. Long straight black hair half tied in a high topknot with a crimson cord, the loose hair whipping to the right as if in a strong wind. Pale ashen skin with faint crimson veins on his neck and the back of his hand. He wears a dark violet-black hanfu robe with wide sleeves billowing to the right, deep blood-red inner lining and red trim at the collar, a crimson sash, a small bone clasp at the chest. His right hand is raised in front of him with the fingers curved like claws, wreathed in blood-red claw-shaped energy. Thin wisps of dark purple demonic smoke curl up behind his shoulders. Below the waist his body dissolves into swirling dark purple smoke and small blood-red sparks, with no hard edge at the bottom. Normal anime proportions, not chibi. Centered, the head near the top, filling most of the picture, with a thin white margin on every side. Detailed pixel art with clean square pixels, as if a 128x128 pixel image was scaled up. Dark 1px outline, cel shading with 3 to 4 tones, light from the top-left, a thin crimson rim light on his right side. Colors: outline #1a1423, hair #2b2238 and #3d3350, skin #f5d6b8 and #e0a888, robe #2b2238 and #3d3350, red trim #8a2430, blood energy #d8483a and #ff9070, dark smoke #8a5ad8 and #4e2e88, bone clasp #d8dce8. No writing, no real Chinese characters. Only this character on plain white.
+```
+
+Avoid: chibi, full body, feet, background, frame, border, horns, wings, sword, armor, hat, gore, skull, gradient, blur, anti-aliasing, 3D render, realistic render.
+
 ## Prompt sửa lỗi
 
 Nếu Gemini thêm chữ, lưới, nhãn hoặc làm nhân vật khác nhau giữa các khung, dán prompt này kèm ảnh lỗi:

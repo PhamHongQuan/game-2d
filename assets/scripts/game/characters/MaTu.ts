@@ -6,7 +6,7 @@ import { Sprites } from '../Sprites';
 import { FX_RUNEBURST, drawQiGather } from '../Fx';
 import { maDeathQueue, maSkillFx } from '../Skills';
 import type { Enemy, PlayerStats } from '../Types';
-import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes, CUT_T } from './Character';
 import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 const MA_COL = hex('#cc3355');
@@ -34,6 +34,8 @@ interface UltCast extends UltCine {
     burst: boolean;
     /** pháp tướng ma thần sau lưng lúc nạp ma khí */
     ghost: Sprite | null;
+    /** đồng hồ màn chen hình, chạy trước; t của cảnh chính chỉ bắt đầu đếm khi chen hình xong */
+    ct: number;
 }
 const GHOST_C = new Color();
 
@@ -275,6 +277,7 @@ export class MaTu extends Character {
     ultKillMult(): number { return 1 + 0.1 * this.tier; }
 
     ultTimeScale(): number {
+        if (this.cast && this.cast.ct < CUT_T) return 0.08;
         const T = this.cast ? this.cast.t : ULT_END;
         if (T < ULT_RAISE) return 0.12;
         if (T < ULT_BURST) return 0.55;
@@ -293,12 +296,17 @@ export class MaTu extends Character {
     }
 
     protected beginUlt() {
+        this.cast = { ...this.openCine('NHẬP MA', 28, 50, 'Ma khí xâm thể', MA_COL), switched: false, burst: false, ghost: null, ct: 0 };
+        this.cutIn(this.cast, MA_COL, 'ma_ult_cutin');
+    }
+
+    /** chen hình xong mới vào cảnh nhập ma */
+    private beginMain() {
         const G = this.g;
-        this.cast = { ...this.openCine('NHẬP MA', 28, 50, 'Ma khí xâm thể', MA_COL), switched: false, burst: false, ghost: null };
         maSkillFx(G, 'skill_ma_ult', null, G.px, G.py, 340, ULT_END,
             { loop: true, fps: 9, ground: true, fadeIn: 0.15 });
         G.fx.ring(G.px, G.py, 10, 140, MA_COL, 0.4, 5, true);
-        Audio.play('ma_ult_hoa'); // gầm ngay lúc bấm, không chờ chữ đổi
+        Audio.play('ma_ult_hoa'); // gầm ngay khi dải chen hình khép, không chờ chữ đổi
         // Tuyệt Kỹ hồi đầy sinh lực ngay khi nhập ma
         G.heal(G.stats.maxHp, true);
         G.fx.ring(G.px, G.py, 12, 170, hex('#7fff9a'), 0.5, 5, true);
@@ -309,9 +317,24 @@ export class MaTu extends Character {
         const U = this.cast;
         if (!U) return;
         const G = this.g;
+        G.iframe = Math.max(G.iframe, 0.6);
+        if (U.ct < CUT_T) {
+            U.ct += dt;
+            const g = U.g, k = Math.min(1, U.ct / 0.4);
+            g.clear();
+            g.fillColor = G.fx.col(DARK, 75 * k);
+            g.rect(-G.w / 2, -G.h / 2, G.w, G.h);
+            g.fill();
+            this.cineBars(g, U.ct, 1);
+            this.drawCutIn(U, U.ct, DARK, MA_COL);
+            if (U.ct >= CUT_T) {
+                U.title.node.active = U.sub.node.active = true;
+                this.beginMain();
+            }
+            return;
+        }
         U.t += dt;
         const T = U.t;
-        G.iframe = Math.max(G.iframe, 0.6);
         const av = G.avatar;
         if (av) {
             let lift = 0;
@@ -360,7 +383,6 @@ export class MaTu extends Character {
             U.burst = true;
             this.qiBoom();
         }
-        if (T >= 0.3) U.title.node.active = U.sub.node.active = true;
         this.drawCinematic(U);
         if (T >= ULT_END) {
             this.stopUlt();
@@ -413,16 +435,17 @@ export class MaTu extends Character {
         const k = inK * outK;
         const z = G.zoom, sc = G.playerNode.scale.x, zs = z * sc;
         const cy = (8 + (G.avatar ? G.avatar.lift : 0)) * zs + 24 * (sc - 1) * z;
-        // nền tối nhẹ thay cho các vòng tròn; ma khí từ đất bốc lên hội tụ vào thân
-        g.fillColor = G.fx.col(DARK, 75 * k);
+        // nền tối nhẹ thay cho các vòng tròn, đã tối sẵn từ màn chen hình; ma khí từ đất bốc lên hội tụ vào thân
+        g.fillColor = G.fx.col(DARK, 75 * outK);
         g.rect(-w / 2, -h / 2, w, h);
         g.fill();
         drawQiGather(g, 0, cy, T, k, zs, MA_COL, MA_LIGHT, w / 2, h / 2, this.qiStreams());
-        this.cineBars(g, T, outK);
+        this.cineBars(g, T + 1, outK);
         if (U.title.node.active) {
-            const tk = T < ULT_SWITCH ? T - ULT_RAISE : T - ULT_SWITCH;
-            const fade = T < ULT_SWITCH ? Math.min(1, (T - 0.3) / 0.2) : Math.min(1, Math.max(0, (ULT_BURST - T) / 0.25));
-            this.cineTitle(U, 1 + 0.5 * Math.max(0, 1 - Math.max(0, tk) / 0.2), 255 * Math.max(0, Math.min(1, fade)), MA_COL);
+            // NHẬP MA bay lên từ dải chen hình nên đứng yên, tới HÓA MA mới đập chữ
+            const pop = T < ULT_SWITCH ? 0 : Math.max(0, 1 - (T - ULT_SWITCH) / 0.2);
+            const fade = T < ULT_SWITCH ? 1 : Math.min(1, Math.max(0, (ULT_BURST - T) / 0.25));
+            this.cineTitle(U, 1 + 0.5 * pop, 255 * fade, MA_COL);
         }
     }
 
@@ -546,7 +569,7 @@ class MaPreview implements StoryPreview {
         const tx = this.ex[target], ty = this.y0 - 4;
         // Ma Tu vung vuốt tại chỗ, không lao tới quái
         // đứng vững vung vuốt, không nhún
-        if (Sprites.has(this.atk)) Sprites.set(this.player, tc < 0.30 ? this.atk : this.idle);
+        if (Sprites.has(this.atk)) Sprites.setPose(this.player, tc < 0.30 ? this.atk : this.idle, this.idle, this.y0);
         // nhát vuốt loé lên ngay tại mục tiêu
         const show = tc >= 0.12 && tc < 0.30;
         this.slashG.clear();

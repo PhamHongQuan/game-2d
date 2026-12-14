@@ -6,7 +6,7 @@ import { PHU_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
 import { FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
-import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes, CUT_T } from './Character';
 import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 const KIM = hex('#ffe28a');
@@ -17,6 +17,8 @@ const THO = hex('#d8a05a');
 const ELEM = [KIM, MOC, THUY, HOA, THO];
 const ELEM_SFX = ['phu_ult_kim', 'phu_ult_moc', 'phu_ult_thuy', 'phu_ult_hoa', 'phu_ult_tho'];
 const DARK = hex('#120a1e');
+/** đỏ son của ấn phù: viền dải chen hình và bóng chữ, tách khỏi chữ vàng */
+const CUT_EDGE = hex('#e0402a');
 
 const AN_AT = [20, 60, 120, 200, 320];
 const AN_NAMES = ['Hoả Ấn', 'Thuỷ Ấn', 'Lôi Ấn', 'Thổ Ấn', 'Mộc Ấn'];
@@ -41,6 +43,8 @@ interface UltCast extends UltCine {
     final: boolean;
     /** pháp tướng phù sư sau lưng lúc niệm trận */
     ghost: Sprite | null;
+    /** đồng hồ màn chen hình, chạy trước; t của cảnh chính chỉ bắt đầu đếm khi chen hình xong */
+    ct: number;
 }
 const GHOST_C = new Color();
 
@@ -117,6 +121,7 @@ export class PhuTu extends Character {
     }
 
     ultTimeScale(): number {
+        if (this.cast && this.cast.ct < CUT_T) return 0.08;
         const T = this.cast ? this.cast.t : ULT_END;
         if (T < ULT_RAISE) return 0.12;
         if (T < ULT_FINAL) return 0.55;
@@ -199,17 +204,30 @@ export class PhuTu extends Character {
     // =====================================================================
     protected beginUlt() {
         const G = this.g;
-        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false, ghost: null };
-        G.fx.ring(G.px, G.py, 10, 140, ULT_GOLD, 0.4, 5, true);
+        this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false, ghost: null, ct: 0 };
+        this.cutIn(this.cast, CUT_EDGE, 'phu_ult_cutin');
     }
 
     updateUlt(dt: number) {
         const U = this.cast;
         if (!U) return;
         const G = this.g;
+        G.iframe = Math.max(G.iframe, 0.6);
+        if (U.ct < CUT_T) {
+            U.ct += dt;
+            const g = U.g;
+            g.clear();
+            this.cineDark(g, Math.min(1, U.ct / 0.4), DARK);
+            this.cineBars(g, U.ct, 1);
+            this.drawCutIn(U, U.ct, DARK, CUT_EDGE);
+            if (U.ct >= CUT_T) {
+                U.title.node.active = U.sub.node.active = true;
+                G.fx.ring(G.px, G.py, 10, 140, ULT_GOLD, 0.4, 5, true);
+            }
+            return;
+        }
         U.t += dt;
         const T = U.t;
-        G.iframe = Math.max(G.iframe, 0.6);
         const av = G.avatar;
         if (av) {
             let lift = 0;
@@ -258,7 +276,6 @@ export class PhuTu extends Character {
             U.pulses++;
         }
         if (!U.final && T >= ULT_FINAL) { U.final = true; this.finalBlast(this.tier); }
-        if (T >= 0.4) U.title.node.active = U.sub.node.active = true;
         this.drawCinematic(U);
         if (T >= ULT_END) this.stopUlt();
     }
@@ -337,11 +354,11 @@ export class PhuTu extends Character {
         const g = U.g, T = U.t;
         g.clear();
         const outK = T > ULT_FINAL ? Math.max(0, 1 - (T - ULT_FINAL) / 0.5) : 1;
-        this.cineDark(g, Math.min(1, T / 0.5) * outK, DARK);
-        this.cineBars(g, T, outK);
+        // chen hình đã làm tối sẵn và mở dải đen, tên chiêu từ dải bay lên đây
+        this.cineDark(g, outK, DARK);
+        this.cineBars(g, T + 1, outK);
         if (U.title.node.active) {
-            const tk = T - 0.4;
-            this.cineTitle(U, 1 + 0.5 * Math.max(0, 1 - tk / 0.2), 255 * Math.max(0, Math.min(1, (ULT_FINAL - T) / 0.4)), THUY);
+            this.cineTitle(U, 1, 255 * Math.max(0, Math.min(1, (ULT_FINAL - T) / 0.4)), THUY);
         }
     }
 
@@ -418,7 +435,7 @@ class PhuPreview implements StoryPreview {
         const elem = cyc % 5;
         const target = cyc % this.foes.length;
         // nhân vật đứng vững, giơ phù một nhịp lúc ném, không nhún
-        Sprites.set(this.player, tc < 0.22 ? this.atk : this.idle);
+        Sprites.setPose(this.player, tc < 0.22 ? this.atk : this.idle, this.idle, this.y0);
         // lá phù bay theo đường cong tới mục tiêu
         const launch = 0.1, fly = 0.3;
         const tx = this.ex[target], ty = this.y0 - 4;

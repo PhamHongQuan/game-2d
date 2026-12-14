@@ -220,6 +220,23 @@ export class Sprites {
         return sp;
     }
 
+    /** cạnh khung gốc trong atlas, 0 nếu không có */
+    static side(name: string): number {
+        return Sprites.cells[name] || (ATLAS_FRAMES[name] ? ATLAS_FRAMES[name][2] : 0);
+    }
+
+    /**
+     * Đổi khung tư thế. Khung tư thế cắt rộng hơn khung đi bộ ref để không mất kiếm, gậy, bùa thò ra:
+     * phóng to node theo tỉ lệ cạnh gốc cho người giữ đúng cỡ, chân giữ nguyên chỗ. y0: vị trí node lúc tỉ lệ 1.
+     */
+    static setPose(sp: Sprite, name: string, ref: string, y0: number) {
+        Sprites.set(sp, name);
+        const a = Sprites.side(name), b = Sprites.side(ref), k = a && b ? a / b : 1, n = sp.node;
+        if (n.scale.x !== k) n.setScale(k, k, 1);
+        const y = y0 + (k - 1) * n.getComponent(UITransform)!.height / 2;
+        if (n.position.y !== y) n.setPosition(n.position.x, y);
+    }
+
     static set(sp: Sprite, name: string) {
         const f = Sprites.frames[name];
         if (f && sp.spriteFrame !== f) sp.spriteFrame = f;

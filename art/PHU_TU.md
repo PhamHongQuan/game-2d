@@ -145,6 +145,18 @@ Avoid: sword, katana, samurai, ninja, European armor, shield, helmet, extra limb
 
 ---
 
+## Prompt 4 — Màn chen hình Tuyệt Kỹ: `art/single/cutin_phu_tu.png`
+
+Bấm Space: thế giới gần như đứng lại, chớp trắng, dải tím than viền đỏ son chéo lao ngang màn hình, tranh Phù Tu cỡ lớn trượt vào từ phải, tên NGŨ HÀNH THIÊN PHÙ TRẬN đập từng chữ ở nửa dưới dải. Khoảng 1,1 giây thì dải khép, tên chiêu bay lên làm tiêu đề, rồi mới vào cảnh niệm trận. Thiếu hình thì code phóng to tư thế đánh nhìn thẳng.
+
+Cỡ khung 128, hiển thị khoảng 420 điểm ảnh trên PC. Nhân vật nhìn sang trái vì tranh nằm bên phải màn hình. Phần dưới eo tan vào giấy bùa bay, không có mép cắt thẳng. Vệt mực sau chữ dùng chung `single/cutin_brush.png`, prompt ở `art/THI_TU.md`.
+
+```text
+A square 1:1 image with a pure white background, showing one character portrait by itself: a young female xianxia talisman cultivator seen from the waist up, turned three-quarters to the left, looking left with large bright dark eyes and a confident small smile. Black hair in a high bun tied with a long red ribbon, the ribbon ends and a few loose strands whipping to the right as if in a strong wind. Warm pale skin. She wears a golden-yellow hanfu robe with red and gray trim, wide sleeves billowing to the right, a red sash and a small jade waist ornament. Her right hand is raised in front of her face holding one yellow paper talisman between two fingers, its red rune glowing. A fan of five yellow paper talismans floats in an arc around her left hand, each glowing in a different soft color: gold, green, blue, orange and brown. Below the waist her body dissolves into many flying yellow paper talismans and small red sparks, with no hard edge at the bottom. Normal anime proportions, not chibi. Centered, the head near the top, filling most of the picture, with a thin white margin on every side. Detailed pixel art with clean square pixels, as if a 128x128 pixel image was scaled up. Dark 1px outline, cel shading with 3 to 4 tones, light from the top-left, a thin warm gold rim light on her right side. Colors: robe #e8a830 and #b87818, trim #c03028 and #8a8a8a, hair #1a1a22, ribbon #c03028, skin #f4d0b0 and #d0a080, talisman paper #f0d860, rune #c02018, jade #5ab8a0, glow #ffe28a, outline #1a1410. Use abstract red squiggle runes, no real Chinese characters, no writing. Only this character on plain white.
+```
+
+Avoid: chibi, full body, feet, background, frame, border, sword, armor, hat, blood, gradient, blur, anti-aliasing, 3D render, realistic render.
+
 ## Prompt sửa lỗi
 
 Nếu Gemini thêm chữ, lưới, nhãn hoặc làm nhân vật khác nhau giữa các khung, dán prompt này kèm ảnh lỗi:
@@ -235,9 +247,12 @@ art/actors/char_phu_tu.png
 
 ```bash
 python3 -I tools/slice_sheet.py art/src/actor_phu_tu_actions_clean.png char_phu_tu rows=2 \
-  atk_d=0.0 atk_u=0.1 atk_l=0.2 atk_r=0.3 \
-  jmp_d=1.0 jmp_u=1.1 jmp_l=1.2 jmp_r=1.3
+  atk_d=0.0 atk_u=0.1 jmp_d=1.0 jmp_u=1.1 jmp_l=1.2 jmp_r=1.3
+python3 -I tools/slice_sheet.py art/src/actor_phu_tu_actions_clean.png char_phu_tu rows=2 wide=2 \
+  atk_l=0.2 atk_r=0.3
 ```
+
+`wide=2` cho đánh trái, phải: bùa thò xa, cắt vào ô gấp 2 cho khỏi mất, cỡ khung 64 đã khai trong `NEW_SIDE`.
 
 Kết quả ghi vào `art/single/`:
 

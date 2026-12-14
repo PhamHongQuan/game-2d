@@ -313,11 +313,11 @@ export class Avatar {
             // hướng chưa có hình niệm phù thì dùng hình vung tay
             if (this.pose === 'cast' && !Sprites.has(this.base + '_' + suf)) suf = 'atk_' + 'dulr'[this.dir];
             const n = this.skin + '_' + suf;
-            Sprites.set(this.sprite, Sprites.has(n) ? n : this.base + '_' + suf);
-            if (this.glow && this.glow.node.active) Sprites.set(this.glow, this.glowBase + '_glow_' + suf);
+            Sprites.setPose(this.sprite, Sprites.has(n) ? n : this.base + '_' + suf, this.anim ? this.anim[0][0] : n, 8);
+            if (this.glow && this.glow.node.active) Sprites.setPose(this.glow, this.glowBase + '_glow_' + suf, this.glowAnim ? this.glowAnim[0][0] : '', 8);
             return;
         }
-        if (this.anim) Sprites.set(this.sprite, this.anim[this.dir][this.frame]);
-        if (this.glow && this.glowAnim && this.glow.node.active) Sprites.set(this.glow, this.glowAnim[this.dir][this.frame]);
+        if (this.anim) Sprites.setPose(this.sprite, this.anim[this.dir][this.frame], this.anim[0][0], 8);
+        if (this.glow && this.glowAnim && this.glow.node.active) Sprites.setPose(this.glow, this.glowAnim[this.dir][this.frame], this.glowAnim[0][0], 8);
     }
 }

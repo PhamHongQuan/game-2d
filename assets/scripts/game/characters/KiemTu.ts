@@ -6,7 +6,7 @@ import { REALMS } from '../../data/Realms';
 import { Sprites } from '../Sprites';
 import { FX_ROCK, FX_RUNEBURST, FX_CIRCLE, FX_SPARK } from '../Fx';
 import type { Enemy, PlayerStats, Projectile, ProjectileSpec } from '../Types';
-import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import { Character, StoryPreview, ULT_GOLD, previewBase, previewFoes, CUT_T } from './Character';
 import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 // Kiếm Đạo: điểm tích từ kill bằng Phi Kiếm, mỗi mốc mở một tầng
@@ -41,6 +41,8 @@ interface UltCast extends UltCine {
     held: Sprite | null; tx: number; ty: number;
     /** bóng kiếm thần sau lưng lúc giơ kiếm */
     ghost: Sprite | null;
+    /** đồng hồ màn chen hình, chạy trước; t của cảnh chính chỉ bắt đầu đếm khi chen hình xong */
+    ct: number;
 }
 
 export class KiemTu extends Character {
@@ -259,6 +261,7 @@ export class KiemTu extends Character {
 
     /** gần như đứng lại khi vận công, khựng hình lúc phóng kiếm và lúc cự kiếm giáng */
     ultTimeScale(): number {
+        if (this.cast && this.cast.ct < CUT_T) return 0.08;
         const T = this.cast ? this.cast.t : ULT_END;
         if (T < ULT_LAUNCH) return 0.12;
         if (T < ULT_LAUNCH + 0.12) return 0.03;
@@ -281,19 +284,32 @@ export class KiemTu extends Character {
     protected beginUlt() {
         const G = this.g;
         const c = this.openCine('VẠN KIẾM QUY TÔNG', 30, 52, 'Tuyệt kỹ của Kiếm Tu', KIEM_COL, 15, 20, 34, 50);
-        this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, ghost: null, tx: G.px, ty: G.py };
-        G.fx.ring(G.px, G.py, 10, 120, KIEM_COL, 0.4, 5);
+        this.cast = { ...c, drops: [], spawned: 0, total: 60 + 30 * this.tier, held: null, ghost: null, tx: G.px, ty: G.py, ct: 0 };
+        this.cutIn(this.cast, KIEM_COL, 'kiem_ult_cutin');
     }
 
     updateUlt(dt: number) {
         const U = this.cast;
         if (!U) return;
         const G = this.g;
+        G.iframe = Math.max(G.iframe, 0.6);
+        if (U.ct < CUT_T) {
+            U.ct += dt;
+            const g = U.g;
+            g.clear();
+            this.cineDark(g, Math.min(1, U.ct / 0.4), ULT_DARK);
+            this.cineBars(g, U.ct, 1);
+            this.drawCutIn(U, U.ct, ULT_DARK, KIEM_COL);
+            if (U.ct >= CUT_T) {
+                U.title.node.active = U.sub.node.active = true;
+                G.fx.ring(G.px, G.py, 10, 120, KIEM_COL, 0.4, 5);
+            }
+            return;
+        }
         const T0 = U.t;
         U.t += dt;
         const T = U.t, px = G.px, py = G.py;
         const passed = (m: number) => T0 < m && T >= m;
-        G.iframe = Math.max(G.iframe, 0.6);
         const av = G.avatar;
         // ---- động tác nhân vật ----
         let lift = 0;
@@ -356,7 +372,6 @@ export class KiemTu extends Character {
             }
         } else if (U.ghost) { U.ghost.node.destroy(); U.ghost = null; }
         if (passed(ULT_RAISE + 0.25)) {
-            U.title.node.active = U.sub.node.active = true;
             Audio.play('kiem_ult_rut');
             G.shake(5);
         }
@@ -458,13 +473,13 @@ export class KiemTu extends Character {
     private drawCinematic(U: UltCast) {
         const g = U.g, T = U.t;
         g.clear();
-        const inK = Math.min(1, T / 0.5), outK = T > ULT_IMPACT ? Math.max(0, 1 - (T - ULT_IMPACT) / (ULT_END - ULT_IMPACT)) : 1;
+        // chen hình đã làm tối sẵn và mở dải đen, cảnh chính giữ nguyên
+        const inK = 1, outK = T > ULT_IMPACT ? Math.max(0, 1 - (T - ULT_IMPACT) / (ULT_END - ULT_IMPACT)) : 1;
         this.cineDark(g, inK * outK, ULT_DARK);
-        this.cineBars(g, T, outK);
-        // chữ: phóng to rồi thu về, mờ dần trước cú giáng
+        this.cineBars(g, T + 1, outK);
+        // chữ: tên chiêu từ dải chen hình bay lên đây, mờ dần trước cú giáng
         if (U.title.node.active) {
-            const tk = T - (ULT_RAISE + 0.25);
-            this.cineTitle(U, 1 + 0.6 * Math.max(0, 1 - tk / 0.18), 255 * Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.4)), KIEM_COL);
+            this.cineTitle(U, 1, 255 * Math.max(0, Math.min(1, (ULT_DIVE - T) / 0.4)), KIEM_COL);
         }
     }
 
@@ -553,7 +568,7 @@ class KiemPreview implements StoryPreview {
             if (t >= 3) this.streak = this.streak >= STREAK_MAX + 2 ? 0 : this.streak; // giữ mức tối đa thêm 2 lượt rồi đếm lại
         }
         // nhân vật đứng vững, giơ kiếm chỉ một nhịp lúc phóng kiếm, không nhún
-        if (this.cast) Sprites.set(this.player, tc < 0.22 ? this.cast : this.idle);
+        if (this.cast) Sprites.setPose(this.player, tc < 0.22 ? this.cast : this.idle, this.idle, this.y0);
         // Phi Kiếm bay sang phải
         const v = 560, launch = 0.1, sx = this.px + 26 + v * (tc - launch);
         const pierce = t >= 2 ? 1 : 0;

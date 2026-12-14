@@ -6,13 +6,15 @@ import { PHAT_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
 import { Sprites } from '../Sprites';
 import { PHAT, phatDecoys, phatReset, phatWave, isDinh, drawBell, PHAT_GOLD, PHAT_BRONZE, PHAT_LIGHT } from '../Skills';
-import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes } from './Character';
+import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes, CUT_T } from './Character';
 import type { CharHost, UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
 const DARK = hex('#1a1208');
 const SOFT = new Color(255, 230, 170, 255);
 const DECOY_C = new Color(255, 215, 120, 255);
 const DIM = new Color(70, 55, 40, 170);
+/** cam cà sa: viền dải chen hình và bóng chữ, tách khỏi chữ vàng */
+const CUT_EDGE = hex('#d8642a');
 
 const PP_AT = [30, 90, 180, 300, 460];
 const PP_NAMES = ['Sa Di', 'Tỳ Kheo', 'Thiền Sư', 'La Hán', 'Bồ Tát'];
@@ -39,7 +41,8 @@ const ULT_LAST = ULT_RING0 + ULT_GAP * (ULT_RINGS - 1);
 const ULT_END = ULT_LAST + 0.65;
 const DO_HOA_MAX = 12;
 
-interface UltCast extends UltCine { rings: number; bell: Node; pulse: number; }
+/** ct: đồng hồ màn chen hình, chạy trước; t của cảnh chính chỉ bắt đầu đếm khi chen hình xong */
+interface UltCast extends UltCine { rings: number; bell: Node; pulse: number; ct: number; }
 
 const ease01 = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
@@ -279,6 +282,7 @@ export class PhatTu extends Character {
     // Tuyệt Kỹ: Kim Chung Tráo
     // =====================================================================
     ultTimeScale(): number {
+        if (this.cast && this.cast.ct < CUT_T) return 0.08;
         const T = this.cast ? this.cast.t : ULT_END;
         if (T < ULT_DROP) return 0.2;
         if (T < ULT_LAST + 0.2) return 0.6;
@@ -300,16 +304,28 @@ export class PhatTu extends Character {
             b.moveTo(-50, -17); b.lineTo(50, -17); b.stroke();
         }
         bell.setPosition(0, 420);
-        this.cast = { ...this.openCine('KIM CHUNG TRÁO', 26, 48, 'Tuyệt kỹ của Phật Tu · Tầng ' + this.tier, SOFT), rings: 0, bell, pulse: 0 };
+        bell.active = false; // chen hình xong mới rơi
+        this.cast = { ...this.openCine('KIM CHUNG TRÁO', 26, 48, 'Tuyệt kỹ của Phật Tu · Tầng ' + this.tier, SOFT), rings: 0, bell, pulse: 0, ct: 0 };
+        this.cutIn(this.cast, CUT_EDGE, 'phat_ult_cutin');
     }
 
     updateUlt(dt: number) {
         const U = this.cast;
         if (!U) return;
         const G = this.g;
+        G.iframe = Math.max(G.iframe, 0.6);
+        if (U.ct < CUT_T) {
+            U.ct += dt;
+            const g = U.g;
+            g.clear();
+            this.cineDark(g, Math.min(1, U.ct / 0.4), DARK);
+            this.cineBars(g, U.ct, 1);
+            this.drawCutIn(U, U.ct, DARK, CUT_EDGE);
+            if (U.ct >= CUT_T) U.title.node.active = U.sub.node.active = U.bell.active = true;
+            return;
+        }
         U.t += dt;
         const T = U.t;
-        G.iframe = Math.max(G.iframe, 0.6);
         if (G.avatar) G.avatar.act(T < ULT_DROP ? 'jmp' : 'raise', 0.1);
         const top = G.world.children.length - 1;
         if (G.playerLayer.getSiblingIndex() !== top) G.playerLayer.setSiblingIndex(top);
@@ -330,7 +346,6 @@ export class PhatTu extends Character {
             U.rings++;
             U.pulse = 1;
         }
-        if (T >= 0.4) U.title.node.active = U.sub.node.active = true;
         this.drawCinematic(U);
         if (T >= ULT_END) this.stopUlt();
     }
@@ -376,11 +391,11 @@ export class PhatTu extends Character {
         const g = U.g, T = U.t;
         g.clear();
         const outK = T > ULT_LAST ? Math.max(0, 1 - (T - ULT_LAST) / 0.5) : 1;
-        this.cineDark(g, Math.min(1, T / 0.5) * outK, DARK);
-        this.cineBars(g, T, outK);
+        // chen hình đã làm tối sẵn và mở dải đen, tên chiêu từ dải bay lên đây
+        this.cineDark(g, outK, DARK);
+        this.cineBars(g, T + 1, outK);
         if (U.title.node.active) {
-            const tk = T - 0.4;
-            this.cineTitle(U, 1 + 0.5 * Math.max(0, 1 - tk / 0.2), 255 * Math.max(0, Math.min(1, (ULT_LAST - T) / 0.4)), SOFT);
+            this.cineTitle(U, 1, 255 * Math.max(0, Math.min(1, (ULT_LAST - T) / 0.4)), SOFT);
         }
     }
 
@@ -452,7 +467,7 @@ class PhatPreview implements StoryPreview {
         this.T += dt;
         const period = 0.5, cyc = Math.floor(this.T / period), tc = this.T - cyc * period;
         const ringing = this.ringT >= 0;
-        Sprites.set(this.player, !ringing && tc < 0.2 ? this.atk : this.idle);
+        Sprites.setPose(this.player, !ringing && tc < 0.2 ? this.atk : this.idle, this.idle, this.y0);
         if (!ringing && tc >= 0.1 && this.lastHit !== cyc) {
             this.lastHit = cyc;
             this.flash[0] = 0.18;

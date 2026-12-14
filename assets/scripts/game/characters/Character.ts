@@ -456,9 +456,11 @@ export abstract class Character {
         const g = mkGfx('Band', node);
         const art = mkNode('Art', node);
         const H = bh * 1.5, own = 'cutin_' + this.id, pose = 'char_' + this.id + '_atk_d';
+        // khung tư thế cắt rộng hơn khung đi bộ thì phóng to cho người giữ cỡ, chân giữ chỗ
+        const ps = Sprites.side(pose), ws = Sprites.side('char_' + this.id + '_d0'), pk = ps && ws ? ps / ws : 1;
         // chân tranh ngang mép dưới dải, đầu nhô lên khỏi dải
         const spr = Sprites.has(own) ? Sprites.make(art, own, H, H, 0, H * 0.13)
-            : Sprites.has(pose) ? Sprites.make(art, pose, H * 0.9, H * 0.9, 0, H * 0.12) : null;
+            : Sprites.has(pose) ? Sprites.make(art, pose, H * 0.9 * pk, H * 0.9 * pk, 0, H * 0.12 + H * 0.45 * (pk - 1)) : null;
         // tên chiêu: lòng vàng viền đen dày, bóng màu nhân vật lệch xuống phải
         const fs = P ? 34 : 64, name = mkNode('Name', node);
         // hạ vệt mực xuống ngang thân chữ: chữ hoa có dấu nằm lệch trên trong khung nhãn, bóng chữ lại lệch xuống
@@ -475,11 +477,13 @@ export abstract class Character {
             return { n, wd: labelWidth(l) };
         });
         const gap = fs * 0.3, total = parts.reduce((a, o) => a + o.wd, 0) + gap * (parts.length - 1);
+        // tên dài thì đập nhanh hơn để chữ cuối xong trước lúc dải khép
+        const step = Math.min(0.16, 0.5 / Math.max(1, parts.length - 1));
         let x = -total / 2;
         const words = parts.map((o, i) => {
             o.n.setPosition(x + o.wd / 2, 0);
             x += o.wd + gap;
-            return { node: o.n, at: 0.15 + i * 0.16, done: false };
+            return { node: o.n, at: 0.15 + i * step, done: false };
         });
         // hình vuông, vệt mực nằm ngang giữa khung: giữ tỉ lệ, chỉ theo bề ngang chữ
         if (brush) brush.node.getComponent(UITransform)!.setContentSize(total + fs * 1.2, total + fs * 1.2);
@@ -539,8 +543,8 @@ export abstract class Character {
         const x = x0 + (1 - cutEase(T / 0.3)) * w * 0.7 - T * 40 - (1 - out) * w * 0.5;
         C.art.setPosition(x, yAt(x));
         if (C.spr) C.spr.color = G.fx.col(WHITE, 255 * Math.min(1, T / 0.08) * out);
-        // tên chiêu: nghiêng theo dải ở nửa trái, hạ xuống nửa dưới dải cho khỏi đè ngang giữa, lúc dải khép thì thẳng lại và bay lên chỗ tiêu đề
-        const ho = 1 - out, nx = P ? 0 : -w * 0.21, ny = yAt(nx) - C.bh * 0.25;
+        // tên chiêu và vệt mực: nghiêng theo dải, nằm ngay dưới mép dưới dải cho khỏi che tranh, lúc dải khép thì thẳng lại và bay lên chỗ tiêu đề
+        const ho = 1 - out, nx = P ? 0 : -w * 0.21, ny = yAt(nx) - C.bh * 0.5 - C.fs * C.fit * 0.8;
         const tp = U.title.node.position, s = C.fit + (U.title.fontSize / C.fs - C.fit) * ho;
         C.name.setPosition(nx + (tp.x - nx) * ho, ny + (tp.y - ny) * ho);
         C.name.angle = Math.atan2(sk, R) * 57.3 * (1 - ho);
@@ -551,7 +555,10 @@ export abstract class Character {
             const k = (T - W.at) / 0.14, sc = 1 + 1.3 * (1 - cutEase(k));
             W.node.active = true;
             W.node.setScale(sc, sc, 1);
-            if (k >= 1 && !W.done) { W.done = true; C.slamT = T; G.shake(4); }
+            if (k >= 1 && !W.done) {
+                W.done = true; C.slamT = T; G.shake(4);
+                Audio.play('ult_chu', W === C.words[C.words.length - 1] ? 1 : 0.75); // uỳnh mỗi chữ, chữ cuối to nhất
+            }
         }
         // vạch sáng ngắn mỗi lần một chữ đập xuống
         const f = C.slamT < 0 ? 1 : (T - C.slamT) / 0.12;

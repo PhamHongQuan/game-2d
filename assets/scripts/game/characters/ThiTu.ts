@@ -430,7 +430,7 @@ class ThiPreview implements StoryPreview {
         this.T = (this.T + dt) % 5.2;
         const T = this.T, g = this.g, gold = this.tier >= 5, leap = this.tier >= 3;
         g.clear();
-        Sprites.set(this.player, (T < 2.4 && T % 0.8 < 0.2) ? this.atk : this.idle);
+        Sprites.setPose(this.player, (T < 2.4 && T % 0.8 < 0.2) ? this.atk : this.idle, this.idle, this.y0);
         for (let i = 0; i < 3; i++) {
             const f = this.foes[i], m = this.mins[i], hit = i * 0.8, ex = this.ex[i];
             const big = gold && i === 1, ms = big ? 1.35 : 1;

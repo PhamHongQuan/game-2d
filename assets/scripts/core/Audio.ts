@@ -57,6 +57,7 @@ const SFX: { [name: string]: [number, number, string?] } = {
     thi_ult_roi: [1.00, 0.50, 'impact'],
     thi_ult_mo: [1.00, 1.00, 'breakthrough'],
     thi_ult_cutin: [0.90, 1.00, 'slash'],
+    ult_chu: [0.80, 0.05, 'impact'], // từng chữ tên Tuyệt Kỹ đập xuống, chung mọi môn phái
     // Kiếm Tu (art/SOUNDS.md): âm lượng cân theo độ to file để ngang tiếng cũ ở cột 3
     kiem_phi: [0.45, 0.09, 'shoot'],
     kiem_khi: [0.35, 0.05, 'slash'],
@@ -72,6 +73,10 @@ const SFX: { [name: string]: [number, number, string?] } = {
     kiem_doan_tram: [0.50, 0.10, 'impact'],
     kiem_thoi_khong: [1.00, 0.50, 'magnet'],
     kiem_dao: [1.00, 0.50, 'breakthrough'],
+    kiem_ult_cutin: [0.90, 1.00, 'slash'],
+    phu_ult_cutin: [0.90, 1.00, 'slash'],
+    ma_ult_cutin: [0.90, 1.00, 'slash'],
+    phat_ult_cutin: [0.90, 1.00, 'slash'],
     kiem_ult_rut: [0.51, 0.50, 'slash'],
     kiem_ult_phong: [1.00, 0.50, 'lightning'],
     kiem_ult_mua: [0.60, 0.07, 'impact'],

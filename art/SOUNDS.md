@@ -24,6 +24,14 @@ Lưu ý:
 - `canh_gioi_loi` chỉ phát ở Độ Kiếp, lần đột phá cuối, nên được phép dữ và dài nhất.
 - Tên file giữ như cũ cho khỏi đổi tên: `canh_gioi_do_kiep` giờ là tiếng thiên quang của các cảnh giới thường.
 
+## Tuyệt Kỹ, dùng chung
+
+| File | Dài | Phát khi | Nghe như | Từ khóa tìm | Đang dùng tạm | Prompt tạo bằng AI |
+|---|---|---|---|---|---|---|
+| `ult_chu` | 0,3–0,5 s | mỗi chữ tên Tuyệt Kỹ đập xuống dải chen hình, mọi môn phái. Tên 3 chữ thì phát 3 lần liền, cách nhau 0,13 đến 0,16 giây | một cú uỳnh trầm, dày và gọn như trống lớn hay búa đóng xuống, tắt nhanh | `cinematic boom hit short`, `deep impact thud`, `trailer hit` | impact | `One short deep cinematic boom hit, like a huge drum and a heavy hammer slamming at once, punchy low end, very fast attack and quick decay, dry with a tiny tail, 0.4 seconds` |
+
+Lưu ý: tiếng này phát liên tiếp 3 đến 5 lần nên đuôi phải tắt trong 0,15 giây, không thì các cú chồng nhau thành tiếng ù. Chữ cuối được phát to hơn trong code.
+
 ## Kiếm Tu
 
 Chất chung: thép lạnh, tiếng kiếm ngân cao, gió rít sắc. Kiếm bay thì nhẹ và gọn, chiêu lớn mới được nặng. Tránh tiếng súng, tiếng laser, tiếng kim loại xỉn như nồi chảo.
@@ -44,7 +52,8 @@ Chất chung: thép lạnh, tiếng kiếm ngân cao, gió rít sắc. Kiếm ba
 | `kiem_doan_tram` | 0,6–1 s | Đoạn Hồn Kiếm chém xuống | một nhát chém nặng nổ trầm, đuôi u ám. Phát chồng với `slash` nên chỉ cần phần nổ | `heavy impact dark`, `soul cut boom` | impact | `A devastating soul-severing strike, deep heavy boom with a dark ghostly whoosh fading out, powerful instant attack, no sword swish, 0.8 seconds` |
 | `kiem_thoi_khong` | 1–1,5 s | Thời Không Đình Trệ, thời gian ngưng lại | tiếng hút ngược rồi mọi âm như bị kéo giãn | `time stop`, `reverse whoosh slow down` | magnet | `Time freezing effect, a reversed whoosh sucking inward then a stretched slowed-down shimmer with a deep pitch drop, surreal, 1.2 seconds` |
 | `kiem_dao` | 1,5–2 s | Kiếm Đạo lên tầng | rút kiếm ngân dài, sáng, trang nghiêm | `sword unsheathe ring long`, `blade resonance` | breakthrough | `A legendary sword being drawn and resonating, long clear bright steel ring that swells with a subtle airy shimmer, majestic, 1.8 seconds` |
-| `kiem_ult_rut` | 0,5–0,8 s | Tuyệt Kỹ: hiện tên chiêu, cự kiếm giơ lên | rút kiếm mạnh, tiếng ngân dài | `sword draw`, `unsheathe metal` | slash | `Powerful sword unsheathing, quick metallic scrape into a bright ringing steel tone, 0.7 seconds` |
+| `kiem_ult_cutin` | 1–1,3 s | Tuyệt Kỹ: bấm Space, dải chéo và tranh Kiếm Tu lao vào màn hình | vút gió sắc lướt ngang, chốt bằng một tiếng kiếm ngân cao trong vắt và một cú chém gọn | `anime cut in whoosh`, `sword ring shing`, `blade swoosh impact` | slash | `A fast sharp wind whoosh sweeping across from right to left, ending in a crisp sword slash and a bright high ringing steel tone, heroic eastern fantasy, instant attack, short airy reverb tail, 1.2 seconds` |
+| `kiem_ult_rut` | 0,5–0,8 s | Tuyệt Kỹ: sau màn chen hình, cự kiếm giơ lên | rút kiếm mạnh, tiếng ngân dài | `sword draw`, `unsheathe metal` | slash | `Powerful sword unsheathing, quick metallic scrape into a bright ringing steel tone, 0.7 seconds` |
 | `kiem_ult_phong` | 0,8–1,2 s | Tuyệt Kỹ: cự kiếm phóng thẳng lên trời | tiếng vút lên rất nhanh, nhỏ dần về xa | `whoosh up fast`, `rocket swish rising` | lightning | `A huge sword launched straight up into the sky, fast rising whoosh with a ringing tail that fades into the distance, 1 second` |
 | `kiem_ult_mua` | 0,15–0,3 s | Tuyệt Kỹ: từng thanh kiếm rơi cắm đất, phát dày | tiếng phập gọn của kiếm cắm đất | `sword stab ground short`, `blade thunk` | impact | `Short sharp thunk of a sword stabbing into the ground, metallic stab with a tiny dirt crunch, dry, 0.2 seconds` |
 | `kiem_ult_giang` | 0,4–0,6 s | Tuyệt Kỹ: cự kiếm lao xuống mục tiêu | tiếng rít rơi từ cao xuống, nhanh và nặng | `falling whistle`, `incoming whoosh heavy` | slash | `A massive sword diving down from the sky, fast heavy descending whistle and wind roar, ends right before impact, 0.5 seconds` |
@@ -80,6 +89,7 @@ Chất chung: giấy bùa phần phật, chu sa, tiếng niệm chú ngắn, r�
 | `phu_diet_tran` | 0,5–0,8 s | Diệt Vương Phù trấn quái | ấn trấn đóng xuống, chuông nhỏ ngân | `seal stamp`, `magic lock` | pick | `A sealing spell locking onto a monster, firm stamp thud with a small bright bell ring, 0.6 seconds` |
 | `phu_diet_no` | 0,8–1,2 s | Diệt Vương Phù đốt cháy và nổ | lửa bùng lớn, nổ trầm | `fire explosion big`, `flame burst heavy` | impact | `A great seal bursting into flames, heavy fiery explosion with a deep boom and roaring fire tail, 1 second` |
 | `phu_an` | 1,5–2 s | Ngũ Hành Ấn lên tầng | năm tiếng ngân ngắn nối nhau rồi hòa thành một hợp âm | `five tone chime`, `magic level up` | breakthrough | `Five short distinct tones ringing in quick succession then merging into one warm chord, mystical eastern feel, 1.8 seconds` |
+| `phu_ult_cutin` | 1–1,3 s | Tuyệt Kỹ: bấm Space, dải chéo và tranh Phù Tu lao vào màn hình | xấp giấy bùa vút qua phần phật, chốt bằng một tiếng ấn triện dập mạnh và tiếng ngân sáng ngắn | `paper whoosh flutter`, `stamp impact`, `anime cut in whoosh` | slash | `A fast whoosh of many paper talismans fluttering past from right to left, ending in one heavy wooden seal stamp slamming down with a short bright mystical ring, eastern fantasy, instant attack, short reverb tail, 1.2 seconds` |
 | `phu_ult_kim` | 0,5–0,8 s | Tuyệt Kỹ: nhịp hệ Kim | tiếng kim loại ngân sắc | `metal ring burst` | slash | `Sharp ringing metal burst, bright and clean, 0.6 seconds` |
 | `phu_ult_moc` | 0,5–0,8 s | Tuyệt Kỹ: nhịp hệ Mộc | gỗ gõ trầm, lá rào rào | `wood knock leaves` | heal | `Deep wooden knock with a rush of rustling leaves, 0.6 seconds` |
 | `phu_ult_thuy` | 0,5–0,8 s | Tuyệt Kỹ: nhịp hệ Thủy | sóng nước vỗ, có tiếng bọt | `water splash wave` | magnet | `A wave of water surging and splashing, 0.6 seconds` |
@@ -112,6 +122,7 @@ Chất chung: máu, ma khí, tiếng trầm ướt, tiếng thì thầm và gió
 | `ma_oan_hon` | 0,4–0,6 s | Oán Hồn, oan hồn bốc lên từ xác quái | tiếng rên ma ngắn, gió âm thổi lên | `ghost whoosh`, `spirit moan short` | magnet, nhỏ | `A vengeful ghost rising from a corpse, short hollow moaning whoosh drifting upward, eerie but soft, 0.5 seconds` |
 | `ma_ta_anh` | 0,2–0,3 s | Tà Ảnh, bóng phân thân phóng bóng đen | tiếng vút tối, như vải đen quất qua | `shadow whoosh`, `dark swish` | shoot, nhỏ | `A quick dark shadow bolt whooshing out, soft muffled swish like black cloth snapping, 0.25 seconds` |
 | `ma_dao` | 1,5–2 s | Ma Đạo lên tầng | tiếng tim đập mạnh hai nhịp rồi ma khí bùng lên | `heartbeat heavy`, `dark power up` | breakthrough | `Two heavy heartbeats followed by a surge of dark energy rising, ominous power up, 1.8 seconds` |
+| `ma_ult_cutin` | 1–1,3 s | Tuyệt Kỹ: bấm Space, dải chéo và tranh Ma Tu lao vào màn hình | luồng ma khí rít qua trầm và dày, chốt bằng một nhịp tim đập mạnh và tiếng vang tối | `dark whoosh`, `heartbeat impact`, `demonic cut in hit` | slash | `A fast dark rushing whoosh of demonic energy sweeping from right to left, ending in one heavy deep heartbeat thump layered with a short ominous low reverberating boom, dark eastern fantasy, no screams, instant attack, short reverb tail, 1.2 seconds` |
 | `ma_ult_hoa` | 1–1,5 s | Tuyệt Kỹ: ngay lúc bấm | tiếng gầm của ma, vang trong hang | `demon roar`, `monster growl reverb` | breakthrough | `A demonic roar echoing in a cavern, deep guttural and powerful, 1.2 seconds` |
 | `ma_ult_no` | 1,5–2,5 s | Tuyệt Kỹ: sóng ma khí bùng ra. Phát chồng với `thunder` | nổ trầm rất lớn, hút ngược rồi bung ra | `massive dark explosion`, `shockwave boom` | bossdie | `A massive shockwave of dark energy, reverse suck then a huge deep boom with rumbling tail, 2 seconds` |
 | `ma_ult_than` | 1–1,5 s | Tuyệt Kỹ: hiện chân thân ma | lửa ma bùng quanh thân, tiếng thở nặng | `dark aura ignite`, `demon breath` | bossdie | `Dark flames igniting around a demon body, heavy roaring aura with a deep breath, 1.2 seconds` |
@@ -138,6 +149,7 @@ Chất chung: đồng, gỗ, tiếng ngân dài. Tránh tiếng điện tử, ti
 | `phat_xu` | 0,3–0,5 s | ném Kim Cang Xử | tiếng vật kim loại xoay vù vù | `spinning metal whoosh`, `boomerang` | shoot | `Small heavy metal ritual object spinning fast through the air, rhythmic whirring whoosh passing by, 0.4 seconds` |
 | `phat_chu` | 2–3 s | Đại Bi Chú bắt đầu tụng | tiếng niệm trầm nhiều giọng, không có lời rõ | `monk chant om`, `throat singing drone`, `tibetan chant` | heal | `Deep male buddhist monks chanting together in a low drone, no clear words, calm and sacred, soft temple reverb, 2.5 seconds` |
 | `phat_chuong_roi` | 1–1,5 s | Tuyệt Kỹ: chuông lớn rơi úp xuống | cú dộng đồng rất nặng, rồi ngân rung | `big bell impact`, `metal clang heavy reverb` | impact | `Huge bronze temple bell crashing down onto stone ground, massive heavy metallic clang with a deep thud, followed by a long vibrating ring, instant attack, 1.5 seconds` |
+| `phat_ult_cutin` | 1–1,3 s | Tuyệt Kỹ: bấm Space, dải chéo và tranh Phật Tu lao vào màn hình | gió lướt qua mềm, chốt bằng một tiếng mõ gỗ gõ gọn và tiếng chuông chùa ngân ấm ngắn | `temple bell hit`, `wooden fish knock`, `anime cut in whoosh` | slash | `A fast soft whoosh sweeping from right to left, ending in one crisp wooden temple block knock layered with a short warm bronze temple bell ring, calm sacred eastern fantasy, instant attack, short reverb tail, 1.2 seconds` |
 | `phat_dai_chuong` | 1,5–2,5 s | Tuyệt Kỹ: mỗi lần chuông lớn ngân, 9 lần liền | chuông chùa lớn, tiếng boong trầm và dày | `temple bell large`, `buddhist bell strike deep` | magnet | `Single strike of a giant buddhist temple bell with a wooden log, deep thick booming tone, rich low resonance, clean instant attack, natural decay, 2 seconds` |
 | `phat_do_hoa` | 2–3 s | Tuyệt Kỹ: tiếng ngân cuối, quái hóa tượng | hợp xướng ngân "ôm" sáng dần, kèm tiếng chuông cao | `choir swell holy`, `om chant reverb` | bossdie | `Sacred choir swelling into a bright sustained om chord, shimmering high temple bells on top, warm and uplifting, rises then fades out gently, 2.5 seconds` |
 
@@ -169,5 +181,5 @@ Chất chung: gỗ mục, chuông đồng nhỏ khô, đất đá, tiếng khò 
 Lưu ý:
 - `thi_tuyen` và `thi_can` phát rất dày: chọn tiếng ngắn, khô, nhỏ. Code đã giãn cách 0,08 giây.
 - `thi_day` phát mỗi lần dựng thi binh, có thể vài lần mỗi giây khi đông quái: tiếng phải nhẹ.
-- `thi_ult_cutin` phát ngay khi bấm, khoảng 1,1 giây sau tới `thi_linh` lắc chuông: đuôi tiếng nên tắt trong 1,3 giây để khỏi chồng.
+- `thi_ult_cutin` phát ngay khi bấm, khoảng 1,1 giây sau tới `thi_linh` lắc chuông: đuôi tiếng nên tắt trong 1,3 giây.
 - `thi_ult_roi` và `thi_ult_mo` cách nhau 0,5 giây: đuôi tiếng rơi nên tắt nhanh.

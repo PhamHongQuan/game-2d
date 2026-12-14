@@ -7,6 +7,9 @@
 - Chỉ cho vài hướng: ghép vào art/actors/<tên>.png đã có (sheet riêng cho hướng lên...).
 - <tư thế>=<hàng>.<cột>[m]: một khung đơn, ghi ra art/single/<tên>_<tư thế>.png.
 - Mọi khung đặt vào ô vuông cùng cỡ: chân chạm đáy, đầu căn giữa (kiếm thò ra không làm lệch thân).
+- wide=2: tư thế cắt vào ô rộng gấp 2 ô đi bộ, kiếm, gậy, bùa thò ra không bị cắt mất.
+  Khai báo cỡ khung gấp 2 trong NEW_SIDE của build_art.py, game tự phóng to khung theo tỉ lệ.
+- cols=1: cả ảnh là một hình, khi gậy hay kiếm đứng tách khỏi người làm tự dò ra 2 cột.
 """
 import sys, os
 from collections import Counter
@@ -76,8 +79,12 @@ if nrows and len(ROWS) != nrows:
     for a, b in zip(cuts, cuts[1:]):
         ys = [y for y in range(a, b) if rowp[y]]
         ROWS.append((ys[0], ys[-1] + 1))
-specs = [s_ for s_ in specs if not s_.startswith('rows=')]
+WIDE = next((float(s_[5:]) for s_ in specs if s_.startswith('wide=')), 1)
+ONE_COL = 'cols=1' in specs
+specs = [s_ for s_ in specs if not s_.startswith(('rows=', 'wide=', 'cols='))]
 COLS = runs([sum(ink(x, y) for y in range(0, H, 2)) for x in range(W)])
+if ONE_COL and COLS:
+    COLS = [(COLS[0][0], COLS[-1][1])]
 print('lưới %d hàng x %d cột' % (len(ROWS), len(COLS)))
 
 
@@ -146,15 +153,16 @@ base = [v for k, v in items.items() if k[0] in 'dulr' and k[1:].isdigit()] or [c
 S = max(i.height for i in base) + 4
 
 
-def place(img, shrink=False):
+def place(img, shrink=False, wide=1):
     """cỡ ô theo khung đi bộ, luôn giữ cỡ người: tư thế to hơn ô (kiếm giơ cao, đâm ngang)
     thì cắt phần kiếm thò ra ngoài ô thay vì thu nhỏ cả người.
     shrink: tư thế nhảy co chân cao hơn ô thì thu nhỏ cho vừa, cắt đáy sẽ mất đỉnh đầu"""
     if shrink and img.height > S:
         img = img.resize((max(1, round(img.width * S / img.height)), S), Image.LANCZOS)
-    x0 = int(head_cx(img) - S / 2)  # cửa sổ S x S: đầu ở giữa, chân chạm đáy
-    win = img.crop((x0, img.height - S, x0 + S, img.height))  # crop ngoài biên tự đệm trong suốt
-    out = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    Q = round(S * wide)
+    x0 = int(head_cx(img) - Q / 2)  # cửa sổ Q x Q: đầu ở giữa, chân chạm đáy
+    win = img.crop((x0, img.height - Q, x0 + Q, img.height))  # crop ngoài biên tự đệm trong suốt
+    out = Image.new('RGBA', (Q, Q), (0, 0, 0, 0))
     out.alpha_composite(win)
     return out
 
@@ -183,5 +191,5 @@ elif walk:
     print('-> %s (thay hướng %s)' % (os.path.relpath(p, ROOT), ' '.join(walk)))
 for k in poses:
     p = os.path.join(ROOT, 'art', 'single', '%s_%s.png' % (name, k))
-    place(items[k], k.startswith('jmp')).save(p)
+    place(items[k], k.startswith('jmp'), WIDE).save(p)
     print('->', os.path.relpath(p, ROOT))

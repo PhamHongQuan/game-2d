@@ -56,6 +56,18 @@ Kiếm Hà và tia sét được **lát nối tiếp nhau**, nên mép trái và
 
 Vẫn vẽ bằng code: vòng sáng, chớp sáng, hạt li ti và vệt sáng dùng chung cho mọi chiêu, cùng màn tối điện ảnh của Tuyệt Kỹ. Đây là hiệu ứng ánh sáng mờ, vẽ bằng code mượt hơn sprite pixel.
 
+## 3b. Màn chen hình Tuyệt Kỹ: `single/cutin_kiem_tu.png`
+
+Bấm Space: thế giới gần như đứng lại, chớp trắng, dải xanh đen chéo lao ngang màn hình, tranh Kiếm Tu cỡ lớn trượt vào từ phải, tên VẠN KIẾM QUY TÔNG đập từng chữ ở nửa dưới dải. Khoảng 1,1 giây thì dải khép, tên chiêu bay lên làm tiêu đề, rồi mới vào cảnh giơ cự kiếm. Thiếu hình thì code phóng to tư thế đánh nhìn thẳng.
+
+Cỡ khung 128, hiển thị khoảng 420 điểm ảnh trên PC. Nhân vật nhìn sang trái vì tranh nằm bên phải màn hình. Phần dưới eo tan vào gió kiếm, không có mép cắt thẳng. Vệt mực sau chữ dùng chung `single/cutin_brush.png`, prompt ở `art/THI_TU.md`.
+
+```text
+A square 1:1 image with a pure white background, showing one character portrait by itself: a young male xianxia sword cultivator seen from the waist up, turned three-quarters to the left, looking left with sharp calm dark eyes and a determined expression. Black hair tied in a high topknot with a silver band, a few loose strands blowing to the right as if in a strong wind. He wears a long white robe with sky-blue trim and wide sleeves billowing to the right, a blue sash. His right arm is raised high, holding a straight silver jian sword pointing up to the sky, a thin blue glow running along the blade. His left hand is in front of his chest with two fingers raised in a sword-gesture. Three small glowing pale blue flying swords hover behind his shoulders, pointing upward. Below the waist his body dissolves into streaks of pale blue wind and a few tiny sword-light sparks, with no hard edge at the bottom. Normal anime proportions, not chibi. Centered, the head near the top, the raised sword tip close to the top edge, filling most of the picture, with a thin white margin on every side. Detailed pixel art with clean square pixels, as if a 128x128 pixel image was scaled up. Dark 1px outline, cel shading with 3 to 4 tones, light from the top-left, a thin pale blue rim light on his right side. Colors: robe #e8ecf4 and #b8c4d8, trim and sash #3a78c8, hair #1a1a2a, skin #f0c8a0 and #c89878, blade #e0f0ff and #9fd8ff, glow #9fd8ff, outline #141a28. No writing, no real Chinese characters. Only this character on plain white.
+```
+
+Avoid: chibi, full body, feet, background, frame, border, female, armor, helmet, hat, blood, gradient, blur, anti-aliasing, 3D render, realistic render.
+
 ## 4. Icon công pháp (20 icon, cỡ khung 48)
 
 Mỗi icon là một file `single/icon_<id>.png`.

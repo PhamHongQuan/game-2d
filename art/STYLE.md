@@ -86,7 +86,8 @@ Mỗi đợt: bỏ ảnh vào `art/`, chạy `python3 -I tools/build_art.py`, m�
 ## Lệnh đã dùng để cắt sheet (chạy lại theo thứ tự nếu sửa ảnh gốc)
 ```
 # Kiếm Tu (hàng 1 của actor2: khung 0 quay trái, khung 1-4 quay phải): đi xuống, ngang, chém, giơ kiếm từ actor2; đi lên từ actor3 (vẽ to hơn, tự quy về cùng cỡ ô)
-python3 -I tools/slice_sheet.py art/src/actor2.png char_kiem_tu rows=4 d=0 l=1@1m r=1@1 u=0 atk_d=3.2 atk_r=2.5 atk_l=2.5m jmp_d=0.1 jmp_l=1.0 jmp_r=1.0m raise=3.5
+python3 -I tools/slice_sheet.py art/src/actor2.png char_kiem_tu rows=4 d=0 l=1@1m r=1@1 u=0 atk_d=3.2 jmp_d=0.1 jmp_l=1.0 jmp_r=1.0m
+python3 -I tools/slice_sheet.py art/src/actor2.png char_kiem_tu rows=4 wide=2 atk_r=2.5 atk_l=2.5m raise=3.5
 python3 -I tools/slice_sheet.py art/src/actor3.png char_kiem_tu u=0 atk_u=0.0 jmp_u=0.1
 python3 -I tools/build_art.py
 ```

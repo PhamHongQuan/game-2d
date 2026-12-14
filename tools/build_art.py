@@ -108,7 +108,11 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'aura_phat_4': 32, 'aura_phat_5': 64, 'aura_phat_6': 64,
             'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128,
             # Thi Tu (art/THI_TU.md)
-            'skill_quan_tai': 48, 'skill_thi_chuong': 32, 'skill_thi_tran': 128, 'cutin_thi_tu': 128, 'cutin_brush': 128, 'skill_lan_hoa': 32, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64, 'aura_thi_6': 64,
+            'skill_quan_tai': 48, 'skill_thi_chuong': 32, 'skill_thi_tran': 128, 'cutin_thi_tu': 128, 'cutin_kiem_tu': 128, 'cutin_phu_tu': 128, 'cutin_ma_tu': 128, 'cutin_phat_tu': 128, 
+            # tư thế cắt bằng slice_sheet.py wide=2: ô gấp 2 ô đi bộ nên khung gấp 2
+            'char_kiem_tu_atk_l': 64, 'char_kiem_tu_atk_r': 64, 'char_kiem_tu_raise': 64,
+            'char_phat_tu_atk_d': 64, 'char_phat_tu_atk_u': 64, 'char_phat_tu_atk_l': 64, 'char_phat_tu_atk_r': 64,
+            'char_phu_tu_atk_l': 64, 'char_phu_tu_atk_r': 64, 'cutin_brush': 128, 'skill_lan_hoa': 32, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64, 'aura_thi_6': 64,
             'icon_cau_thi_tuyen': 48, 'icon_khoi_thi': 48, 'icon_thi_bao': 48, 'icon_dan_thi_linh': 48,
             'icon_hoan_thi': 48, 'icon_muc_tuyen': 48, 'icon_thi_doc_vu': 48, 'icon_duong_thi_quan': 48,
             'icon_dong_giap': 48, 'icon_am_khi': 48, 'icon_thi_trieu': 48, 'icon_thi_y': 48,
@@ -131,6 +135,8 @@ SIDE_FORCE = {'proj_sword': 96}
 def side_of(name):
     if name in SIDE_FORCE:
         return SIDE_FORCE[name]
+    if name in NEW_SIDE:  # khai báo đích danh thắng cỡ của atlas cũ, vd. tư thế cắt lại rộng gấp 2
+        return NEW_SIDE[name]
     r = LEG_FR.get(name)
     if r:
         return min(128, r[2] * 2)
