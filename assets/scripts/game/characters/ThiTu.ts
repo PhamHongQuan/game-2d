@@ -5,7 +5,7 @@ import { Audio } from '../../core/Audio';
 import { BALANCE } from '../../data/Balance';
 import { THI_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
-import { THI, THI_GREEN, THI_DARK, COFFIN, thiBodies, thiReset, thiOnKill, thiRaise, thiSave, thiLoad } from '../Skills';
+import { THI, THI_GREEN, THI_DARK, COFFIN, THI_BINH, drawThiBinh, thiBodies, thiReset, thiOnKill, thiRaise, thiSave, thiLoad } from '../Skills';
 import { Character, HeroStory, StoryPreview, previewBase, previewFoes } from './Character';
 import type { CharHost, TierTrack, TierStyle, UltPreviewInfo, UltCine } from './Character';
 
@@ -78,6 +78,8 @@ export class ThiTu extends Character {
     readonly realms = THI_REALMS;
 
     protected readonly tierStyle: TierStyle = { at: TD_AT, col: THI_GREEN, edge: hex('#e8c860'), soft: SOFT, none: 'Thi Đạo', saveKey: 'thiDao' };
+
+    protected readonly cineSfx = '';
 
     private cast: UltCast | null = null;
 
@@ -290,7 +292,8 @@ class ThiPreview implements StoryPreview {
     private readonly y0 = -10;
     private ex: number[] = [];
     private foes: Sprite[] = [];
-    private mins: Sprite[] = [];
+    /** thi binh: hình thi_binh, chưa có trong atlas thì vẽ bằng code mỗi khung theo độ đục */
+    private mins: { node: Node; spr: Sprite | null; gfx: Graphics | null }[] = [];
     private g: Graphics;
     private c = new Color();
 
@@ -302,9 +305,10 @@ class ThiPreview implements StoryPreview {
         const x0 = this.px + Math.max(110, w * 0.2);
         previewFoes(parent, x0, Math.min(w / 2 - 50 - x0, 170), this.y0 - 4, this.ex, this.foes);
         for (let i = 0; i < 3; i++) {
-            const m = Sprites.make(parent, Sprites.has('mon_lang_l0') ? 'mon_lang_l0' : 'mon_lang', 56, 56, 0, 0);
-            m.node.active = false;
-            this.mins.push(m);
+            const node = mkNode('ThiBinh', parent);
+            const spr = Sprites.has(THI_BINH) ? Sprites.make(node, THI_BINH, 56, 56, 0, 0) : null;
+            node.active = false;
+            this.mins.push({ node, spr, gfx: spr ? null : mkGfx('Body', node) });
         }
     }
 
@@ -344,11 +348,20 @@ class ThiPreview implements StoryPreview {
                 x = slotX + (ex - 30 - slotX) * charge;
                 y = slotY + (this.y0 - 4 - slotY) * charge + (leap ? Math.sin(charge * Math.PI) * 40 : 0);
             }
+            // đang đi về chỗ hoặc lao lên thì nhảy từng nhịp như cương thi; tầng 3 trở lên đã có cú vồ riêng
+            const walk = (back > 0 && back < 1 && charge <= 0) || (!leap && charge > 0 && charge < 1);
+            if (walk) y += Math.abs(Math.sin(T * Math.PI / 0.42)) * 8;
             m.node.setPosition(x, y + 6 * (1 - rise));
-            m.node.setScale(-ms, ms * rise, 1);
-            const tint = big ? PAPER : TIER_TINT[this.tier] || TIER_TINT[0];
-            this.c.set(tint.r, tint.g, tint.b, Math.round(255 * Math.min(1, rise * 1.5) * (T > 4.7 ? (5 - T) / 0.3 : 1)));
-            m.color = this.c;
+            m.node.setScale(ms, ms * rise, 1); // thi binh quay mặt sang phải, về phía bầy sói
+            const a = Math.round(255 * Math.min(1, rise * 1.5) * (T > 4.7 ? (5 - T) / 0.3 : 1));
+            if (m.spr) {
+                const tint = big ? PAPER : TIER_TINT[this.tier] || TIER_TINT[0];
+                this.c.set(tint.r, tint.g, tint.b, a);
+                m.spr.color = this.c;
+            } else if (m.gfx) {
+                m.gfx.clear();
+                drawThiBinh(m.gfx, 56, big ? PAPER : null, a);
+            }
             // dây mực trói ngang thân, quầng lân hỏa lúc mới dậy
             g.strokeColor = this.col(INK, 220); g.lineWidth = 2;
             g.moveTo(x - 12 * ms, y + 2); g.lineTo(x + 12 * ms, y + 8); g.stroke();

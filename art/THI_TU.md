@@ -8,7 +8,7 @@ Sau khi bỏ ảnh vào: `python3 -I tools/build_art.py`, rồi xem ở **Luyệ
 ## Quy tắc chung
 - Nền **trắng trơn**, không ca-rô, không chữ, không khung viền.
 - Thi Tu **không ném phù**. Đòn đánh là sợi dây mực đen búng ra từ đấu mực. Vài dải giấy treo trên quan tài chỉ để trang trí, không vẽ chữ Hán thật.
-- Không máu me, không xác thối, không lòi xương. Thi binh trong game là quái nhuộm xám, không cần vẽ.
+- Không máu me, không xác thối, không lòi xương. Thi binh có hình riêng `single/thi_binh.png`, xem mục B.
 - Màu chủ đạo: áo xanh rêu tối `3c4a36` / `1e2a20`, tóc xám bạc `c8c8b0`, dải phù vàng nhạt `f0e0a0`, mực đen `1a1a1a`, gỗ quan tài `4a3020`, khí xác `8fbf7a`.
 - Thêm vào cuối mọi prompt hình chiêu:
   > pixel art, game VFX sprite, centered, plain white background, no text, no watermark, no frame borders, limited palette, crisp pixels
@@ -144,8 +144,28 @@ Nếu sheet ra hàng nhìn phải trước hàng nhìn trái thì đổi thành 
 |---|---|---|---|---|---|
 | `single/skill_quan_tai.png` | 1 | 48×64 | Dưỡng Thi Quan, Tuyệt Kỹ | quan tài đứng thẳng trên đất. Tuyệt Kỹ tầng 5 tự nhuộm vàng một cái | `small upright black lacquered chinese coffin standing on its end, hexagonal coffin shape wider at the shoulders, dark wood with faint grain, black ink lines snapped diagonally across the lid like carpenter's chalk lines, rope tied around it, 3/4 front view, taller than wide` |
 
+### Chuông dẫn thi: `single/skill_thi_chuong.png`
+
+Cỡ khung 32. Dùng chung cho hai chỗ: Dẫn Thi Linh lắc chuông trên đầu, hiển thị 44px, và aura Kim Đan có 3 chuông bay quanh người, hiển thị 30px. Code tự xoay cho chuông lắc, nên vẽ chuông **đứng thẳng, quai ở trên**. Chưa có hình thì code vẽ tạm.
+
+```text
+A square 1:1 image with a pure white background, showing one object by itself: a small bronze taoist hand bell hanging straight down. A round loop handle on top wrapped in faded red cord, a bell body that widens toward the bottom like a tulip, a flared rim, a small round clapper visible just under the rim, and a short red silk tassel hanging below the clapper. Warm bronze with darker engraved bands around the body and a bright highlight on the left side. Seen from the front. The whole bell is visible from the handle to the tassel, centered, with white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Bold simple shapes, dark 1px outline, flat shading with 3 tones, light from the top-left. Colors: bronze #c08a28 and #8a5a18 and #f0c868, outline #2a1a10, cord and tassel #8a3028. Only this one object on plain white.
+```
+
 Vẽ bằng code, không cần hình: dây mực của đòn thường và Mặc Đẩu Tuyến, khí độc, vòng sáng, xác giả của Hoán Thi, Đồng Thi màu đồng.
-Thi binh dùng lại sprite của chính con quái đã chết, nhuộm xanh xám, quấn hai vòng dây mực ngang thân.
+Thi binh: quái chết dựng dậy đều dùng chung hình `single/thi_binh.png`, không dùng lại hình của quái, để nhìn là biết quân mình. Code tự quấn hai vòng dây mực ngang thân. Kim Thân Thi nhuộm vàng, Đồng Giáp Thi nhuộm đồng, lúc sắp tan nhuộm xám. Chưa có hình thì code vẽ tạm một thi binh áo xanh rêu.
+
+| File | Khung | Cỡ khung | Code dùng thế nào |
+|---|---|---|---|
+| `single/thi_binh.png` | 1 | 32×32, hiển thị 64 | mọi thi binh, quay mặt sang **phải**, code tự lật khi đi sang trái |
+
+Ảnh nên giữ màu sáng và rõ, vì Kim Thân Thi và Đồng Giáp Thi nhuộm chồng màu lên chính hình này.
+
+```text
+A square 1:1 image with a pure white background, showing one character by itself: a small chibi undead soldier raised by a taoist corpse-herder. It stands stiffly facing right in side view, both arms stretched straight forward at shoulder height, legs together. It wears a plain dark moss-green taoist robe with black trim and a black sash, straw sandals, messy short dark hair, pale grey-green skin, and two small glowing pale green eyes. Two loops of black ink string are tied tightly around its chest. A narrow pale-yellow paper strip with faint black ink strokes hangs from the string on its back. No hat. Seen from the side and a little above. The whole body is visible from head to feet, centered, with white margin on every side including below the feet. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Head about 40% of body height. Dark 1px outline, flat shading with 3 tones, light from the top-left. Colors: robe #3c4a36 and #1e2a20, skin #a8b0a0, hair #2a2e2a, ink #1a1a1a, paper #f0e0a0, eyes #b8ff9a. Only this one character on plain white.
+```
+
+Nón quan và lá bùa dán trán là dấu hiệu của quái Cương Thi, đừng vẽ lên thi binh kẻo lẫn.
 
 ---
 
@@ -175,7 +195,7 @@ Mỗi icon là `single/icon_<id>.png`. Thêm trước mô tả riêng:
 
 ## D. Aura
 
-Aura Thi Tu đã vẽ bằng code, không cần hình. Muốn thay bằng hình thì làm 3 file dưới, đưa prompt vào Gemini, thêm đuôi chung như `art/AURA.md`:
+Aura Thi Tu đã vẽ bằng code, không cần hình. Muốn thay bằng hình thì làm 3 file dưới và pháp tướng Hợp Thể, đưa prompt vào Gemini, thêm đuôi chung như `art/AURA.md`:
 > pixel art, game VFX sprite, centered, plain white background, no text, no watermark, limited palette, crisp pixels
 
 | File | Cỡ | Code dùng | Prompt |
@@ -185,6 +205,19 @@ Aura Thi Tu đã vẽ bằng code, không cần hình. Muốn thay bằng hình 
 | `aura/aura_thi_5.png` | 64 | dưới chân, xoay | `top-down circle of six small black coffins lying head to center, pale green glow between them` |
 
 Ảnh vuông, nhìn thẳng từ trên xuống. Có file nào thì cảnh giới đó tự dùng hình, bỏ bản vẽ code.
+
+### Pháp tướng Hợp Thể: `aura/aura_thi_6.png`
+
+Cỡ khung 64. Đứng sau lưng nhân vật, phóng to 1,8 lần, thở nhịp nhàng. Code tự làm bán trong suốt, nên vẽ **đục, màu sáng**, đừng tự vẽ mờ.
+Chưa có hình thì game phóng to bóng nhân vật làm pháp tướng. Có hình thì game tự dùng, cả trong trận lẫn thẻ chọn nhân vật.
+
+Ảnh này đứng sau người, không nhìn từ trên xuống như 3 hình trên. Không dùng đuôi chung ở trên, copy nguyên khối dưới:
+
+```text
+A square 1:1 image with a pure white background, showing one figure by itself: a giant spirit avatar of a taoist corpse lord, seen from the front, from the waist up. A tall gaunt figure in a long dark moss-green taoist robe with wide sleeves and black trim, long pale silver hair flowing down, a calm cold face with half-closed glowing pale green eyes. Both arms are raised and stretched forward like a commanding corpse master, black ink strings trailing from the fingers. A large black lacquered coffin stands upright behind its shoulders, with narrow pale-yellow paper strips hanging from the coffin rope. Silver-white skin with a soft turquoise glow outlining the whole figure. The figure fills most of the picture, centered, with a thin white margin on every side. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Colors: robe #3c4a36 and #1e2a20, hair and skin #e0e0d0 and #a8a898, glow #8fbf7a and #5ef0d0, coffin #4a3020, paper #f0e0a0, ink #1a1a1a. Only this one figure on plain white.
+```
+
+Không vẽ nón quan, không bùa dán trán, không máu, không xương lộ ra.
 
 ## E. Hình hiệu ứng chiêu
 

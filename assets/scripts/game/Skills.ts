@@ -11,7 +11,7 @@ export type { SkillDef } from './SkillBase';
 export { maDeathQueue, maSkillFx } from './SkillsMa';
 export { PHAT, phatDecoys, phatReset, phatWave, phatRing, isDinh, drawBell, DECOY_R2, PHAT_GOLD, PHAT_BRONZE, PHAT_LIGHT } from './SkillsPhat';
 export type { PhatDecoy } from './SkillsPhat';
-export { THI, thiBodies, thiLure, thiMark, thiReset, thiOnKill, thiRaise, thiBlast, thiSave, thiLoad, THI_GREEN, THI_DARK, COFFIN } from './SkillsThi';
+export { THI, thiBodies, thiLure, thiMark, thiReset, thiOnKill, thiRaise, thiBlast, thiSave, thiLoad, THI_GREEN, THI_DARK, COFFIN, THI_BINH, drawThiBinh } from './SkillsThi';
 
 const KT = ['kiem_tu'];
 const PT = ['phu_tu'];

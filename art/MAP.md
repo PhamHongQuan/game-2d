@@ -73,41 +73,41 @@ Nếu bạn vẽ vân trên nền thì phải vẽ **liền mạch thật**: m�
 
 | Khung | Vùng | Vai trò | Prompt |
 |---|---|---|---|
-| `ground_0` | Thanh Lâm | nền chính, 75% số ô | `flat pale jade green grass tile, top-down, extremely low contrast, seamless` |
-| `ground_f1` | Thanh Lâm | cỏ lấm tấm, 8% | `grass tile with a few tiny darker green tufts, seamless, low contrast` |
-| `ground_f2` | Thanh Lâm | cỏ lấm tấm, 8% | `grass tile with sparse tiny light blades and one small pebble, seamless` |
-| `ground_f3` | Thanh Lâm | cỏ lấm tấm, 8% | `grass tile with faint mottling and tiny yellow speckles, seamless` |
-| `ground_2` | Thanh Lâm | nền phụ, hiếm | `flat grass tile with two tones, very subtle diagonal variation, seamless` |
-| `sand_0` | Sa Mạc | nền chính | `flat pale desert sand tile, top-down, no noise, seamless` |
-| `sand_1` | Sa Mạc | biến thể | `sand tile with three tiny ripple lines, seamless` |
-| `sand_2` | Sa Mạc | biến thể | `sand tile with a few tiny darker grains, seamless` |
-| `sand_3` | Sa Mạc | biến thể | `sand tile with one small pebble and faint ripples, seamless` |
-| `sand_4` | Sa Mạc | biến thể | `sand tile with sparse wind streaks, seamless` |
-| `earth_0` | Thạch Sơn | nền chính | `flat grey-brown rocky earth tile, top-down, no noise, seamless` |
-| `earth_1` | Thạch Sơn | biến thể | `earth tile with tiny grey gravel specks, seamless` |
-| `earth_2` | Thạch Sơn | biến thể | `earth tile with a crack line, seamless` |
-| `earth_3` | Thạch Sơn | biến thể | `earth tile with pale dust patches, seamless` |
-| `earth_4` | Thạch Sơn | biến thể | `earth tile with two small stones, seamless` |
-| `snow_0` | Tuyết Sơn | nền chính | `flat pale blue-white snow tile, top-down, no noise, seamless` |
-| `snow_1` | Tuyết Sơn | biến thể | `snow tile with faint blue shadow hollows, seamless` |
-| `snow_2` | Tuyết Sơn | biến thể | `snow tile with tiny sparkle dots, seamless` |
-| `snow_3` | Tuyết Sơn | biến thể | `snow tile with one grey pebble showing through, seamless` |
-| `snow_4` | Tuyết Sơn | biến thể | `snow tile with subtle wind drift ridges, seamless` |
+| `ground_0` | Thanh Lâm | nền chính, 75% số ô |`Short pale jade green grass, almost one flat color with a barely visible second shade, pixel art` |
+| `ground_f1` | Thanh Lâm | cỏ lấm tấm, 8% |`Pale jade green grass with a few tiny darker green tufts spread far apart, pixel art` |
+| `ground_f2` | Thanh Lâm | cỏ lấm tấm, 8% |`Pale jade green grass with a few tiny lighter grass blades and one small grey pebble, pixel art` |
+| `ground_f3` | Thanh Lâm | cỏ lấm tấm, 8% |`Pale jade green grass with faint mottling and a few tiny yellow specks, pixel art` |
+| `ground_2` | Thanh Lâm | nền phụ, hiếm |`Pale jade green grass in two very close shades with a faint diagonal variation, pixel art` |
+| `sand_0` | Sa Mạc | nền chính |`Pale golden desert sand, almost one flat color, pixel art` |
+| `sand_1` | Sa Mạc | biến thể |`Pale golden desert sand with three thin soft ripple lines, pixel art` |
+| `sand_2` | Sa Mạc | biến thể |`Pale golden desert sand with a few tiny darker grains spread far apart, pixel art` |
+| `sand_3` | Sa Mạc | biến thể |`Pale golden desert sand with one small pebble and faint ripples, pixel art` |
+| `sand_4` | Sa Mạc | biến thể |`Pale golden desert sand with a few faint wind streaks, pixel art` |
+| `earth_0` | Thạch Sơn | nền chính |`Grey-brown rocky dirt, almost one flat color, pixel art` |
+| `earth_1` | Thạch Sơn | biến thể |`Grey-brown rocky dirt with tiny grey gravel specks spread far apart, pixel art` |
+| `earth_2` | Thạch Sơn | biến thể |`Grey-brown rocky dirt with one short thin crack in the middle, pixel art` |
+| `earth_3` | Thạch Sơn | biến thể |`Grey-brown rocky dirt with a few pale dust patches, pixel art` |
+| `earth_4` | Thạch Sơn | biến thể |`Grey-brown rocky dirt with two small stones lying on it, pixel art` |
+| `snow_0` | Tuyết Sơn | nền chính |`Pale blue-white snow, almost one flat color, pixel art` |
+| `snow_1` | Tuyết Sơn | biến thể |`Pale blue-white snow with a few faint blue shadow hollows, pixel art` |
+| `snow_2` | Tuyết Sơn | biến thể |`Pale blue-white snow with a few tiny white sparkle dots, pixel art` |
+| `snow_3` | Tuyết Sơn | biến thể |`Pale blue-white snow with one small grey pebble poking through, pixel art` |
+| `snow_4` | Tuyết Sơn | biến thể |`Pale blue-white snow with soft low wind drift ridges, pixel art` |
 
 ### B. Chi tiết rắc lên nền — 8 khung, khung 32, hiển thị 64
 
-Nền trong suốt. Hình nhỏ, nằm giữa khung.
+Nền trắng trơn. Hình to, choán gần hết khung.
 
 | Khung | Dùng | Prompt |
 |---|---|---|
-| `detail_0` | cụm cỏ ngắn | `tiny tuft of three grass blades, pale green, transparent background, pixel art` |
-| `detail_1` | cỏ + sỏi | `tiny grass tuft with two small pebbles, transparent background, pixel art` |
-| `detail_2` | bụi cỏ thấp | `small low round moss clump, transparent background, pixel art` |
-| `detail_3` | cỏ cao lẻ | `two tall thin grass blades leaning right, transparent background, pixel art` |
-| `detail_4` | sỏi rải | `three small scattered pebbles, transparent background, pixel art` |
-| `detail_5` | **hoa nở** | `small cluster of three pale pink wildflowers with tiny leaves, transparent background, pixel art` |
-| `detail_6` | rêu đậm | `small dark moss patch, irregular shape, transparent background, pixel art` |
-| `detail_7` | lá khô | `two fallen dry leaves, autumn brown, transparent background, pixel art` |
+| `detail_0` | cụm cỏ ngắn |`a tiny tuft of three pale green grass blades, pixel art` |
+| `detail_1` | cỏ + sỏi |`a tiny green grass tuft with two small grey pebbles, pixel art` |
+| `detail_2` | bụi cỏ thấp |`a small low round clump of green moss, pixel art` |
+| `detail_3` | cỏ cao lẻ |`two tall thin green grass blades leaning to the right, pixel art` |
+| `detail_4` | sỏi rải |`three small grey pebbles lying close together, pixel art` |
+| `detail_5` | **hoa nở** |`a small cluster of three pale pink wildflowers with tiny green leaves, pixel art` |
+| `detail_6` | rêu đậm |`a small irregular patch of dark green moss, pixel art` |
+| `detail_7` | lá khô |`two fallen dry autumn leaves in brown and orange, pixel art` |
 
 ### C. Nước — 39 khung, khung 32, hiển thị 64
 
@@ -166,53 +166,53 @@ Cột **khung** là cỡ hiện tại, **mới** là cỡ cần vẽ. Hiển th�
 
 | Khung | Khung | Mới | Chặn | Prompt |
 |---|---|---|---|---|
-| `decor_tree1` | 48 | 96 | có | `cherry blossom tree, full tree with visible trunk and roots at bottom, pink canopy, side view, pixel art` |
-| `decor_tree2` | 48 | 96 | có | `round green broadleaf tree, full tree with trunk at bottom, side view, pixel art` |
-| `decor_autumn` | 48 | 96 | có | `maple tree with red and orange leaves, full tree with trunk, side view, pixel art` |
-| `decor_bamboo` | 48 | 96 | có | `clump of bamboo stalks with leaves, roots at bottom, side view, pixel art` |
-| `decor_stump` | 32 | 64 | có | `cut tree stump with moss, short, side view, pixel art` |
-| `decor_column` | 32 | 64 | có | `broken stone pillar with carved runes, short, side view, pixel art` |
-| `decor_plant` | 32 | 64 | không | `small green shrub with a few berries, transparent background, pixel art` |
-| `decor_bush1` | 16 | 32 | không | `small round bush, top-down, pixel art` |
-| `decor_bush2` | 16 | 32 | không | `flat leafy ground shrub, top-down, pixel art` |
-| `decor_flower` | 16 | 32 | không | `patch of small white wildflowers, top-down, pixel art` |
-| `decor_lotus` | 16 | 32 | không | `lotus leaf floating on water, top-down, pixel art` |
+| `decor_tree1` | 48 | 96 | có |`cherry blossom tree with a thick brown trunk and a full rounded pink canopy, pixel art` |
+| `decor_tree2` | 48 | 96 | có |`round leafy green tree with a brown trunk, pixel art` |
+| `decor_autumn` | 48 | 96 | có |`maple tree with a red and orange canopy and a brown trunk, pixel art` |
+| `decor_bamboo` | 48 | 96 | có |`clump of tall green bamboo stalks with narrow leaves, pixel art` |
+| `decor_stump` | 32 | 64 | có |`short cut tree stump with green moss on top, pixel art` |
+| `decor_column` | 32 | 64 | có |`short broken grey stone pillar with faint carved patterns, pixel art` |
+| `decor_plant` | 32 | 64 | không |`small green shrub with a few red berries, pixel art` |
+| `decor_bush1` | 16 | 32 | không |`small round green bush, pixel art` |
+| `decor_bush2` | 16 | 32 | không |`a low flat leafy green shrub, pixel art` |
+| `decor_flower` | 16 | 32 | không |`a small patch of white wildflowers with green leaves, pixel art` |
+| `decor_lotus` | 16 | 32 | không |`one round green lotus leaf with a small pink bud, pixel art` |
 
 **Sa Mạc**
 
 | Khung | Khung | Mới | Chặn | Prompt |
 |---|---|---|---|---|
-| `decor_palm` | 32 | 64 | có | `desert palm tree with curved trunk, side view, pixel art` |
-| `decor_drybig` | 32 | 64 | không | `large dry thorn bush, side view, pixel art` |
-| `decor_drybush` | 16 | 32 | không | `small dry grass tuft, pale brown, top-down, pixel art` |
-| `decor_tumble` | 16 | 32 | không | `tumbleweed ball, pale brown twigs, pixel art` |
-| `decor_bone1` | 14 | 28 | không | `animal ribcage half buried in sand, top-down, pixel art` |
-| `decor_bone2` | 14 | 28 | không | `bleached skull of a beast, top-down, pixel art` |
-| `decor_bone3` | 12 | 24 | không | `two long animal bones, top-down, pixel art` |
-| `decor_brock` | 38 | 76 | có | `large brown desert boulder, side view, pixel art` |
-| `decor_brock_s` | 16 | 32 | có | `small brown rock, side view, pixel art` |
-| `decor_pebble_b` | 32 | 64 | không | `scatter of small brown pebbles, top-down, pixel art` |
+| `decor_palm` | 32 | 64 | có |`desert palm tree with a slightly curved trunk and green fronds, pixel art` |
+| `decor_drybig` | 32 | 64 | không |`large dry thorny bush with pale brown branches, pixel art` |
+| `decor_drybush` | 16 | 32 | không |`small tuft of dry pale brown grass, pixel art` |
+| `decor_tumble` | 16 | 32 | không |`round tumbleweed made of tangled pale brown twigs, pixel art` |
+| `decor_bone1` | 14 | 28 | không |`an animal ribcage half buried in a small mound of sand, pixel art` |
+| `decor_bone2` | 14 | 28 | không |`a bleached horned beast skull, pixel art` |
+| `decor_bone3` | 12 | 24 | không |`two long crossed animal bones, pixel art` |
+| `decor_brock` | 38 | 76 | có |`large rounded brown desert boulder, pixel art` |
+| `decor_brock_s` | 16 | 32 | có |`small brown rock, pixel art` |
+| `decor_pebble_b` | 32 | 64 | không |`a loose scatter of small brown pebbles, pixel art` |
 
 **Thạch Sơn**
 
 | Khung | Khung | Mới | Chặn | Prompt |
 |---|---|---|---|---|
-| `decor_grock` | 38 | 76 | có | `large grey stone boulder with moss, side view, pixel art` |
-| `decor_grock_m` | 30 | 60 | có | `medium grey rock cluster, side view, pixel art` |
-| `decor_grock_s` | 16 | 32 | có | `small grey stone, side view, pixel art` |
-| `decor_pines` | 48 | 96 | có | `two pine trees together, dark green, trunk at bottom, side view, pixel art` |
-| `decor_pine` | 32 | 64 | có | `single pine tree, dark green needles, side view, pixel art` |
-| `decor_dead` | 32 | 64 | có | `dead bare tree with twisted branches, side view, pixel art` |
-| `decor_pebble_g` | 32 | 64 | không | `scatter of grey gravel and pebbles, top-down, pixel art` |
+| `decor_grock` | 38 | 76 | có |`large grey boulder with patches of green moss, pixel art` |
+| `decor_grock_m` | 30 | 60 | có |`cluster of three medium grey rocks, pixel art` |
+| `decor_grock_s` | 16 | 32 | có |`small grey stone, pixel art` |
+| `decor_pines` | 48 | 96 | có |`pair of dark green pine trees side by side with brown trunks, pixel art` |
+| `decor_pine` | 32 | 64 | có |`single dark green pine tree with a brown trunk, pixel art` |
+| `decor_dead` | 32 | 64 | có |`dead bare tree with twisted grey branches, pixel art` |
+| `decor_pebble_g` | 32 | 64 | không |`a loose scatter of grey gravel and pebbles, pixel art` |
 
 **Tuyết Sơn**
 
 | Khung | Khung | Mới | Chặn | Prompt |
 |---|---|---|---|---|
-| `decor_snowpine` | 32 | 64 | có | `snow covered pine tree, white snow on branches, side view, pixel art` |
-| `decor_snowpine2` | 32 | 64 | có | `tall snow covered fir tree, side view, pixel art` |
-| `decor_snowtree` | 48 | 96 | có | `bare winter tree with snow on branches, side view, pixel art` |
-| `decor_snowrock` | 32 | 64 | có | `grey rock with snow cap, side view, pixel art` |
+| `decor_snowpine` | 32 | 64 | có |`pine tree with white snow on its branches, pixel art` |
+| `decor_snowpine2` | 32 | 64 | có |`tall narrow fir tree covered in snow, pixel art` |
+| `decor_snowtree` | 48 | 96 | có |`bare winter tree with snow along its branches, pixel art` |
+| `decor_snowrock` | 32 | 64 | có |`grey rock with a thick cap of snow, pixel art` |
 
 ### E. Di tích — 10 khung
 
@@ -220,18 +220,20 @@ Rải theo ô lớn 1100px, ba kiểu cụm. Chỉ có ở những chỗ đất 
 
 | Khung | Khung | Mới | Chặn | Prompt |
 |---|---|---|---|---|
-| `poi_torii` | 34 | 68 | 2 chân | `Chinese temple gate, wooden torii style with curved roof, front view, pixel art` |
-| `poi_guard` | 50 | 100 | bệ | `stone guardian lion statue on a pedestal, front view, pixel art` |
-| `poi_arch` | 46 | 92 | 2 chân | `ruined stone archway, weathered carved stone, front view, pixel art` |
-| `poi_pillar` | 42 | 84 | thân | `standing stone pillar with chinese carvings, front view, pixel art` |
-| `poi_frog` | 34 | 68 | bệ | `moss covered stone frog statue on a pedestal, front view, pixel art` |
-| `poi_sbuddha` | 30 | 60 | bệ | `small stone buddha statue holding a glowing pearl, front view, pixel art` |
-| `poi_buddha` | 30 | 60 | bệ | `stone buddha statue in meditation, front view, pixel art` |
-| `poi_banner_r` | 32 | 64 | cột | `tall red silk banner on a wooden pole, front view, pixel art` |
-| `poi_banner_g` | 32 | 64 | cột | `tall green silk banner on a wooden pole, front view, pixel art` |
-| `poi_banner_p` | 32 | 64 | cột | `tall purple silk banner on a wooden pole, front view, pixel art` |
+| `poi_torii` | 34 | 68 | 2 chân |`Chinese paifang gate with two thick red lacquered wooden pillars on small stone bases, one wooden crossbeam, a dark green tiled roof with gently upturned corners and a blank gold plaque under the roof, a wide open passage between the pillars, symmetrical and wider than tall, pixel art` |
+| `poi_guard` | 50 | 100 | bệ |`Chinese stone guardian lion sitting upright on a square stone pedestal, one front paw resting on a carved ball, curly carved mane, grey stone with darker cracks, pixel art` |
+| `poi_arch` | 46 | 92 | 2 chân |`ruined stone archway made of two weathered grey pillars and a cracked lintel with one top corner broken off, a few fallen stone chunks at its feet, patches of moss and one hanging vine, a wide open passage in the middle, wider than tall, pixel art` |
+| `poi_pillar` | 42 | 84 | thân |`tall square grey stone stele with faint carved swirl patterns, a cracked top, moss at its foot and a small stone base block, narrow and tall, pixel art` |
+| `poi_frog` | 34 | 68 | bệ |`squat three-legged toad statue carved from grey-green stone, holding a round coin in its mouth, sitting on a low round stone pedestal, patches of moss, wide and low, pixel art` |
+| `poi_sbuddha` | 30 | 60 | bệ |`small seated stone Buddha statue on a lotus pedestal, both hands holding a round jade green pearl in front of the chest, calm closed eyes, smooth grey stone, pixel art` |
+| `poi_buddha` | 30 | 60 | bệ |`seated stone Buddha statue in meditation on a square stone base, hands resting in the lap, closed eyes, simple robe folds, weathered grey stone with a little moss, pixel art` |
+| `poi_banner_r` | 32 | 64 | cột |`tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical red silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin, pixel art` |
+| `poi_banner_g` | 32 | 64 | cột |`tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical jade green silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin, pixel art` |
+| `poi_banner_p` | 32 | 64 | cột |`tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical purple silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin, pixel art` |
 
-Di tích **không** dùng nền trong suốt bắt buộc, nhưng nên dùng: hình to, nền trơn sẽ bị cắt theo khung bao và có thể ăn mất mép.
+Prompt đầy đủ của mọi khung ở `MAP_PROMPTS.md`. Cột Prompt ở các bảng trên chỉ là ý chính.
+
+Vật đứng phải chừa mép trắng cả dưới chân: script xoá nền bằng cách loang từ 4 góc ảnh, cổng 2 chân chạm đáy khung sẽ kẹt lại một mảng trắng giữa 2 chân.
 
 ## 5. Thứ tự làm
 

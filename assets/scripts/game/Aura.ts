@@ -13,6 +13,7 @@ const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân v
 const INK = new Color(26, 26, 26, 255);
 const BRONZE = new Color(192, 138, 40, 255);
 const COFFIN_WOOD = new Color(58, 38, 24, 255);
+const TASSEL = new Color(170, 52, 40, 255);
 const KIEP_COL = new Color(200, 150, 255, 255); // tím sét Độ Kiếp
 const KIEP_HOT = new Color(250, 240, 255, 255); // lõi trắng tím
 
@@ -267,10 +268,17 @@ export class Aura {
                 g.ellipse(0, FOOT, 22, 9); g.fill();
                 return true;
             }
-            case 2: { // Thiết Thi: ba chuông dẫn thi bay vòng quanh người
+            case 2: { // Thiết Thi: ba chuông dẫn thi bay vòng quanh người, lắc qua lại như đang rung
                 for (let i = 0; i < 3; i++) {
-                    const a = t * 1.4 + i * TAU / 3, sy = Math.sin(a);
-                    this.thiBell(sy > 0 ? g : fg, Math.cos(a) * 38, 14 + sy * 14 + Math.sin(t * 4 + i) * 2, c2);
+                    const a = t * 1.4 + i * TAU / 3, sy = Math.sin(a), sw = Math.sin(t * 9 + i * 2) * 0.25;
+                    const x = Math.cos(a) * 40, y = 16 + sy * 14 + Math.sin(t * 4 + i) * 2, gr = sy > 0 ? g : fg;
+                    const s = this.spr('chuong' + i, 'skill_thi_chuong', gr === fg ? this.front : this.node, 30);
+                    if (s) {
+                        gr.fillColor = this.c(c2, 60);
+                        gr.circle(x, y, 13); gr.fill(); // quầng lân hỏa sau chuông
+                        s.node.setPosition(x, y);
+                        s.node.angle = sw * 57.3;
+                    } else this.thiBell(gr, x, y, c2, 1.7, sw);
                 }
                 return true;
             }
@@ -307,12 +315,30 @@ export class Aura {
         return false;
     }
 
-    private thiBell(g: Graphics, x: number, y: number, c: Color) {
-        g.fillColor = this.c(BRONZE, 235);
-        g.moveTo(x - 3, y + 6); g.lineTo(x + 3, y + 6); g.lineTo(x + 6, y - 4); g.lineTo(x - 6, y - 4); g.close(); g.fill();
-        g.fillColor = this.c(c, 200);
-        g.circle(x, y - 6, 2); g.fill();
-        g.rect(x - 1, y + 6, 2, 3); g.fill();
+    /** chuông dẫn thi: quai trên, thân loe xuống, viền mực, tua đỏ; k phóng to, sw nghiêng (radian) */
+    private thiBell(g: Graphics, x: number, y: number, c: Color, k = 1, sw = 0) {
+        const cs = Math.cos(sw), sn = Math.sin(sw);
+        // điểm (dx, dy) quanh quai chuông, xoay theo độ nghiêng
+        const P = (dx: number, dy: number): [number, number] => [x + (dx * cs + dy * sn) * k, y + 8 * k + (dy * cs - dx * sn) * k];
+        g.fillColor = this.c(c, 70);
+        g.circle(x, y, 9 * k); g.fill();
+        const body: [number, number][] = [P(-3, -2), P(3, -2), P(6, -11), P(7, -14), P(-7, -14), P(-6, -11)];
+        g.fillColor = this.c(BRONZE, 245);
+        body.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.close(); g.fill();
+        g.strokeColor = this.c(INK, 230);
+        g.lineWidth = Math.max(1, k * 0.8);
+        body.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.close(); g.stroke();
+        let [qx, qy] = P(0, 0);
+        g.circle(qx, qy, 2 * k); g.stroke();
+        [qx, qy] = P(0, -15.5);
+        g.fillColor = this.c(c, 230);
+        g.circle(qx, qy, 1.6 * k); g.fill();
+        const [tx, ty] = P(0, -17), [ux, uy] = P(0, -21);
+        g.strokeColor = this.c(TASSEL, 230);
+        g.lineWidth = Math.max(1, k);
+        g.moveTo(tx, ty); g.lineTo(ux, uy); g.stroke();
     }
 
     private thiCoffin(g: Graphics, x: number, y: number, k: number, glow: Color) {

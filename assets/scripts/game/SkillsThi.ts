@@ -21,6 +21,39 @@ const SMOKE_DARK = new Color(95, 125, 132, 255);
 /** hình nổ băng nhuộm sang lân hỏa */
 const LAN_TINT = new Color(130, 255, 220, 255);
 const BRONZE_TINT = hex('#d09a50');
+/** hình riêng của thi binh, để không lẫn với quái; chưa có trong atlas thì vẽ bằng code */
+export const THI_BINH = 'thi_binh';
+/** chuông dẫn thi: Dẫn Thi Linh lắc trên đầu, aura Kim Đan bay quanh người */
+const THI_BELL = 'skill_thi_chuong';
+const TB_ROBE = hex('#3c4a36');
+const TB_DARK = hex('#1e2a20');
+const TB_SKIN = hex('#a8b0a0');
+const TB_HAIR = hex('#2a2e2a');
+const TB_EYE = hex('#b8ff9a');
+
+const tbCol = new Color();
+/** thi binh vẽ tạm: áo xanh rêu, hai tay duỗi thẳng, mắt lân hỏa, quay mặt sang phải. a: độ đục */
+export function drawThiBinh(b: Graphics, u: number, robe: Color | null, a = 255) {
+    const C = (c: Color) => tbCol.set(c.r, c.g, c.b, a);
+    b.fillColor = C(TB_DARK);
+    b.rect(-0.09 * u, -0.18 * u, 0.07 * u, 0.1 * u); b.fill();
+    b.rect(0.02 * u, -0.18 * u, 0.07 * u, 0.1 * u); b.fill();
+    b.fillColor = C(robe || TB_ROBE);
+    b.strokeColor = C(TB_DARK);
+    b.lineWidth = 2;
+    b.moveTo(-0.15 * u, -0.1 * u); b.lineTo(0.15 * u, -0.1 * u); b.lineTo(0.11 * u, 0.2 * u); b.lineTo(-0.11 * u, 0.2 * u); b.close();
+    b.fill(); b.stroke();
+    b.rect(0.02 * u, 0.1 * u, 0.26 * u, 0.07 * u); b.fill(); b.stroke();
+    b.fillColor = C(TB_SKIN);
+    b.circle(0.3 * u, 0.135 * u, 0.04 * u); b.fill();
+    b.fillColor = C(TB_HAIR);
+    b.circle(-0.01 * u, 0.33 * u, 0.11 * u); b.fill();
+    b.fillColor = C(TB_SKIN);
+    b.circle(0.02 * u, 0.29 * u, 0.09 * u); b.fill();
+    b.fillColor = C(TB_EYE);
+    const er = Math.max(1.5, 0.018 * u);
+    b.circle(0.05 * u, 0.3 * u, er); b.circle(0.09 * u, 0.3 * u, er); b.fill();
+}
 
 /** nứt đất: các vệt mực gãy khúc toả ra từ tâm, hiện nhanh rồi mờ */
 function crack(g: GameApi, x: number, y: number, R: number, n: number, life: number) {
@@ -91,6 +124,10 @@ export interface ThiBody extends PhatDecoy {
     lureR2: number;
     /** Dưỡng Thi Quan cấp 6: cắn mạnh hơn tới lúc này */
     ampT: number;
+    /** thân, dây mực trói: nhấc lên khi nhảy. Bóng và thanh máu nằm ngoài, ở yên dưới đất */
+    lift: Node;
+    /** nhịp nhảy 0..1, 0 = đang đứng trên đất */
+    hop: number;
     /** thanh máu trên đầu */
     bar: Graphics;
 }
@@ -123,6 +160,9 @@ const corpses: Corpse[] = [];
 
 const DECAY = 0.04;
 const BITE_CD = 1.2;
+/** một nhịp nhảy của thi binh, và phần nhịp ở trên không */
+const HOP_T = 0.42;
+const HOP_AIR = 0.75;
 const BITE_DMG = 5;
 const SPEED = 140;
 const LEASH = 320;
@@ -194,18 +234,25 @@ export function thiRaise(g: GameApi, x: number, y: number, frame: string, baseHp
     const shadow = mkGfx('Shadow', node);
     shadow.fillColor = new Color(0, 0, 0, 70);
     shadow.ellipse(0, -size * 0.18, size * 0.28, size * 0.1); shadow.fill();
+    const lift = mkNode('Lift', node);
     let spr: Sprite | null = null;
-    if (frame && Sprites.has(frame)) {
-        spr = Sprites.make(node, frame, size, size, 0, size * 0.1);
-        spr.color = o.tint || (o.decoy ? DECOY_TINT : o.gold ? PAPER : THI_TINT);
+    // xác giả của Hoán Thi mang hình Thi Tu, còn lại là thi binh dựng từ quái
+    const own = frame !== 'char_thi_tu', look = own ? THI_BINH : frame;
+    let tint = o.tint || null;
+    if (look && Sprites.has(look)) {
+        if (own && !tint && !o.decoy && !o.gold) tint = Color.WHITE;
+        spr = Sprites.make(lift, look, size, size, 0, size * 0.1);
+        spr.color = tint || (o.decoy ? DECOY_TINT : o.gold ? PAPER : THI_TINT);
+    } else if (own) {
+        drawThiBinh(mkGfx('Body', lift), size, o.tint || (o.gold ? PAPER : null));
     } else {
-        const b = mkGfx('Body', node);
+        const b = mkGfx('Body', lift);
         b.fillColor = o.gold ? PAPER : THI_DARK;
         b.ellipse(0, 0, size * 0.22, size * 0.16); b.fill();
         b.circle(0, size * 0.2, size * 0.12); b.fill();
     }
     // hai vòng dây mực quấn ngang thân: dấu hiệu nhìn là biết quái phe mình
-    const tag = mkGfx('MucTrói', node);
+    const tag = mkGfx('MucTrói', lift);
     tag.strokeColor = INK_LINE;
     tag.lineWidth = 2;
     const w = size * 0.22;
@@ -216,7 +263,7 @@ export function thiRaise(g: GameApi, x: number, y: number, frame: string, baseHp
         x, y, hp, maxHp: hp, t: o.temp || (o.decoy ? 3 : 1e9), node, r: Math.max(12, size * 0.22),
         bite: o.gold ? 30 : BITE_DMG, atkT: 0.4, spr, face: 1, slot: Math.random() * TAU,
         decoy: !!o.decoy, gold: !!o.gold, temp: !!o.temp, boom: 0,
-        frame, size, lureR2: o.decoy ? DECOY_R2 : 0, ampT: 0, tint: o.tint || null,
+        frame, size, lureR2: o.decoy ? DECOY_R2 : 0, ampT: 0, tint, lift, hop: 0,
         bar: mkGfx('Mau', node, 0, size * 0.55),
     };
     thiBodies.push(body);
@@ -289,13 +336,22 @@ export function thiTick(g: GameApi, dt: number) {
         }
         const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
         const reach = tgt ? tgt.radius + b.r : 8;
-        if (d > reach) {
+        // đi theo người: lệch quá 24 mới nhảy, để không nhún liên tục khi chỗ đứng trôi chậm quanh người
+        const moving = d > (tgt || b.hop > 0 ? reach : 24);
+        // nhảy từng nhịp như cương thi: chỉ tiến khi đang trên không, chạm đất thì khựng lại một chút
+        if (moving || b.hop > 0) {
+            b.hop += dt / HOP_T;
+            if (b.hop >= 1) b.hop = moving ? b.hop % 1 : 0;
+        }
+        const air = b.hop > 0 && b.hop < HOP_AIR;
+        if (moving && air) {
             const far = !tgt && d > 160;
             const sp = SPEED * (THI.leap && tgt && d < 200 && d > 60 ? 2.2 : far ? 1.6 : 1) * (b.gold ? 1.15 : 1);
-            const step = Math.min(d - reach, sp * dt);
+            const step = Math.min(d - reach, sp * dt / HOP_AIR);
             b.x += dx / d * step; b.y += dy / d * step;
             if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1;
         }
+        b.lift.setPosition(0, air ? Math.sin(Math.PI * b.hop / HOP_AIR) * Math.min(14, b.size * 0.16) : 0);
         b.atkT -= dt * (rush ? THI.rushMul : 1);
         if (tgt && d <= reach + 6 && b.atkT <= 0) {
             b.atkT = BITE_CD;
@@ -304,9 +360,8 @@ export function thiTick(g: GameApi, dt: number) {
             Audio.play('thi_can');
         }
         b.node.setPosition(b.x, b.y);
-        const wob = 1 + 0.06 * Math.sin(g.time * 9 + b.slot * 5);
-        b.node.setScale(b.face, wob, 1);
-        drawBar(b, wob);
+        b.node.setScale(b.face, 1, 1);
+        drawBar(b, 1);
         if (b.spr) b.spr.color = b.hp < b.maxHp * 0.3 ? DECOY_TINT : b.tint || (b.gold ? PAPER : THI_TINT);
     }
 }
@@ -497,19 +552,55 @@ export class DanThiLinh extends Skill {
         THI.rushMul = 1.5 + 0.06 * (lv - 1);
         // chuông đồng lắc trên đầu, sóng âm vàng lan ra; thi binh nhận lệnh, dấu khoá trên con mồi tới hết thời gian dồn đánh
         const px = g.px, py = g.py + 64, tgt = best, dur = THI.rushT - g.time;
+        const spr = Sprites.has(THI_BELL);
+        if (spr) g.fx.spr([THI_BELL], px, py, 44, 0.6, { rot: -12, spin: 40 });
         g.fx.add(0.6, (gr, k) => {
-            const sw = Math.sin(k * 30) * (1 - k) * 0.5, bx = px + Math.sin(sw) * 8;
-            gr.fillColor = g.fx.col(BRONZE_TINT, 255 * (1 - k * 0.6));
-            gr.moveTo(bx - 6, py + 10); gr.lineTo(bx + 6, py + 10); gr.lineTo(bx + 11, py - 6); gr.lineTo(bx - 11, py - 6); gr.close(); gr.fill();
-            gr.circle(bx, py + 12, 3); gr.fill();
-            for (let i = 0; i < 3; i++) {
-                const q = (k * 1.6 + i / 3) % 1;
-                gr.strokeColor = g.fx.col(PAPER, 200 * (1 - q));
+            // chưa có hình: vẽ chuông cầm tay, quai ở trên, miệng loe xuống, quả lắc đong đưa dưới miệng
+            if (!spr) {
+                const a = 255 * (1 - k * 0.6), sw = Math.sin(k * 30) * (1 - k) * 0.5;
+                const cs = Math.cos(sw), sn = Math.sin(sw);
+                const P = (dx: number, dy: number): [number, number] => [px + dx * cs + dy * sn, py + 12 + dy * cs - dx * sn];
+                const body = [P(-4, -3), P(4, -3), P(9, -16), P(11, -20), P(-11, -20), P(-9, -16)];
+                gr.fillColor = g.fx.col(BRONZE_TINT, a);
+                body.forEach(([x, y], i) => (i ? gr.lineTo(x, y) : gr.moveTo(x, y)));
+                gr.close(); gr.fill();
+                gr.strokeColor = g.fx.col(INK_LINE, a);
                 gr.lineWidth = 2;
-                gr.arc(px, py, 14 + q * 50, Math.PI * 0.15, Math.PI * 0.85, true);
-                gr.stroke();
+                body.forEach(([x, y], i) => (i ? gr.lineTo(x, y) : gr.moveTo(x, y)));
+                gr.close(); gr.stroke();
+                let [x, y] = P(0, 1);
+                gr.circle(x, y, 4); gr.stroke();
+                [x, y] = P(Math.sin(k * 40) * 4, -23);
+                gr.fillColor = g.fx.col(PAPER, a);
+                gr.circle(x, y, 3); gr.fill();
             }
         });
+        // ba tiếng ngân nối nhau: vòng sóng toả ra từ chuông, viền lân hỏa mềm, lõi vàng mảnh, vạch âm bật ra quanh chuông
+        g.fx.add(0.9, (gr, k) => {
+            for (let i = 0; i < 3; i++) {
+                const q = (k * 0.9 - i * 0.2) / 0.55;
+                if (q <= 0 || q >= 1) continue;
+                const e = 1 - (1 - q) * (1 - q), r = 12 + 66 * e, fade = 1 - q;
+                gr.strokeColor = g.fx.col(THI_GREEN, 80 * fade);
+                gr.lineWidth = 2 + 7 * fade;
+                gr.ellipse(px, py, r, r * 0.8); gr.stroke();
+                gr.strokeColor = g.fx.col(PAPER, 235 * fade);
+                gr.lineWidth = 1.5 + fade;
+                gr.ellipse(px, py, r, r * 0.8); gr.stroke();
+                if (q < 0.45) {
+                    const d0 = 16 + 30 * q, d1 = d0 + 7 * (1 - q / 0.45);
+                    gr.strokeColor = g.fx.col(PAPER, 255 * (1 - q / 0.45));
+                    gr.lineWidth = 2;
+                    for (let j = 0; j < 8; j++) {
+                        const ang = j * TAU / 8 + i * 0.4, c = Math.cos(ang), s = Math.sin(ang) * 0.8;
+                        gr.moveTo(px + c * d0, py + s * d0); gr.lineTo(px + c * d1, py + s * d1);
+                    }
+                    gr.stroke();
+                }
+            }
+        });
+        // lệnh truyền khắp đám thi binh: vòng dẹt lan trên mặt đất dưới chân
+        g.fx.ring(px, g.py - 18, 24, 170, THI_GREEN, 0.7, 6, true);
         for (const b of thiBodies) if (!b.decoy) g.fx.streak(b.x, b.y + 10, tgt.x, tgt.y + 10, PAPER, 0.25, 2);
         g.fx.add(dur, (gr, k) => {
             if (!tgt.alive) return;

@@ -246,7 +246,8 @@ export class Avatar {
             gs.node.setPosition(0, gy);
             // thân: màu cảnh giới pha trắng, đục hơn để nhìn rõ hình người
             if (own) this.tmpC.set(255, 255, 255, 150 + 20 * breath);
-            else this.tmpC.set(Math.min(255, c1.r + 40), Math.min(255, c1.g + 40), Math.min(255, c1.b + 40), 80 + 15 * breath);
+            // chưa có hình riêng: bóng nhân vật pha nửa trắng, đủ đục để nổi trên nền cỏ
+            else this.tmpC.set((c1.r + 255) >> 1, (c1.g + 255) >> 1, (c1.b + 255) >> 1, 150 + 20 * breath);
             gs.color = this.tmpC;
             const gg = this.giantGlow;
             if (gg) gg.node.active = !own; // viền là bóng nhân vật: không hợp với hình pháp tướng riêng
@@ -254,7 +255,7 @@ export class Avatar {
                 if (this.glowAnim) Sprites.set(gg, this.glowAnim[dir][0]);
                 gg.node.setScale(big, big, 1);
                 gg.node.setPosition(0, gy);
-                this.tmpC.set(c1.r, c1.g, c1.b, 95 + 25 * breath);
+                this.tmpC.set(c1.r, c1.g, c1.b, 170 + 30 * breath);
                 gg.color = this.tmpC;
             }
         }

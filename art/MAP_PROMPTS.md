@@ -1,6 +1,6 @@
 # Prompt gửi Gemini — bản đồ
 
-Sinh tự động từ `MAP.md`. Mỗi mục là **một hình**, copy nguyên khối code vào Gemini.
+Mỗi mục là **một hình**, copy nguyên khối code vào Gemini.
 
 Tải xong lưu vào `art/single/<tên file>.png` đúng tên ở dòng **File**, rồi chạy:
 
@@ -8,19 +8,28 @@ Tải xong lưu vào `art/single/<tên file>.png` đúng tên ở dòng **File**
 python3 -I tools/build_art.py
 ```
 
----
+**Quy tắc chung:**
 
+- Đừng tự thêm chữ *game, RPG, map, scene, tile*. Gemini sẽ vẽ nguyên cả một cảnh.
+- Hình đầu tiên ưng ý của mỗi nhóm thì gửi kèm cho các hình sau và nói *same style and same pixel size as the reference*.
+- Nếu ra cả cảnh mà vật đẹp: bấm **Chỉnh sửa** trên ảnh đó và gửi câu dưới.
+
+```
+Keep only the main object exactly as it is. Remove everything else around it. Put it alone on a pure white background, square 1:1 image, with white margin on every side including below its base.
+```
+
+---
 
 ## A. Nền đất — 20 hình
 
-Tile phủ kín khung, **không** có nền trong suốt. Trong câu chat nhớ nói thêm *seamless tileable texture*.
+Ảnh phủ kín khung, không có nền trắng. Vẽ `ground_0` trước, lấy nó làm ảnh tham chiếu cho các biến thể `ground_*`. Mỗi vùng cũng vậy với `_0` của vùng đó.
 
 ### 1. `ground_0`
 
 **File:** `art/single/ground_0.png`
 
 ```
-flat pale jade green grass tile, top-down, extremely low contrast, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Short pale jade green grass, almost one flat color with a barely visible second shade. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 2. `ground_f1`
@@ -28,7 +37,7 @@ flat pale jade green grass tile, top-down, extremely low contrast, seamless, pix
 **File:** `art/single/ground_f1.png`
 
 ```
-grass tile with a few tiny darker green tufts, seamless, low contrast, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale jade green grass with a few tiny darker green tufts spread far apart. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 3. `ground_f2`
@@ -36,7 +45,7 @@ grass tile with a few tiny darker green tufts, seamless, low contrast, pixel art
 **File:** `art/single/ground_f2.png`
 
 ```
-grass tile with sparse tiny light blades and one small pebble, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale jade green grass with a few tiny lighter grass blades and one small grey pebble. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 4. `ground_f3`
@@ -44,7 +53,7 @@ grass tile with sparse tiny light blades and one small pebble, seamless, pixel a
 **File:** `art/single/ground_f3.png`
 
 ```
-grass tile with faint mottling and tiny yellow speckles, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale jade green grass with faint mottling and a few tiny yellow specks. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 5. `ground_2`
@@ -52,7 +61,7 @@ grass tile with faint mottling and tiny yellow speckles, seamless, pixel art, 32
 **File:** `art/single/ground_2.png`
 
 ```
-flat grass tile with two tones, very subtle diagonal variation, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale jade green grass in two very close shades with a faint diagonal variation. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 6. `sand_0`
@@ -60,7 +69,7 @@ flat grass tile with two tones, very subtle diagonal variation, seamless, pixel 
 **File:** `art/single/sand_0.png`
 
 ```
-flat pale desert sand tile, top-down, no noise, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale golden desert sand, almost one flat color. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 7. `sand_1`
@@ -68,7 +77,7 @@ flat pale desert sand tile, top-down, no noise, seamless, pixel art, 32x32 seaml
 **File:** `art/single/sand_1.png`
 
 ```
-sand tile with three tiny ripple lines, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale golden desert sand with three thin soft ripple lines. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 8. `sand_2`
@@ -76,7 +85,7 @@ sand tile with three tiny ripple lines, seamless, pixel art, 32x32 seamless tile
 **File:** `art/single/sand_2.png`
 
 ```
-sand tile with a few tiny darker grains, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale golden desert sand with a few tiny darker grains spread far apart. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 9. `sand_3`
@@ -84,7 +93,7 @@ sand tile with a few tiny darker grains, seamless, pixel art, 32x32 seamless til
 **File:** `art/single/sand_3.png`
 
 ```
-sand tile with one small pebble and faint ripples, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale golden desert sand with one small pebble and faint ripples. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 10. `sand_4`
@@ -92,7 +101,7 @@ sand tile with one small pebble and faint ripples, seamless, pixel art, 32x32 se
 **File:** `art/single/sand_4.png`
 
 ```
-sand tile with sparse wind streaks, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale golden desert sand with a few faint wind streaks. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 11. `earth_0`
@@ -100,7 +109,7 @@ sand tile with sparse wind streaks, seamless, pixel art, 32x32 seamless tile, to
 **File:** `art/single/earth_0.png`
 
 ```
-flat grey-brown rocky earth tile, top-down, no noise, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Grey-brown rocky dirt, almost one flat color. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 12. `earth_1`
@@ -108,7 +117,7 @@ flat grey-brown rocky earth tile, top-down, no noise, seamless, pixel art, 32x32
 **File:** `art/single/earth_1.png`
 
 ```
-earth tile with tiny grey gravel specks, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Grey-brown rocky dirt with tiny grey gravel specks spread far apart. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 13. `earth_2`
@@ -116,7 +125,7 @@ earth tile with tiny grey gravel specks, seamless, pixel art, 32x32 seamless til
 **File:** `art/single/earth_2.png`
 
 ```
-earth tile with a crack line, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Grey-brown rocky dirt with one short thin crack in the middle. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 14. `earth_3`
@@ -124,7 +133,7 @@ earth tile with a crack line, seamless, pixel art, 32x32 seamless tile, top-down
 **File:** `art/single/earth_3.png`
 
 ```
-earth tile with pale dust patches, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Grey-brown rocky dirt with a few pale dust patches. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 15. `earth_4`
@@ -132,7 +141,7 @@ earth tile with pale dust patches, seamless, pixel art, 32x32 seamless tile, top
 **File:** `art/single/earth_4.png`
 
 ```
-earth tile with two small stones, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Grey-brown rocky dirt with two small stones lying on it. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 16. `snow_0`
@@ -140,7 +149,7 @@ earth tile with two small stones, seamless, pixel art, 32x32 seamless tile, top-
 **File:** `art/single/snow_0.png`
 
 ```
-flat pale blue-white snow tile, top-down, no noise, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale blue-white snow, almost one flat color. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 17. `snow_1`
@@ -148,7 +157,7 @@ flat pale blue-white snow tile, top-down, no noise, seamless, pixel art, 32x32 s
 **File:** `art/single/snow_1.png`
 
 ```
-snow tile with faint blue shadow hollows, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale blue-white snow with a few faint blue shadow hollows. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 18. `snow_2`
@@ -156,7 +165,7 @@ snow tile with faint blue shadow hollows, seamless, pixel art, 32x32 seamless ti
 **File:** `art/single/snow_2.png`
 
 ```
-snow tile with tiny sparkle dots, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale blue-white snow with a few tiny white sparkle dots. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 19. `snow_3`
@@ -164,7 +173,7 @@ snow tile with tiny sparkle dots, seamless, pixel art, 32x32 seamless tile, top-
 **File:** `art/single/snow_3.png`
 
 ```
-snow tile with one grey pebble showing through, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale blue-white snow with one small grey pebble poking through. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
 
 ### 20. `snow_4`
@@ -172,20 +181,19 @@ snow tile with one grey pebble showing through, seamless, pixel art, 32x32 seaml
 **File:** `art/single/snow_4.png`
 
 ```
-snow tile with subtle wind drift ridges, seamless, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge with one flat surface texture, viewed straight down from directly above like looking at the floor. Pale blue-white snow with soft low wind drift ridges. The whole picture is only this surface. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, soft low contrast, flat even lighting. Small details stay away from the edges. The texture repeats seamlessly: the left edge matches the right edge and the top edge matches the bottom edge.
 ```
-
 
 ## B. Chi tiết rắc lên nền — 8 hình
 
-Nền trắng trơn. Hình choán gần hết khung, chừa mép 2–4px.
+Nền trắng trơn. Hình to, choán gần hết khung.
 
 ### 1. `detail_0`
 
 **File:** `art/single/detail_0.png`
 
 ```
-tiny tuft of three grass blades, pale green, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is a tiny tuft of three pale green grass blades, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 2. `detail_1`
@@ -193,7 +201,7 @@ tiny tuft of three grass blades, pale green, transparent background, pixel art, 
 **File:** `art/single/detail_1.png`
 
 ```
-tiny grass tuft with two small pebbles, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is a tiny green grass tuft with two small grey pebbles, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 3. `detail_2`
@@ -201,7 +209,7 @@ tiny grass tuft with two small pebbles, transparent background, pixel art, singl
 **File:** `art/single/detail_2.png`
 
 ```
-small low round moss clump, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is a small low round clump of green moss, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 4. `detail_3`
@@ -209,7 +217,7 @@ small low round moss clump, transparent background, pixel art, single small obje
 **File:** `art/single/detail_3.png`
 
 ```
-two tall thin grass blades leaning right, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is two tall thin green grass blades leaning to the right, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 5. `detail_4`
@@ -217,7 +225,7 @@ two tall thin grass blades leaning right, transparent background, pixel art, sin
 **File:** `art/single/detail_4.png`
 
 ```
-three small scattered pebbles, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is three small grey pebbles lying close together, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 6. `detail_5`
@@ -225,7 +233,7 @@ three small scattered pebbles, transparent background, pixel art, single small o
 **File:** `art/single/detail_5.png`
 
 ```
-small cluster of three pale pink wildflowers with tiny leaves, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is a small cluster of three pale pink wildflowers with tiny green leaves, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 7. `detail_6`
@@ -233,7 +241,7 @@ small cluster of three pale pink wildflowers with tiny leaves, transparent backg
 **File:** `art/single/detail_6.png`
 
 ```
-small dark moss patch, irregular shape, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is a small irregular patch of dark green moss, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
 
 ### 8. `detail_7`
@@ -241,20 +249,20 @@ small dark moss patch, irregular shape, transparent background, pixel art, singl
 **File:** `art/single/detail_7.png`
 
 ```
-two fallen dry leaves, autumn brown, transparent background, pixel art, single small object, centered, filling most of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background. In the middle is two fallen dry autumn leaves in brown and orange, seen from above at a slight angle. It is large and fills most of the picture, with a thin white margin around it. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, few colors, light from the top-left. Only this one small thing on plain white.
 ```
-
 
 ## C. Nước — 39 hình
 
-Vẽ `water_wg_c` trước để chốt tông mặt nước, rồi lấy chính nó làm ảnh tham chiếu cho 38 hình còn lại.
+Vẽ `water_wg_c` trước để chốt tông mặt nước, rồi gửi kèm nó cho 38 hình còn lại.
+Gemini khó vẽ đúng vị trí bờ. Hình nào bờ lệch cạnh thì tạo lại, đừng cố dùng.
 
 ### 1. `water_wg_c`
 
 **File:** `art/single/water_wg_c.png`
 
 ```
-top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Only water fills the entire picture, with no shore at all. Clear water in two shades of blue with one or two small light ripple marks. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 2. `water_wg_t`
@@ -262,7 +270,7 @@ top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32
 **File:** `art/single/water_wg_t.png`
 
 ```
-top-down water tile, land along the top edge, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole top edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 3. `water_wg_b`
@@ -270,7 +278,7 @@ top-down water tile, land along the top edge, the bank is green grass, pixel art
 **File:** `art/single/water_wg_b.png`
 
 ```
-top-down water tile, land along the bottom edge, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole bottom edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 4. `water_wg_l`
@@ -278,7 +286,7 @@ top-down water tile, land along the bottom edge, the bank is green grass, pixel 
 **File:** `art/single/water_wg_l.png`
 
 ```
-top-down water tile, land along the left edge, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole left edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 5. `water_wg_r`
@@ -286,7 +294,7 @@ top-down water tile, land along the left edge, the bank is green grass, pixel ar
 **File:** `art/single/water_wg_r.png`
 
 ```
-top-down water tile, land along the right edge, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole right edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 6. `water_wg_tl`
@@ -294,7 +302,7 @@ top-down water tile, land along the right edge, the bank is green grass, pixel a
 **File:** `art/single/water_wg_tl.png`
 
 ```
-top-down water tile, land along the top and left edges, rounded convex corner, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 7. `water_wg_tr`
@@ -302,7 +310,7 @@ top-down water tile, land along the top and left edges, rounded convex corner, t
 **File:** `art/single/water_wg_tr.png`
 
 ```
-top-down water tile, land along the top and right edges, rounded convex corner, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 8. `water_wg_bl`
@@ -310,7 +318,7 @@ top-down water tile, land along the top and right edges, rounded convex corner, 
 **File:** `art/single/water_wg_bl.png`
 
 ```
-top-down water tile, land along the bottom and left edges, rounded convex corner, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 9. `water_wg_br`
@@ -318,7 +326,7 @@ top-down water tile, land along the bottom and left edges, rounded convex corner
 **File:** `art/single/water_wg_br.png`
 
 ```
-top-down water tile, land along the bottom and right edges, rounded convex corner, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 10. `water_wg_itl`
@@ -326,7 +334,7 @@ top-down water tile, land along the bottom and right edges, rounded convex corne
 **File:** `art/single/water_wg_itl.png`
 
 ```
-top-down water tile, a small land notch only in the top-left corner, the rest open water, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-left corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 11. `water_wg_itr`
@@ -334,7 +342,7 @@ top-down water tile, a small land notch only in the top-left corner, the rest op
 **File:** `art/single/water_wg_itr.png`
 
 ```
-top-down water tile, a small land notch only in the top-right corner, the rest open water, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-right corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 12. `water_wg_ibl`
@@ -342,7 +350,7 @@ top-down water tile, a small land notch only in the top-right corner, the rest o
 **File:** `art/single/water_wg_ibl.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-left corner, the rest open water, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-left corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 13. `water_wg_ibr`
@@ -350,7 +358,7 @@ top-down water tile, a small land notch only in the bottom-left corner, the rest
 **File:** `art/single/water_wg_ibr.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-right corner, the rest open water, the bank is green grass, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-right corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is green grass with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 14. `water_ws_c`
@@ -358,7 +366,7 @@ top-down water tile, a small land notch only in the bottom-right corner, the res
 **File:** `art/single/water_ws_c.png`
 
 ```
-top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Only water fills the entire picture, with no shore at all. Clear water in two shades of blue with one or two small light ripple marks. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 15. `water_ws_t`
@@ -366,7 +374,7 @@ top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32
 **File:** `art/single/water_ws_t.png`
 
 ```
-top-down water tile, land along the top edge, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole top edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 16. `water_ws_b`
@@ -374,7 +382,7 @@ top-down water tile, land along the top edge, the bank is pale sand, pixel art, 
 **File:** `art/single/water_ws_b.png`
 
 ```
-top-down water tile, land along the bottom edge, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole bottom edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 17. `water_ws_l`
@@ -382,7 +390,7 @@ top-down water tile, land along the bottom edge, the bank is pale sand, pixel ar
 **File:** `art/single/water_ws_l.png`
 
 ```
-top-down water tile, land along the left edge, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole left edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 18. `water_ws_r`
@@ -390,7 +398,7 @@ top-down water tile, land along the left edge, the bank is pale sand, pixel art,
 **File:** `art/single/water_ws_r.png`
 
 ```
-top-down water tile, land along the right edge, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole right edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 19. `water_ws_tl`
@@ -398,7 +406,7 @@ top-down water tile, land along the right edge, the bank is pale sand, pixel art
 **File:** `art/single/water_ws_tl.png`
 
 ```
-top-down water tile, land along the top and left edges, rounded convex corner, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 20. `water_ws_tr`
@@ -406,7 +414,7 @@ top-down water tile, land along the top and left edges, rounded convex corner, t
 **File:** `art/single/water_ws_tr.png`
 
 ```
-top-down water tile, land along the top and right edges, rounded convex corner, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 21. `water_ws_bl`
@@ -414,7 +422,7 @@ top-down water tile, land along the top and right edges, rounded convex corner, 
 **File:** `art/single/water_ws_bl.png`
 
 ```
-top-down water tile, land along the bottom and left edges, rounded convex corner, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 22. `water_ws_br`
@@ -422,7 +430,7 @@ top-down water tile, land along the bottom and left edges, rounded convex corner
 **File:** `art/single/water_ws_br.png`
 
 ```
-top-down water tile, land along the bottom and right edges, rounded convex corner, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 23. `water_ws_itl`
@@ -430,7 +438,7 @@ top-down water tile, land along the bottom and right edges, rounded convex corne
 **File:** `art/single/water_ws_itl.png`
 
 ```
-top-down water tile, a small land notch only in the top-left corner, the rest open water, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-left corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 24. `water_ws_itr`
@@ -438,7 +446,7 @@ top-down water tile, a small land notch only in the top-left corner, the rest op
 **File:** `art/single/water_ws_itr.png`
 
 ```
-top-down water tile, a small land notch only in the top-right corner, the rest open water, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-right corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 25. `water_ws_ibl`
@@ -446,7 +454,7 @@ top-down water tile, a small land notch only in the top-right corner, the rest o
 **File:** `art/single/water_ws_ibl.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-left corner, the rest open water, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-left corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 26. `water_ws_ibr`
@@ -454,7 +462,7 @@ top-down water tile, a small land notch only in the bottom-left corner, the rest
 **File:** `art/single/water_ws_ibr.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-right corner, the rest open water, the bank is pale sand, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-right corner has a small quarter circle of land, about one fifth of the picture wide. Clear water in two shades of blue with one or two small light ripple marks. The land is pale golden sand with a thin darker line where it meets the water. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 27. `water_wi_c`
@@ -462,7 +470,7 @@ top-down water tile, a small land notch only in the bottom-right corner, the res
 **File:** `art/single/water_wi_c.png`
 
 ```
-top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Only water fills the entire picture, with no shore at all. The water is frozen into pale blue ice with two or three thin white cracks. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 28. `water_wi_t`
@@ -470,7 +478,7 @@ top-down water tile, open water only, no shoreline, faint ripples, pixel art, 32
 **File:** `art/single/water_wi_t.png`
 
 ```
-top-down water tile, land along the top edge, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole top edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 29. `water_wi_b`
@@ -478,7 +486,7 @@ top-down water tile, land along the top edge, the bank is snow and ice, pixel ar
 **File:** `art/single/water_wi_b.png`
 
 ```
-top-down water tile, land along the bottom edge, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole bottom edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight horizontal line. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 30. `water_wi_l`
@@ -486,7 +494,7 @@ top-down water tile, land along the bottom edge, the bank is snow and ice, pixel
 **File:** `art/single/water_wi_l.png`
 
 ```
-top-down water tile, land along the left edge, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole left edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 31. `water_wi_r`
@@ -494,7 +502,7 @@ top-down water tile, land along the left edge, the bank is snow and ice, pixel a
 **File:** `art/single/water_wi_r.png`
 
 ```
-top-down water tile, land along the right edge, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. A straight strip of land runs along the whole right edge, about one fifth of the picture thick. Everything else is water. The shoreline is a straight vertical line. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 32. `water_wi_tl`
@@ -502,7 +510,7 @@ top-down water tile, land along the right edge, the bank is snow and ice, pixel 
 **File:** `art/single/water_wi_tl.png`
 
 ```
-top-down water tile, land along the top and left edges, rounded convex corner, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 33. `water_wi_tr`
@@ -510,7 +518,7 @@ top-down water tile, land along the top and left edges, rounded convex corner, t
 **File:** `art/single/water_wi_tr.png`
 
 ```
-top-down water tile, land along the top and right edges, rounded convex corner, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole top edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 34. `water_wi_bl`
@@ -518,7 +526,7 @@ top-down water tile, land along the top and right edges, rounded convex corner, 
 **File:** `art/single/water_wi_bl.png`
 
 ```
-top-down water tile, land along the bottom and left edges, rounded convex corner, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole left edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 35. `water_wi_br`
@@ -526,7 +534,7 @@ top-down water tile, land along the bottom and left edges, rounded convex corner
 **File:** `art/single/water_wi_br.png`
 
 ```
-top-down water tile, land along the bottom and right edges, rounded convex corner, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Land runs along the whole bottom edge and the whole right edge, each strip about one fifth of the picture thick, forming an L shape. Everything else is water. Where the shoreline turns the corner it is rounded. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 36. `water_wi_itl`
@@ -534,7 +542,7 @@ top-down water tile, land along the bottom and right edges, rounded convex corne
 **File:** `art/single/water_wi_itl.png`
 
 ```
-top-down water tile, a small land notch only in the top-left corner, the rest open water, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-left corner has a small quarter circle of land, about one fifth of the picture wide. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 37. `water_wi_itr`
@@ -542,7 +550,7 @@ top-down water tile, a small land notch only in the top-left corner, the rest op
 **File:** `art/single/water_wi_itr.png`
 
 ```
-top-down water tile, a small land notch only in the top-right corner, the rest open water, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the top-right corner has a small quarter circle of land, about one fifth of the picture wide. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 38. `water_wi_ibl`
@@ -550,7 +558,7 @@ top-down water tile, a small land notch only in the top-right corner, the rest o
 **File:** `art/single/water_wi_ibl.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-left corner, the rest open water, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-left corner has a small quarter circle of land, about one fifth of the picture wide. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
 
 ### 39. `water_wi_ibr`
@@ -558,20 +566,19 @@ top-down water tile, a small land notch only in the bottom-left corner, the rest
 **File:** `art/single/water_wi_ibr.png`
 
 ```
-top-down water tile, a small land notch only in the bottom-right corner, the rest open water, the bank is snow and ice, pixel art, 32x32 seamless tile, top-down view, flat colors, low contrast, edges line up with adjacent tiles, limited palette, no text, no watermark, whole canvas filled, no transparent margin
+A square 1:1 image filled edge to edge, viewed straight down from directly above. It shows a piece of a pond. Water fills almost the whole picture. Only the bottom-right corner has a small quarter circle of land, about one fifth of the picture wide. The water is frozen into pale blue ice with two or three thin white cracks. The land is white snow with a thin blue-grey line where it meets the ice. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Very few colors, flat even lighting, straight clean shapes.
 ```
-
 
 ## D. Cây cối, đá — 32 hình
 
-Nền trắng trơn. **Chân vật phải chạm đáy khung**, không lơ lửng.
+Nền trắng trơn. Script tự cắt sát và kéo chân vật xuống đáy khung.
 
 ### 1. `decor_tree1`
 
 **File:** `art/single/decor_tree1.png`
 
 ```
-cherry blossom tree, full tree with visible trunk and roots at bottom, pink canopy, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a cherry blossom tree with a thick brown trunk and a full rounded pink canopy. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 2. `decor_tree2`
@@ -579,7 +586,7 @@ cherry blossom tree, full tree with visible trunk and roots at bottom, pink cano
 **File:** `art/single/decor_tree2.png`
 
 ```
-round green broadleaf tree, full tree with trunk at bottom, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a round leafy green tree with a brown trunk. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 3. `decor_autumn`
@@ -587,7 +594,7 @@ round green broadleaf tree, full tree with trunk at bottom, side view, pixel art
 **File:** `art/single/decor_autumn.png`
 
 ```
-maple tree with red and orange leaves, full tree with trunk, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a maple tree with a red and orange canopy and a brown trunk. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 4. `decor_bamboo`
@@ -595,7 +602,7 @@ maple tree with red and orange leaves, full tree with trunk, side view, pixel ar
 **File:** `art/single/decor_bamboo.png`
 
 ```
-clump of bamboo stalks with leaves, roots at bottom, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a clump of tall green bamboo stalks with narrow leaves. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 5. `decor_stump`
@@ -603,7 +610,7 @@ clump of bamboo stalks with leaves, roots at bottom, side view, pixel art, singl
 **File:** `art/single/decor_stump.png`
 
 ```
-cut tree stump with moss, short, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a short cut tree stump with green moss on top. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 6. `decor_column`
@@ -611,7 +618,7 @@ cut tree stump with moss, short, side view, pixel art, single object, full objec
 **File:** `art/single/decor_column.png`
 
 ```
-broken stone pillar with carved runes, short, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a short broken grey stone pillar with faint carved patterns. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 7. `decor_plant`
@@ -619,7 +626,7 @@ broken stone pillar with carved runes, short, side view, pixel art, single objec
 **File:** `art/single/decor_plant.png`
 
 ```
-small green shrub with a few berries, transparent background, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small green shrub with a few red berries. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 8. `decor_bush1`
@@ -627,7 +634,7 @@ small green shrub with a few berries, transparent background, pixel art, single 
 **File:** `art/single/decor_bush1.png`
 
 ```
-small round bush, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small round green bush. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 9. `decor_bush2`
@@ -635,7 +642,7 @@ small round bush, top-down, pixel art, single object, full object visible with i
 **File:** `art/single/decor_bush2.png`
 
 ```
-flat leafy ground shrub, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: a low flat leafy green shrub, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 10. `decor_flower`
@@ -643,7 +650,7 @@ flat leafy ground shrub, top-down, pixel art, single object, full object visible
 **File:** `art/single/decor_flower.png`
 
 ```
-patch of small white wildflowers, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: a small patch of white wildflowers with green leaves, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 11. `decor_lotus`
@@ -651,7 +658,7 @@ patch of small white wildflowers, top-down, pixel art, single object, full objec
 **File:** `art/single/decor_lotus.png`
 
 ```
-lotus leaf floating on water, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: one round green lotus leaf with a small pink bud, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 12. `decor_palm`
@@ -659,7 +666,7 @@ lotus leaf floating on water, top-down, pixel art, single object, full object vi
 **File:** `art/single/decor_palm.png`
 
 ```
-desert palm tree with curved trunk, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a desert palm tree with a slightly curved trunk and green fronds. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 13. `decor_drybig`
@@ -667,7 +674,7 @@ desert palm tree with curved trunk, side view, pixel art, single object, full ob
 **File:** `art/single/decor_drybig.png`
 
 ```
-large dry thorn bush, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a large dry thorny bush with pale brown branches. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 14. `decor_drybush`
@@ -675,7 +682,7 @@ large dry thorn bush, side view, pixel art, single object, full object visible w
 **File:** `art/single/decor_drybush.png`
 
 ```
-small dry grass tuft, pale brown, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small tuft of dry pale brown grass. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 15. `decor_tumble`
@@ -683,7 +690,7 @@ small dry grass tuft, pale brown, top-down, pixel art, single object, full objec
 **File:** `art/single/decor_tumble.png`
 
 ```
-tumbleweed ball, pale brown twigs, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a round tumbleweed made of tangled pale brown twigs. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 16. `decor_bone1`
@@ -691,7 +698,7 @@ tumbleweed ball, pale brown twigs, pixel art, single object, full object visible
 **File:** `art/single/decor_bone1.png`
 
 ```
-animal ribcage half buried in sand, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: an animal ribcage half buried in a small mound of sand, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 28x28 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 17. `decor_bone2`
@@ -699,7 +706,7 @@ animal ribcage half buried in sand, top-down, pixel art, single object, full obj
 **File:** `art/single/decor_bone2.png`
 
 ```
-bleached skull of a beast, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: a bleached horned beast skull, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 28x28 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 18. `decor_bone3`
@@ -707,7 +714,7 @@ bleached skull of a beast, top-down, pixel art, single object, full object visib
 **File:** `art/single/decor_bone3.png`
 
 ```
-two long animal bones, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: two long crossed animal bones, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 24x24 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 19. `decor_brock`
@@ -715,7 +722,7 @@ two long animal bones, top-down, pixel art, single object, full object visible w
 **File:** `art/single/decor_brock.png`
 
 ```
-large brown desert boulder, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a large rounded brown desert boulder. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 76x76 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 20. `decor_brock_s`
@@ -723,7 +730,7 @@ large brown desert boulder, side view, pixel art, single object, full object vis
 **File:** `art/single/decor_brock_s.png`
 
 ```
-small brown rock, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small brown rock. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 21. `decor_pebble_b`
@@ -731,7 +738,7 @@ small brown rock, side view, pixel art, single object, full object visible with 
 **File:** `art/single/decor_pebble_b.png`
 
 ```
-scatter of small brown pebbles, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: a loose scatter of small brown pebbles, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 22. `decor_grock`
@@ -739,7 +746,7 @@ scatter of small brown pebbles, top-down, pixel art, single object, full object 
 **File:** `art/single/decor_grock.png`
 
 ```
-large grey stone boulder with moss, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a large grey boulder with patches of green moss. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 76x76 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 23. `decor_grock_m`
@@ -747,7 +754,7 @@ large grey stone boulder with moss, side view, pixel art, single object, full ob
 **File:** `art/single/decor_grock_m.png`
 
 ```
-medium grey rock cluster, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a cluster of three medium grey rocks. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 60x60 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 24. `decor_grock_s`
@@ -755,7 +762,7 @@ medium grey rock cluster, side view, pixel art, single object, full object visib
 **File:** `art/single/decor_grock_s.png`
 
 ```
-small grey stone, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small grey stone. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 32x32 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 25. `decor_pines`
@@ -763,7 +770,7 @@ small grey stone, side view, pixel art, single object, full object visible with 
 **File:** `art/single/decor_pines.png`
 
 ```
-two pine trees together, dark green, trunk at bottom, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a pair of dark green pine trees side by side with brown trunks. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 26. `decor_pine`
@@ -771,7 +778,7 @@ two pine trees together, dark green, trunk at bottom, side view, pixel art, sing
 **File:** `art/single/decor_pine.png`
 
 ```
-single pine tree, dark green needles, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a single dark green pine tree with a brown trunk. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 27. `decor_dead`
@@ -779,7 +786,7 @@ single pine tree, dark green needles, side view, pixel art, single object, full 
 **File:** `art/single/decor_dead.png`
 
 ```
-dead bare tree with twisted branches, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a dead bare tree with twisted grey branches. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 28. `decor_pebble_g`
@@ -787,7 +794,7 @@ dead bare tree with twisted branches, side view, pixel art, single object, full 
 **File:** `art/single/decor_pebble_g.png`
 
 ```
-scatter of grey gravel and pebbles, top-down, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one thing by itself: a loose scatter of grey gravel and pebbles, seen from above at a slight angle. Centered, filling most of the picture, with white margin on every side. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this on plain white.
 ```
 
 ### 29. `decor_snowpine`
@@ -795,7 +802,7 @@ scatter of grey gravel and pebbles, top-down, pixel art, single object, full obj
 **File:** `art/single/decor_snowpine.png`
 
 ```
-snow covered pine tree, white snow on branches, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a pine tree with white snow on its branches. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 30. `decor_snowpine2`
@@ -803,7 +810,7 @@ snow covered pine tree, white snow on branches, side view, pixel art, single obj
 **File:** `art/single/decor_snowpine2.png`
 
 ```
-tall snow covered fir tree, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a tall narrow fir tree covered in snow. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 31. `decor_snowtree`
@@ -811,7 +818,7 @@ tall snow covered fir tree, side view, pixel art, single object, full object vis
 **File:** `art/single/decor_snowtree.png`
 
 ```
-bare winter tree with snow on branches, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a bare winter tree with snow along its branches. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 96x96 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
 
 ### 32. `decor_snowrock`
@@ -819,20 +826,19 @@ bare winter tree with snow on branches, side view, pixel art, single object, ful
 **File:** `art/single/decor_snowrock.png`
 
 ```
-grey rock with snow cap, side view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a grey rock with a thick cap of snow. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left. Only this one object on plain white.
 ```
-
 
 ## E. Di tích — 10 hình
 
-Nền trắng trơn. Chân cột hoặc bệ tượng chạm đáy khung.
+Nền trắng trơn. Có một hình ưng ý rồi thì gửi kèm nó cho các hình sau để cùng tông.
 
 ### 1. `poi_torii`
 
 **File:** `art/single/poi_torii.png`
 
 ```
-Chinese temple gate, wooden torii style with curved roof, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a Chinese paifang gate with two thick red lacquered wooden pillars on small stone bases, one wooden crossbeam, a dark green tiled roof with gently upturned corners and a blank gold plaque under the roof, a wide open passage between the pillars, symmetrical and wider than tall. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 68x68 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 2. `poi_guard`
@@ -840,7 +846,7 @@ Chinese temple gate, wooden torii style with curved roof, front view, pixel art,
 **File:** `art/single/poi_guard.png`
 
 ```
-stone guardian lion statue on a pedestal, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a Chinese stone guardian lion sitting upright on a square stone pedestal, one front paw resting on a carved ball, curly carved mane, grey stone with darker cracks. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 100x100 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 3. `poi_arch`
@@ -848,7 +854,7 @@ stone guardian lion statue on a pedestal, front view, pixel art, single object, 
 **File:** `art/single/poi_arch.png`
 
 ```
-ruined stone archway, weathered carved stone, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a ruined stone archway made of two weathered grey pillars and a cracked lintel with one top corner broken off, a few fallen stone chunks at its feet, patches of moss and one hanging vine, a wide open passage in the middle, wider than tall. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 92x92 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 4. `poi_pillar`
@@ -856,7 +862,7 @@ ruined stone archway, weathered carved stone, front view, pixel art, single obje
 **File:** `art/single/poi_pillar.png`
 
 ```
-standing stone pillar with chinese carvings, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a tall square grey stone stele with faint carved swirl patterns, a cracked top, moss at its foot and a small stone base block, narrow and tall. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 84x84 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 5. `poi_frog`
@@ -864,7 +870,7 @@ standing stone pillar with chinese carvings, front view, pixel art, single objec
 **File:** `art/single/poi_frog.png`
 
 ```
-moss covered stone frog statue on a pedestal, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a squat three-legged toad statue carved from grey-green stone, holding a round coin in its mouth, sitting on a low round stone pedestal, patches of moss, wide and low. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 68x68 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 6. `poi_sbuddha`
@@ -872,7 +878,7 @@ moss covered stone frog statue on a pedestal, front view, pixel art, single obje
 **File:** `art/single/poi_sbuddha.png`
 
 ```
-small stone buddha statue holding a glowing pearl, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a small seated stone Buddha statue on a lotus pedestal, both hands holding a round jade green pearl in front of the chest, calm closed eyes, smooth grey stone. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 60x60 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 7. `poi_buddha`
@@ -880,7 +886,7 @@ small stone buddha statue holding a glowing pearl, front view, pixel art, single
 **File:** `art/single/poi_buddha.png`
 
 ```
-stone buddha statue in meditation, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a seated stone Buddha statue in meditation on a square stone base, hands resting in the lap, closed eyes, simple robe folds, weathered grey stone with a little moss. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 60x60 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 8. `poi_banner_r`
@@ -888,7 +894,7 @@ stone buddha statue in meditation, front view, pixel art, single object, full ob
 **File:** `art/single/poi_banner_r.png`
 
 ```
-tall red silk banner on a wooden pole, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical red silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 9. `poi_banner_g`
@@ -896,7 +902,7 @@ tall red silk banner on a wooden pole, front view, pixel art, single object, ful
 **File:** `art/single/poi_banner_g.png`
 
 ```
-tall green silk banner on a wooden pole, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical jade green silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```
 
 ### 10. `poi_banner_p`
@@ -904,5 +910,5 @@ tall green silk banner on a wooden pole, front view, pixel art, single object, f
 **File:** `art/single/poi_banner_p.png`
 
 ```
-tall purple silk banner on a wooden pole, front view, pixel art, single object, full object visible with its base at the bottom of the frame, plain white background, crisp pixels, 1px dark outline, limited palette, no text, no watermark
+A square 1:1 image with a pure white background, showing one object by itself: a tall banner pole: a straight dark wooden pole in a small stone base, with a narrow vertical purple silk flag with a gold border hanging from a short crossbar at the top, plain cloth without symbols, very tall and thin. Seen from the front and a little above, so the top is slightly visible. The whole object is visible from top to base, centered, with white margin on every side including below the base. Chunky pixel art with big square pixels, as if a 64x64 pixel image was scaled up. Dark 1px outline, flat shading with 3 tones, light from the top-left, ancient Chinese style. Only this one object on plain white.
 ```

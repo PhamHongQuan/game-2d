@@ -13,7 +13,7 @@ import { Fx, FX_SPARK as SPARK } from '../game/Fx';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { realmSfx } from '../game/Breakthrough';
-import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage, thiMark, THI } from '../game/Skills';
+import { SKILLS, Skill, SkillDef, skillIcon, maDeathQueue, rollDamage, thiMark, thiReset, THI } from '../game/Skills';
 import type { GameApi, Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 import { PreviewHost } from './PreviewUlt';
 
@@ -33,7 +33,8 @@ function iconOf(parent: Node, d: SkillDef, size: number, x: number, y: number, u
     return skillIcon(parent, d, size, x, y);
 }
 
-interface Dummy extends Enemy { hx: number; hy: number; }
+/** deadT: Thi Tu hạ tượng thật, còn bao lâu nữa thì tượng dựng lại */
+interface Dummy extends Enemy { hx: number; hy: number; deadT: number; }
 interface Proj { node: Node; kind: string; x: number; y: number; vx: number; vy: number; dmg: number; pierce: number; life: number; radius: number; hit: Set<number>; }
 interface DmgText { label: Label; x: number; y: number; t: number; }
 
@@ -46,7 +47,6 @@ export class PreviewScreen implements GameApi {
     time = 0;
     px = 0;
     py = 0;
-    homeT = 0;
     stats: PlayerStats;
     fx: Fx;
     projLayer: Node;
@@ -411,7 +411,7 @@ export class PreviewScreen implements GameApi {
             id: this.dummyId++, def: null!, node, body, flash: body, ring: body, bar: null!, sprite: sp,
             dir: 0, face: 1, faceT: 0, animT: 0, x, y, kx: 0, ky: 0, hp: 1e9, maxHp: 12000, dmg: 0, speed: 0, radius: 24, xp: 0,
             alive: true, elite: false, boss: false, flashT: 0, slowT: 0, slowMul: 1, atkT: 0, shootT: 0,
-            dashT: 0, dashCd: 0, dashX: 0, dashY: 0, hitT: {}, hx: x, hy: y,
+            dashT: 0, dashCd: 0, dashX: 0, dashY: 0, hitT: {}, hx: x, hy: y, deadT: 0,
         } as Dummy;
         this.dummies.push(d);
     }
@@ -528,12 +528,14 @@ export class PreviewScreen implements GameApi {
         // tượng đá: bỏ trạng thái của chiêu cũ (bị làm chậm / đang trôi về chỗ / số sát thương còn bay)
         for (const d of this.dummies) {
             d.slowT = 0; d.flashT = 0; d.kx = 0; d.ky = 0; d.hitT = {}; d.phuAn = 0; d.phuT = 0;
-            d.alive = true;
+            d.alive = true; d.deadT = 0; d.node.active = true;
             d.x = d.hx; d.y = d.hy;
             d.node.setPosition(d.x, d.y);
         }
         this.deathDemo = false; this.deathDemoT = 0; this.px = this.py = 0;
         maDeathQueue.length = 0;
+        // thi binh chỉ chạy khi còn chiêu Thi Tu, chiêu đã huỷ thì chúng đứng đơ trên sân: dọn hết
+        thiReset();
         this.btQueue.length = 0;
         for (const t of this.texts) t.label.node.destroy();
         this.texts.length = 0;
@@ -716,15 +718,11 @@ export class PreviewScreen implements GameApi {
         // Tuyệt Kỹ: nhân vật bay lên và phóng to -> aura bay và phóng to theo (giống Game)
         const big = this.playerNode.scale.x;
         // phóng to quanh bàn chân như trong trận
-        // chiêu dịch chuyển như Hoán Thi dời người đi: đứng đó một lúc rồi về giữa sân
-        if (this.px || this.py) {
-            this.homeT += realDt;
-            if (this.homeT > 1.5) {
-                this.fx.burst(this.px, this.py, WHITE, 10, 120, 2.5, 0.3);
-                this.px = this.py = 0;
-                this.homeT = 0;
-            }
-        } else this.homeT = 0;
+        // Hoán Thi dời người đi: đứng luôn ở chỗ mới như trong trận, chỉ đổi chỗ trôi ra ngoài sân tập mới đưa về giữa
+        if (Math.abs(this.px) > ARENA_W / 2 - 60 || Math.abs(this.py) > ARENA_H / 2 - 60) {
+            this.fx.burst(this.px, this.py, WHITE, 10, 120, 2.5, 0.3);
+            this.px = this.py = 0;
+        }
         this.playerNode.setPosition(this.px, this.py + 24 * (big - 1));
         this.aura.setPosition(this.px, this.py + 20 * (big - 1) + (casting && this.avatar ? this.avatar.lift * big : 0));
         this.aura.setScale(big);
@@ -785,7 +783,7 @@ export class PreviewScreen implements GameApi {
             p.y += p.vy * dt;
             p.node.setPosition(p.x, p.y);
             for (const e of this.dummies) {
-                if (p.hit.has(e.id)) continue;
+                if (!e.alive || p.hit.has(e.id)) continue;
                 const rr = p.radius + e.radius;
                 if ((e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y) < rr * rr) {
                     p.hit.add(e.id);
@@ -805,6 +803,14 @@ export class PreviewScreen implements GameApi {
 
     updateDummies(dt: number) {
         for (const d of this.dummies) {
+            if (d.deadT > 0) {
+                d.deadT -= dt;
+                if (d.deadT > 0) continue;
+                // tượng mới dựng lại ở chỗ cũ
+                d.alive = true; d.node.active = true; d.hitT = {};
+                d.x = d.hx; d.y = d.hy; d.kx = d.ky = 0;
+                this.fx.ring(d.x, d.y, 6, 40, WHITE, 0.3, 3);
+            }
             // bị đánh lùi rồi trôi về chỗ cũ
             d.x += d.kx * dt;
             d.y += d.ky * dt;
@@ -836,10 +842,14 @@ export class PreviewScreen implements GameApi {
             this.deathDemoT -= dt;
             if (this.deathDemoT > 0) return;
             this.deathDemoT = 1.1;
-            const d = this.dummies[Math.floor(Math.random() * this.dummies.length)];
-            if (!d) return;
+            // hạ thật một tượng: tượng biến mất, thi binh đứng dậy đúng chỗ đó. Luôn chừa vài tượng cho thi binh cắn
+            const live = this.dummies.filter((x) => x.alive);
+            if (live.length <= 2) return;
+            const d = live[Math.floor(Math.random() * live.length)];
             // chiêu cần thi binh có sẵn: cho tượng dính dây mực trước khi hạ để chắc chắn đứng dậy
             if (id !== 'cau_thi_tuyen' && id !== 'khoi_thi') thiMark(d, this, 3);
+            d.alive = false; d.node.active = false; d.deadT = 2.6;
+            this.fx.burst(d.x, d.y + 10, WHITE, 10, 140, 2.5, 0.35);
             this.hero.onEnemyKilled(d);
             this.skills[0]?.previewKill(this);
             return;

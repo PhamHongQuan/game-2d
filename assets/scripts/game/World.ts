@@ -290,5 +290,7 @@ export function collectDecor(ix0: number, ix1: number, iy0: number, iy1: number,
             for (const p of LANDMARKS[lm.type]) out.push({ kind: p[0], x: lm.x + p[1], y: lm.y + p[2] + p[3] * 0.4, size: p[3] });
         }
     }
+    // di tích nối sau cây nên phải xếp lại theo chân vật: chân càng cao vẽ càng trước, bị vật ở thấp đè lên
+    out.sort((a, b) => (b.y - b.size * 0.4) - (a.y - a.size * 0.4));
     return out;
 }

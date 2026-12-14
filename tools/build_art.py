@@ -2,6 +2,10 @@
 
     python3 -I tools/build_art.py          # build: ghi atlas.png + AtlasData.ts
     python3 -I tools/build_art.py --check  # chỉ báo còn bao nhiêu khung dùng hình cũ
+    python3 -I tools/build_art.py --no-cache  # xử lý lại mọi ảnh, bỏ qua bộ nhớ đệm
+
+Bộ nhớ đệm tools/.art_cache/: ảnh nguồn đã xử lý thì lưu kết quả, lần sau file không đổi thì lấy lại luôn.
+Sửa code trong file này hoặc palette.hex thì cả bộ đệm tự bỏ, trừ NEW_SIDE / SIDE_FORCE: cỡ khung tính riêng từng ảnh.
 
 Chồng lớp: khung có hình trong art/ thì dùng hình mới, còn lại lấy từ atlas cũ (tools/legacy/).
 Nhờ vậy mỗi đợt hình mới vào game ngay, không cần chờ đủ bộ. Xong khi --check báo 0 khung cũ.
@@ -17,7 +21,7 @@ Nguồn trong art/ (ảnh AI cỡ nào cũng được, script tự thu về pixe
   art/realm.json         {"src": [6 màu gốc của Kiếm Tu], "pal": [[6 màu] x 8 cảnh giới]}
 Cỡ khung mới = gấp đôi khung cũ (16 -> 32), tối đa 128.
 """
-import sys, os, re, json
+import sys, os, re, json, hashlib, pickle
 from collections import deque
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -27,6 +31,8 @@ LEGACY = os.path.join(ROOT, 'tools', 'legacy')
 OUT_PNG = os.path.join(ROOT, 'assets', 'resources', 'sprites', 'atlas.png')
 OUT_TS = os.path.join(ROOT, 'assets', 'scripts', 'data', 'AtlasData.ts')
 CHECK = '--check' in sys.argv
+NO_CACHE = '--no-cache' in sys.argv
+CACHE = os.path.join(ROOT, 'tools', '.art_cache')
 
 # cây đo gốc thân, đá đo phần chân (giống build_atlas.py)
 AUTO_SOLID = {'decor_palm': 'tree', 'decor_pines': 'tree', 'decor_pine': 'tree', 'decor_dead': 'tree',
@@ -102,7 +108,7 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'aura_phat_4': 32, 'aura_phat_5': 64, 'aura_phat_6': 64,
             'aura_phat_7_sen': 64, 'aura_phat_7_halo': 48, 'breakthrough_phat': 128,
             # Thi Tu (art/THI_TU.md)
-            'skill_quan_tai': 48, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64,
+            'skill_quan_tai': 48, 'skill_thi_chuong': 32, 'aura_thi_0': 64, 'aura_thi_1': 64, 'aura_thi_5': 64, 'aura_thi_6': 64,
             'icon_cau_thi_tuyen': 48, 'icon_khoi_thi': 48, 'icon_thi_bao': 48, 'icon_dan_thi_linh': 48,
             'icon_hoan_thi': 48, 'icon_muc_tuyen': 48, 'icon_thi_doc_vu': 48, 'icon_duong_thi_quan': 48,
             'icon_dong_giap': 48, 'icon_am_khi': 48, 'icon_thi_trieu': 48, 'icon_thi_y': 48,
@@ -156,14 +162,17 @@ def checker_colors(img):
     px = img.load()
     step = max(1, min(w, h) // 300)
     cnt = {}
+    sides = [set(), set(), set(), set()]  # màu trên từng mép: trên, dưới, trái, phải
     for x in range(0, w, step):
-        for y in (0, h - 1):
+        for si, y in ((0, 0), (1, h - 1)):
             c = px[x, y][:3]
             cnt[c] = cnt.get(c, 0) + 1
+            sides[si].add(c)
     for y in range(0, h, step):
-        for x in (0, w - 1):
+        for si, x in ((2, 0), (3, w - 1)):
             c = px[x, y][:3]
             cnt[c] = cnt.get(c, 0) + 1
+            sides[si].add(c)
     groups = []  # [màu đại diện, số đếm]: gom các màu gần nhau
     for col, n in sorted(cnt.items(), key=lambda kv: -kv[1])[:80]:
         if not _neutral(col):
@@ -176,7 +185,11 @@ def checker_colors(img):
             groups.append([col, n])
     groups.sort(key=lambda g: -g[1])
     if len(groups) >= 2 and _far(groups[0][0], groups[1][0]) > 24:
-        return [groups[0][0], groups[1][0]]
+        # bàn cờ thật phủ cả 4 mép. Hình chạm đúng một mép, như áo cắt ngang eo, chỉ mang màu tối ở mép đó: không phải bàn cờ
+        def on_sides(col):
+            return sum(1 for s in sides if any(_far(col, c) < 30 for c in s))
+        if on_sides(groups[0][0]) >= 2 and on_sides(groups[1][0]) >= 2:
+            return [groups[0][0], groups[1][0]]
     return None
 
 
@@ -342,38 +355,97 @@ def strip_icon_frame(img):
     return img
 
 
+_rec = None  # đang ghi lại các khung một ảnh nguồn sinh ra, để lưu vào bộ đệm
+
+
 def put(name, img):
     SPR[name] = img
     NEW.add(name)
+    if _rec is not None:
+        _rec.append(name)
 
 
-def load(sub):
+def files(sub):
     d = os.path.join(ART, sub)
     if not os.path.isdir(d):
         return []
-    return [(f[:-4], Image.open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.lower().endswith('.png')]
+    return [(f[:-4], f) for f in sorted(os.listdir(d)) if f.lower().endswith('.png')]
+
+
+def opened(sub, fname):
+    return Image.open(os.path.join(ART, sub, fname))
+
+
+# chữ ký code: đổi cách xử lý ảnh hay bảng màu thì bỏ cả bộ đệm. Bỏ NEW_SIDE / SIDE_FORCE ra vì cỡ khung đã nằm trong khoá từng ảnh
+_src = open(os.path.abspath(__file__), encoding='utf-8').read()
+_src = re.sub(r'^NEW_SIDE = \{.*?\}\n', '', _src, count=1, flags=re.M | re.S)
+_src = re.sub(r'^SIDE_FORCE = .*\n', '', _src, count=1, flags=re.M)
+CODE_SIG = hashlib.sha1(_src.encode('utf-8') + (open(_pal_path, 'rb').read() if os.path.exists(_pal_path) else b'')).hexdigest()
+
+
+def cached(sub, fname, params, work):
+    """chạy work() cho một ảnh nguồn; ảnh và tham số không đổi thì lấy các khung đã lưu trong tools/.art_cache"""
+    global _rec
+    st = os.stat(os.path.join(ART, sub, fname))
+    key = (CODE_SIG, st.st_size, st.st_mtime_ns, repr(params))
+    cp = os.path.join(CACHE, sub, fname + '.pkl')
+    if not NO_CACHE and os.path.exists(cp):
+        try:
+            with open(cp, 'rb') as f:
+                d = pickle.load(f)
+            if d['key'] == key:
+                for n, mode, size, raw in d['out']:
+                    put(n, Image.frombytes(mode, size, raw))
+                return
+        except Exception:
+            pass  # bộ đệm hỏng: xử lý lại
+    _rec = []
+    work()
+    names, _rec = _rec, None
+    os.makedirs(os.path.dirname(cp), exist_ok=True)
+    out = [(n, SPR[n].mode, SPR[n].size, SPR[n].tobytes()) for n in names]
+    with open(cp, 'wb') as f:
+        pickle.dump({'key': key, 'out': out}, f, protocol=pickle.HIGHEST_PROTOCOL)
 
 
 # ---------------- nạp hình mới ----------------
-for name, sh in load('actors'):
-    s, cw, ch = side_of(name + '_d0'), sh.width // 4, sh.height // 4
+def do_actor(name, fn, s):
+    sh = opened('actors', fn)
+    cw, ch = sh.width // 4, sh.height // 4
     for di, d in enumerate('dulr'):
         for f in range(4):
             put('%s_%s%d' % (name, d, f), pixelize(sh.crop((di * cw, f * ch, di * cw + cw, f * ch + ch)), s))
     put(name, SPR[name + '_d0'])
 
-for fname, sh in load('strips'):
-    # <tên>@<k>.png: dải chỉ gồm các khung từ k trở đi (vd. fx_rock@8 = khung 8..13 mà game thật sự dùng)
-    name, _, st = fname.partition('@')
-    st = int(st or 0)
-    n = len([k for k in LEG_FR if re.fullmatch(re.escape(name) + r'_\d+', k) and int(k.rsplit('_', 1)[1]) >= st]) or round(sh.width / sh.height)
-    s, cw = side_of('%s_%d' % (name, st)), sh.width // n
+
+for name, fn in files('actors'):
+    s = side_of(name + '_d0')
+    cached('actors', fn, s, lambda: do_actor(name, fn, s))
+
+
+def do_strip(fn, name, st, n, s):
+    sh = opened('strips', fn)
+    cw = sh.width // n
     for i in range(n):
         put('%s_%d' % (name, st + i), pixelize(sh.crop((i * cw, 0, i * cw + cw, sh.height)), s))
     if name in LEG_FR and name + '_0' in NEW:
         put(name, SPR[name + '_0'])
 
-for name, im in load('single'):
+
+for fname, fn in files('strips'):
+    # <tên>@<k>.png: dải chỉ gồm các khung từ k trở đi (vd. fx_rock@8 = khung 8..13 mà game thật sự dùng)
+    name, _, st = fname.partition('@')
+    st = int(st or 0)
+    n = len([k for k in LEG_FR if re.fullmatch(re.escape(name) + r'_\d+', k) and int(k.rsplit('_', 1)[1]) >= st])
+    if not n:
+        sh = opened('strips', fn)
+        n = round(sh.width / sh.height)
+    s = side_of('%s_%d' % (name, st))
+    cached('strips', fn, (n, s, st, name + '_0' in NEW), lambda: do_strip(fn, name, st, n, s))
+
+
+def do_single(name, fn):
+    im = opened('single', fn)
     if name.startswith(TILE_FULL):  # nền đất, nước: giữ kín khung để ghép liền mạch
         if checker_colors(im.convert('RGBA')):
             print('! %s: nền là ô bàn cờ — tile nền cần ảnh phủ kín khung, không có nền trong suốt' % name)
@@ -390,9 +462,14 @@ for name, im in load('single'):
             img = strip_icon_frame(img)
         put(name, img)
 
+
+for name, fn in files('single'):
+    cached('single', fn, (side_of(name), name in WHITE_HOLES, name in NEW_SIDE), lambda: do_single(name, fn))
+
+
 # hình đột phá cảnh giới: ảnh to (art/aura/breakthrough_N.png) ép pixel + palette vào atlas như mọi hình đơn
-for name, im in load('aura'):
-    im = strip_bg(im)  # xoá nền trước, rồi mới khoét lõi (nếu khoét trước, strip_bg tưởng ảnh đã trong suốt và bỏ nền trắng)
+def do_aura(name, fn):
+    im = strip_bg(opened('aura', fn))  # xoá nền trước, rồi mới khoét lõi (nếu khoét trước, strip_bg tưởng ảnh đã trong suốt và bỏ nền trắng)
     if name.startswith(('aura_phu_', 'aura_ma_')):
         if name.endswith('_halo') or name.rsplit('_', 1)[-1] in ('0', '1', '5'):
             im = clear_ring_center(im)  # aura hình vành: lõi trắng ở giữa phải trong suốt
@@ -403,6 +480,10 @@ for name, im in load('aura'):
     if name in RING_HOLE:
         im = hole_center(im, RING_HOLE[name])  # vành tròn: khoét lõi chắc chắn
     put(name, pixelize(im, side_of(name), fit=True))
+
+
+for name, fn in files('aura'):
+    cached('aura', fn, (side_of(name), name in WHITE_HOLES, RING_HOLE.get(name)), lambda: do_aura(name, fn))
 
 
 # ---------------- Kiếm Tu: 8 cảnh giới đổi màu + viền sáng, sinh từ hình gốc mới ----------------
