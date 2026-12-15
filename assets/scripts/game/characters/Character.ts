@@ -557,7 +557,6 @@ export abstract class Character {
             W.node.setScale(sc, sc, 1);
             if (k >= 1 && !W.done) {
                 W.done = true; C.slamT = T; G.shake(4);
-                Audio.play('ult_chu', W === C.words[C.words.length - 1] ? 1 : 0.75); // uỳnh mỗi chữ, chữ cuối to nhất
             }
         }
         // vạch sáng ngắn mỗi lần một chữ đập xuống

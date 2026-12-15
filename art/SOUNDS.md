@@ -28,7 +28,6 @@ Lưu ý:
 
 | File | Dài | Phát khi | Nghe như | Từ khóa tìm | Đang dùng tạm | Prompt tạo bằng AI |
 |---|---|---|---|---|---|---|
-| `ult_chu` | 0,3–0,5 s | mỗi chữ tên Tuyệt Kỹ đập xuống dải chen hình, mọi môn phái. Tên 3 chữ thì phát 3 lần liền, cách nhau 0,13 đến 0,16 giây | một cú uỳnh trầm, dày và gọn như trống lớn hay búa đóng xuống, tắt nhanh | `cinematic boom hit short`, `deep impact thud`, `trailer hit` | impact | `One short deep cinematic boom hit, like a huge drum and a heavy hammer slamming at once, punchy low end, very fast attack and quick decay, dry with a tiny tail, 0.4 seconds` |
 
 Lưu ý: tiếng này phát liên tiếp 3 đến 5 lần nên đuôi phải tắt trong 0,15 giây, không thì các cú chồng nhau thành tiếng ù. Chữ cuối được phát to hơn trong code.
 
