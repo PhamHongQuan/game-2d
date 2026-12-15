@@ -31,6 +31,8 @@ import { SaveMethods } from './GameSave';
 import { FlowMethods } from './GameFlow';
 import { EnemyMethods } from './GameEnemy';
 import { Net } from '../core/Net';
+import { beastOf } from '../data/Beasts';
+import type { BeastDef } from '../data/Beasts';
 
 export type { StoryId } from './GameShared';
 
@@ -195,6 +197,8 @@ export class Game implements GameApi, CharHost {
     /** mạng phụ (Hồi Sinh Đan) mua bằng vàng trước khi vào trận, tối đa 1 mỗi ván */
     extraLife = 0;
     lifeL: Label = null!;
+    /** linh thú nhân vật mang vào ván, cố định suốt ván */
+    beast: BeastDef | null = null;
     tier = 0; // bậc luân hồi riêng của nhân vật đang chơi (0 = chưa phi thăng lần nào)
     saveT = RUN_SAVE_EVERY;
     /** đo FPS để tự bật chế độ máy yếu */
@@ -273,6 +277,7 @@ export class Game implements GameApi, CharHost {
         char.attach(this);
         this.onExit = onExit;
         this.tier = tierOf(char.id);
+        this.beast = beastOf(char.id);
         this.weekly = weekly || !!(resume && resume.weekly);
         this.realms = char.realms;
         this.auraStyle = auraStyleOf(char.id);
@@ -515,6 +520,7 @@ export class Game implements GameApi, CharHost {
         };
         this.char.modifyStats(s);
         for (const t of TONG_MON) { const lv = Save.data.tongMon[t.id] || 0; if (lv && t.apply) t.apply(s, lv); }
+        if (this.beast) this.beast.apply(s);
         for (const p of this.passives) if (p.def.apply) p.def.apply(s, p.level);
         s.cdMult = Math.max(0.35, s.cdMult);
         const old = this.stats ? this.stats.maxHp : 0;

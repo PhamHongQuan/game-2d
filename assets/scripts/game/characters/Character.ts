@@ -1,4 +1,4 @@
-import { Node, Graphics, Color, Label, EventTouch, Sprite, Vec2, UITransform } from 'cc';
+import { Node, Graphics, Color, Label, EventTouch, Sprite, Vec2, UITransform, UIOpacity } from 'cc';
 import { TAU, mkNode, mkGfx, mkLabel, rgba, setText, arcPath, hex, panel, lighten, labelWidth, WHITE } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { Sprites } from '../Sprites';
@@ -9,6 +9,9 @@ import type { Avatar } from '../Avatar';
 import type { StoryId } from '../GameShared';
 import type { Enemy, GameApi, PlayerStats, Projectile, ProjectileSpec } from '../Types';
 import type { SkillDef } from '../SkillBase';
+import type { BeastDef } from '../../data/Beasts';
+import { beastView } from '../BeastView';
+import type { BeastView } from '../BeastView';
 
 /** diệt quái góp tối đa 25% thanh Tuyệt Kỹ mỗi lượt, phần còn lại hồi theo thời gian */
 const ULT_KILL_CAP = 0.25;
@@ -42,6 +45,8 @@ export interface CharHost extends GameApi {
     state: string;
     /** khác null khi đang diễn cảnh Tâm Ma chết */
     dying: object | null;
+    /** linh thú đang mang: hiện thân trong màn chen hình Tuyệt Kỹ */
+    beast: BeastDef | null;
     screenFlash(t: number, r: number, g: number, b: number): void;
     floatText(x: number, y: number, s: string, color: Color, size: number): void;
     recalcStats(): void;
@@ -90,6 +95,8 @@ export interface TierStyle {
 /** màn chen hình đầu Tuyệt Kỹ: dải chéo lướt ngang màn hình, tranh nhân vật cỡ lớn trượt vào */
 interface UltCutIn {
     node: Node; g: Graphics; art: Node; spr: Sprite | null; bh: number;
+    /** linh thú đang mang: lướt vào sau lưng nhân vật, null nếu không mang; bView: hình chuyển động nếu có */
+    beast: UIOpacity | null; bView: BeastView | null; bTop: Node | null;
     /** tên chiêu nằm trên dải: từng chữ đập xuống lần lượt, lúc dải khép thì bay lên chỗ tiêu đề */
     name: Node; words: { node: Node; at: number; done: boolean }[]; sub: Label; fs: number; fit: number; slamT: number; nameW: number;
 }
@@ -454,13 +461,22 @@ export abstract class Character {
         const G = this.g, P = G.portrait, bh = Math.min(G.h * (P ? 0.22 : 0.34), 280);
         const node = mkNode('UltCutIn', G.hud);
         const g = mkGfx('Band', node);
+        const bc = this.beastCutIn(node, bh * 1.5), beast = bc ? bc.op : null, bView = bc ? bc.view : null;
         const art = mkNode('Art', node);
+        // lớp thân rồng đi phía trước người, theo vị trí và độ mờ của khung linh thú
+        const bTop = bView && bView.front && beast ? mkNode('BeastTop', node) : null;
+        if (bTop) { bTop.addComponent(UIOpacity).opacity = 0; bView!.front!.setParent(bTop); }
         const H = bh * 1.5, own = 'cutin_' + this.id, pose = 'char_' + this.id + '_atk_d';
         // khung tư thế cắt rộng hơn khung đi bộ thì phóng to cho người giữ cỡ, chân giữ chỗ
         const ps = Sprites.side(pose), ws = Sprites.side('char_' + this.id + '_d0'), pk = ps && ws ? ps / ws : 1;
         // chân tranh ngang mép dưới dải, đầu nhô lên khỏi dải
         const spr = Sprites.has(own) ? Sprites.make(art, own, H, H, 0, H * 0.13)
             : Sprites.has(pose) ? Sprites.make(art, pose, H * 0.9 * pk, H * 0.9 * pk, 0, H * 0.12 + H * 0.45 * (pk - 1)) : null;
+        if (bView && bView.fly && beast) {
+            // thân dài bay khắp màn hình theo một đường ngẫu nhiên; đoạn ở xa nằm trên dải đen nhưng dưới tranh, đoạn gần đè lên tranh.
+            // không để dưới dải: dải đặc màu nên rồng bay qua sẽ mất hình
+            bView.fly(G.w, G.h, CUT_T);
+        }
         // tên chiêu: lòng vàng viền đen dày, bóng màu nhân vật lệch xuống phải
         const fs = P ? 34 : 64, name = mkNode('Name', node);
         // hạ vệt mực xuống ngang thân chữ: chữ hoa có dấu nằm lệch trên trong khung nhãn, bóng chữ lại lệch xuống
@@ -499,8 +515,28 @@ export abstract class Character {
         U.title.shadowOffset = new Vec2(fs * 0.07 * endS, -fs * 0.07 * endS);
         U.title.shadowBlur = 0;
         const fit = Math.min(1, (P ? G.w * 0.9 : G.w * 0.46) / total);
-        U.cut = { node, g, art, spr, bh, name, words, sub, fs, fit, slamT: -1, nameW: total };
+        U.cut = { node, g, art, spr, bh, beast, bView, bTop, name, words, sub, fs, fit, slamT: -1, nameW: total };
         Audio.play(sfx);
+    }
+
+    /** hình linh thú trong màn chen hình, chưa có hình thì quầng sáng màu linh thú và tên */
+    private beastCutIn(parent: Node, H: number): { op: UIOpacity; view: BeastView | null } | null {
+        const B = this.g.beast;
+        if (!B) return null;
+        const n = mkNode('Beast', parent), col = hex(B.color), bs = H * 1.15;
+        const view = beastView(n, B, bs);
+        if (!view) {
+            const gl = mkGfx('Glow', n);
+            for (let i = 5; i >= 1; i--) {
+                gl.fillColor = rgba(col.r, col.g, col.b, 25 + 12 * (5 - i));
+                gl.circle(0, 0, bs * 0.09 * i);
+                gl.fill();
+            }
+            mkLabel(n, B.name.toUpperCase(), this.g.portrait ? 22 : 40, col, 0, 0, { bold: true, outline: true });
+        }
+        const op = n.addComponent(UIOpacity);
+        op.opacity = 0;
+        return { op, view };
     }
 
     /** fill: lòng dải, edge: viền và vệt tốc độ */
@@ -543,6 +579,23 @@ export abstract class Character {
         const x = x0 + (1 - cutEase(T / 0.3)) * w * 0.7 - T * 40 - (1 - out) * w * 0.5;
         C.art.setPosition(x, yAt(x));
         if (C.spr) C.spr.color = G.fx.col(WHITE, 255 * Math.min(1, T / 0.08) * out);
+        // linh thú lướt vào từ trái, ngược chiều tranh nhân vật, rồi cùng vụt đi lúc dải khép
+        if (C.beast) {
+            // thân dài quấn quanh cả dải nên đứng yên ở gốc toạ độ
+            const long = C.bView && C.bView.long;
+            const bx = long ? 0 : (P ? -w * 0.22 : -w * 0.24) - (1 - cutEase(T / 0.36)) * w * 0.7 + T * 30 - (1 - out) * w * 0.5;
+            const by = long ? 0 : yAt(bx) + C.bh * 0.12;
+            const bs = long ? 1 : 0.85 + 0.15 * cutEase(T / 0.3);
+            C.beast.node.setPosition(bx, by);
+            C.beast.node.setScale(bs, bs, 1);
+            C.beast.opacity = 255 * Math.min(1, T / 0.12) * out;
+            if (C.bTop) {
+                C.bTop.setPosition(bx, by);
+                C.bTop.setScale(bs, bs, 1);
+                C.bTop.getComponent(UIOpacity)!.opacity = C.beast.opacity;
+            }
+            if (C.bView) C.bView.setTime(T);
+        }
         // tên chiêu và vệt mực: nghiêng theo dải, nằm ngay dưới mép dưới dải cho khỏi che tranh, lúc dải khép thì thẳng lại và bay lên chỗ tiêu đề
         const ho = 1 - out, nx = P ? 0 : -w * 0.21, ny = yAt(nx) - C.bh * 0.5 - C.fs * C.fit * 0.8;
         const tp = U.title.node.position, s = C.fit + (U.title.fontSize / C.fs - C.fit) * ho;

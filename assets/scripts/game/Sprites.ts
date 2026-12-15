@@ -57,6 +57,33 @@ export class Sprites {
         });
     }
 
+    /** dải linh thú nạp riêng ngoài atlas: sprites/beasts/<tên>.png, khung vuông xếp ngang -> <tên>_0.., <tên>.
+     *  Thiếu ảnh thì bỏ qua không báo, game dùng hình vẽ tạm. onLoaded: gọi với tên mỗi dải vừa nạp xong */
+    static loadBeasts(names: string[], onLoaded?: (name: string) => void) {
+        for (const name of names) {
+            if (Sprites.frames[name + '_0']) continue;
+            resources.load('sprites/beasts/' + name, ImageAsset, (err, img) => {
+                if (err || !img) return;
+                const tex = new Texture2D();
+                tex.image = img;
+                tex.setFilters(Texture2D.Filter.NEAREST, Texture2D.Filter.NEAREST);
+                tex.setMipFilter(Texture2D.Filter.NONE);
+                const cell = img.height, n = Math.max(1, Math.round(img.width / cell));
+                for (let i = 0; i < n; i++) {
+                    const sf = new SpriteFrame();
+                    sf.texture = tex;
+                    sf.rect = new Rect(i * cell, 0, cell, cell);
+                    sf.originalSize = new Size(cell, cell);
+                    sf.offset = new Vec2(0, 0);
+                    Sprites.frames[name + '_' + i] = sf;
+                }
+                Sprites.frames[name] = Sprites.frames[name + '_0'];
+                delete Sprites.stripCache[name];
+                if (onLoaded) onLoaded(name);
+            });
+        }
+    }
+
     private static makeImageFrame(name: string, img: ImageAsset) {
         const tex = new Texture2D();
         tex.image = img;

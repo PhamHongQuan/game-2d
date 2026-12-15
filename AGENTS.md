@@ -20,6 +20,7 @@ assets/scripts/
   data/Enemies.ts       enemy defs, Yêu Vương bosses, boss skills
   data/Characters.ts    selectable characters
   data/Daily.ts         daily quests: pool, per-day pick, progress on run end, claim gold
+  data/Beasts.ts        linh thú sold in Vạn Thú Các: price, stat bonus, owned / equipped per character
   data/AtlasData.ts     auto-generated atlas data, DO NOT read
   game/Types.ts         Enemy, Projectile, PlayerStats, GameApi
   game/Game.ts          run core: fields, constructor, update, player, damage (+ per-source tally dmgBy),
@@ -54,6 +55,7 @@ art/                    source spritesheets & atlas
   actors/               character/enemy sheets, 4 directions × 4 steps
   aura/                 realm auras + breakthrough images
   boss/                 Yêu Vương sheets (loaded at runtime)
+  beasts/               linh thú animation strips, built to resources/sprites/beasts/ (loaded at runtime, not in atlas)
   single/               single images: icons, fx, proj, character poses
   strips/               horizontal animation strips
   src/                  AI originals / references, not in build

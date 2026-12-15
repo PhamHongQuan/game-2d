@@ -26,6 +26,10 @@ export interface SaveData {
     daily: { day: number; prog: number[]; claimed: boolean[] };
     /** id các gợi ý hướng dẫn đã hiện, mỗi gợi ý chỉ hiện một lần */
     tips: string[];
+    /** Vạn Thú Các: id linh thú đã mua, dùng chung mọi nhân vật */
+    beasts: string[];
+    /** linh thú từng nhân vật đang mang */
+    beastBy: { [charId: string]: string };
 }
 
 interface CharBest { time: number; level: number; realmName: string; runs: number }
@@ -35,7 +39,7 @@ const KEY = 'tutien_vanyeu_save_v1';
 const RUN_KEY = 'tutien_vanyeu_run_v1';
 
 function defaults(): SaveData {
-    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {}, tongMon: {}, daily: { day: -1, prog: [0, 0, 0], claimed: [false, false, false] }, tips: [] };
+    return { gold: 0, unlocked: ['kiem_tu'], bestTime: 0, bestLevel: 1, bestRealm: 0, bestRealmName: '', totalKills: 0, runs: 0, musicVol: 1, sfxVol: 1, ascended: 0, ascendedBy: {}, weekly: { week: -1, time: 0 }, kiemDaoBest: 0, dex: {}, bestBy: {}, tongMon: {}, daily: { day: -1, prog: [0, 0, 0], claimed: [false, false, false] }, tips: [], beasts: [], beastBy: {} };
 }
 
 /**

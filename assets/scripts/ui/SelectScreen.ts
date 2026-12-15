@@ -5,6 +5,9 @@ import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
 import { REALMS, STAGES, stageOfLevel, LEVELS_PER_REALM, auraStyleOf, maxLevelOf } from '../data/Realms';
 import { BALANCE, TONG_MON, tongMonCost } from '../data/Balance';
+import { BEASTS, beastOf, ownsBeast } from '../data/Beasts';
+import { beastView, beastIcon } from '../game/BeastView';
+import type { BeastView } from '../game/BeastView';
 import { Art, makePalette } from '../game/Art';
 import { Aura } from '../game/Aura';
 import { Sprites } from '../game/Sprites';
@@ -64,6 +67,8 @@ export class SelectScreen {
     private motes: Mote[] = [];
     private tmp = new Color();
     private previews: { sp: Sprite; frames: string[][] }[] = [];
+    /** linh thú đang mang, chuyển động sau lưng nhân vật trên thẻ */
+    private beastAnim: BeastView | null = null;
     private preview: PreviewScreen | null = null;
     private charIdx = 0;
     private card: Node | null = null;
@@ -85,6 +90,11 @@ export class SelectScreen {
         Net.idle();
         this.bg = new SceneryBg(this.root, w, h);
         this.motesG = mkGfx('Motes', this.root);
+        // nạp sẵn cho thẻ nhân vật, Vạn Thú Các, Luyện Công Trường và Tuyệt Kỹ trong ván; dải của nhân vật đang xem nạp xong thì dựng lại thẻ
+        Sprites.loadBeasts(BEASTS.map(b => 'beast_' + b.id), (name) => {
+            const B = beastOf(CHARACTERS[this.charIdx].id);
+            if (this.root.isValid && B && name === 'beast_' + B.id) this.showChar(this.charIdx, onStart);
+        });
         // dữ liệu vừa tải từ máy chủ thì dựng lại màn hình cho đúng vàng, nhân vật đã mở
         this.netOff.push(Net.on('load', () => onStart('__refresh__')));
         this.netOff.push(Net.on('conflict', () => showConflict(this.root, w, h, () => { })));
@@ -507,6 +517,58 @@ export class SelectScreen {
 
 
 
+    /** Vạn Thú Các: mua linh thú bằng vàng, mang hoặc tháo cho nhân vật c */
+    private showBeasts(c: Character, onChange: () => void) {
+        const w = this.w, h = this.h, P = this.portrait;
+        const ov = mkOverlay('Beasts', this.root, w, h);
+        const rowH = Math.max(48, Math.min(P ? 70 : 62, (h - 40 - 206) / BEASTS.length));
+        const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + BEASTS.length * rowH + 76;
+        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
+        mkLabel(ov, 'VẠN THÚ CÁC', P ? 24 : 30, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
+        mkLabel(ov, 'Mua một lần, nhân vật nào cũng mang được · Kho vàng: ' + Save.data.gold, P ? 13 : 16, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
+        const reopen = () => {
+            Save.save();
+            setText(this.goldLabel, 'Kho vàng: ' + Save.data.gold);
+            ov.destroy();
+            onChange();
+            this.showBeasts(c, onChange);
+        };
+        const cur = beastOf(c.id);
+        const bw = P ? 112 : 140, isz = 44;
+        BEASTS.forEach((B, i) => {
+            const y = ph / 2 - 110 - rowH / 2 - i * rowH, x0 = -pw / 2 + 24, col = hex(B.color);
+            const pic = beastIcon(B);
+            if (pic) Sprites.make(ov, pic, isz, isz, x0 + isz / 2, y);
+            else {
+                const g = mkGfx('Dot', ov, x0 + isz / 2, y);
+                g.fillColor = col;
+                g.circle(0, 0, isz * 0.32);
+                g.fill();
+            }
+            const tx = x0 + isz + 12, tw = pw - 48 - isz - 12 - bw - 12;
+            mkLabel(ov, B.name, P ? 15 : 18, col, tx, y + 11, { anchorX: 0, bold: true });
+            mkLabel(ov, B.desc, P ? 11 : 14, PAL.textMute, tx, y - 12, { anchorX: 0, width: tw });
+            const bx = pw / 2 - 24 - bw / 2;
+            if (!ownsBeast(B.id)) {
+                const can = Save.data.gold >= B.price;
+                mkButton(ov, B.price > 0 ? B.price + ' vàng' : 'Nhận', bx, y, bw, 40, can ? BTN.gold : '#444', () => {
+                    if (Save.data.gold < B.price) return;
+                    Save.data.gold -= B.price;
+                    Save.data.beasts.push(B.id);
+                    Save.data.beastBy[c.id] = B.id; // vừa mua thì mang luôn cho nhân vật đang xem
+                    Audio.play('gold');
+                    reopen();
+                }, P ? 14 : 16, can);
+            } else if (cur === B) {
+                mkButton(ov, 'Tháo', bx, y, bw, 40, BTN.danger, () => { delete Save.data.beastBy[c.id]; reopen(); }, P ? 14 : 16);
+            } else {
+                mkButton(ov, 'Mang', bx, y, bw, 40, BTN.ok, () => { Save.data.beastBy[c.id] = B.id; reopen(); }, P ? 14 : 16);
+            }
+        });
+        mkLabel(ov, 'Đang chọn cho ' + c.name, P ? 13 : 15, PAL.textDim, 0, -ph / 2 + 84);
+        mkButton(ov, 'Đóng', 0, -ph / 2 + 40, 160, 46, BTN.normal, () => ov.destroy(), P ? 16 : 18);
+    }
+
     private buildCard(c: Character, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
         const unlocked = isCharacterUnlocked(c);
         const card = mkNode('Card_' + c.id, this.root, x, y, cw, ch);
@@ -527,6 +589,11 @@ export class SelectScreen {
             aura.front.setScale(1.9, 1.9, 1);
             this.auras.push(aura);
         }
+        // linh thú đang mang: trên hào quang, ngay sau lưng nhân vật vì dựng sau Aura, trước hình nhân vật.
+        // tranh quay mặt sang phải nên lệch trái; rồng thân dài bay vòng quanh nhân vật nên đặt giữa
+        const B = unlocked ? beastOf(c.id) : null;
+        this.beastAnim = B ? beastView(prev, B, 176) : null;
+        if (this.beastAnim) this.beastAnim.node.setPosition(this.beastAnim.long ? 0 : -78, 14);
         if (Sprites.has('char_' + c.id)) {
             const sp = Sprites.make(prev, 'char_' + c.id, 128, 128, 0, 14);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
@@ -539,6 +606,14 @@ export class SelectScreen {
                 ? makePalette(c.robe, c.robe2, c.hair, c.accent, c.weapon)
                 : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', c.weapon);
             Art.cultivator(art.addComponent(Graphics), pal);
+        }
+        // thân rồng đi phía trước người: lên trên hình nhân vật
+        if (this.beastAnim && this.beastAnim.front) this.beastAnim.front.setSiblingIndex(prev.children.length - 1);
+        // ô linh thú góc trên phải khung xem trước: tên con đang mang, bấm để mở Vạn Thú Các
+        if (unlocked) {
+            const B = beastOf(c.id);
+            const bb = mkButton(card, B ? B.name : '+ Linh thú', cw / 2 - 72, ch / 2 - 28, 120, 30, BTN.back, () => this.showBeasts(c, () => this.showChar(this.charIdx, onStart)), 14);
+            if (B) bb.getComponentInChildren(Label)!.color = hex(B.color);
         }
         // lớp trước của aura (mây kiếp, sét...) phải đè lên hình nhân vật
         for (const au of this.auras) if (au.front.parent === prev) au.front.setSiblingIndex(prev.children.length - 1);
@@ -610,6 +685,7 @@ export class SelectScreen {
         if (this.card) this.card.destroy();
         this.auras.length = 0;
         this.previews.length = 0;
+        this.beastAnim = null;
         this.realmIdx = 0;
         this.realmCount = CHARACTERS[this.charIdx].realms.length;
         if (this.portrait) {
@@ -652,6 +728,11 @@ export class SelectScreen {
             const dir = Math.floor(this.t * 0.7) % 4;
             const frame = Math.floor(this.t * 6) % 4;
             Sprites.set(p.sp, p.frames[dir][frame]);
+        }
+        const ba = this.beastAnim;
+        if (ba && ba.node.isValid) {
+            ba.setTime(this.t);
+            if (!ba.long) ba.node.setPosition(-78, 14 + Math.sin(this.t * 1.6) * 4); // lơ lửng nhẹ
         }
 
         const g = this.motesG;

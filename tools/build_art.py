@@ -23,7 +23,7 @@ Cỡ khung mới = gấp đôi khung cũ (16 -> 32), tối đa 128.
 """
 import sys, os, re, json, hashlib, pickle
 from collections import deque
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageSequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, 'art')
@@ -90,6 +90,7 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             # icon menu chính (art/UI_ICONS.md): nền trắng sạch, không có khung tối nên không chạy strip_icon_frame
             'icon_board': 48, 'icon_tong_mon': 48, 'icon_book': 48, 'icon_quest': 48,
             'icon_medal': 48, 'icon_week': 48, 'icon_friends': 48,
+            'dragon_head': 64, 'dragon_body': 32, 'dragon_tail': 48, 'dragon_claw': 32, 'dragon_joint': 32,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128,
             # aura riêng theo hệ: Phù Tu / Ma Tu không dùng chung hình Kiếm Tu
@@ -495,6 +496,35 @@ def do_aura(name, fn):
 
 for name, fn in files('aura'):
     cached('aura', fn, (side_of(name), name in WHITE_HOLES, RING_HOLE.get(name)), lambda: do_aura(name, fn))
+
+
+# ---------------- linh thú: dải riêng ngoài atlas, game nạp lúc mở màn chọn (Sprites.loadBeasts) ----------------
+# art/beasts/beast_<id>.png hoặc .gif -> assets/resources/sprites/beasts/beast_<id>.png: dải ngang, mỗi khung 128px. GIF lấy đều tối đa 12 khung.
+# Ảnh nguồn: tỉ lệ 4:3 là lưới 4 cột x 3 hàng (12 khung, đọc trái sang phải, trên xuống dưới), vuông là 1 khung,
+# còn lại là dải ngang, số khung = rộng / cao
+BEAST_SRC = os.path.join(ART, 'beasts')
+BEAST_OUT = os.path.join(ROOT, 'assets', 'resources', 'sprites', 'beasts')
+if os.path.isdir(BEAST_SRC):
+    os.makedirs(BEAST_OUT, exist_ok=True)
+    for fname in sorted(os.listdir(BEAST_SRC)):
+        base, ext = os.path.splitext(fname)
+        if ext.lower() not in ('.png', '.gif'):
+            continue
+        sh = Image.open(os.path.join(BEAST_SRC, fname))
+        if ext.lower() == '.gif':
+            # GIF: lấy đều tối đa 12 khung để vừa một vòng lặp 12 khung mỗi giây trong game
+            gif = [f.convert('RGBA') for f in ImageSequence.Iterator(sh)]
+            pick = [gif[round(i * len(gif) / min(12, len(gif)))] for i in range(min(12, len(gif)))]
+        else:
+            ratio = sh.width / sh.height
+            cols, rows = (4, 3) if abs(ratio - 4 / 3) < 0.1 else (max(1, round(ratio)), 1)
+            cw, ch = sh.width // cols, sh.height // rows
+            pick = [sh.crop(((i % cols) * cw, (i // cols) * ch, (i % cols) * cw + cw, (i // cols) * ch + ch)) for i in range(cols * rows)]
+        out = Image.new('RGBA', (128 * len(pick), 128), (0, 0, 0, 0))
+        for i, fr in enumerate(pick):
+            out.paste(pixelize(fr, 128), (i * 128, 0))
+        out.save(os.path.join(BEAST_OUT, base + '.png'))
+        print('linh thú %s: %d khung' % (fname, len(pick)))
 
 
 # ---------------- Kiếm Tu: 8 cảnh giới đổi màu + viền sáng, sinh từ hình gốc mới ----------------

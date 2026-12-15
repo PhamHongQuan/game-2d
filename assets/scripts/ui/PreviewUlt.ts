@@ -4,6 +4,7 @@ import type { Fx } from '../game/Fx';
 import type { CharHost } from '../game/characters/Character';
 import type { Enemy, PlayerStats, ProjectileSpec } from '../game/Types';
 import type { PreviewScreen } from './PreviewScreen';
+import type { BeastDef } from '../data/Beasts';
 
 /**
  * Cho nhân vật thật chạy Tuyệt Kỹ trên sân tập Luyện Công Trường:
@@ -38,6 +39,7 @@ export class PreviewHost implements CharHost {
     get fx(): Fx { return this.s.fx; }
     get projLayer(): Node { return this.s.projLayer; }
     get underLayer(): Node { return this.s.underLayer; }
+    get beast(): BeastDef | null { return this.s.beast; }
 
     nearestEnemy(x: number, y: number, maxR: number): Enemy | null { return this.s.nearestEnemy(x, y, maxR); }
     visible(e: Enemy): boolean { return this.s.visible(e); }
