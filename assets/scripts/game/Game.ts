@@ -303,6 +303,8 @@ export class Game implements GameApi, CharHost {
         this.groundG = mkGfx('Ground', this.world);
         this.underLayer = mkNode('Under', this.world);
         this.auraLayer = mkNode('AuraLayer', this.world);
+        // linh thú: con đầu tiên của lớp aura, dựng trước aura nên nằm sau cả aura lẫn người
+        this.petNode = mkNode('Pet', this.auraLayer);
         this.pickupLayer = mkNode('Pickups', this.world);
         this.enemyLayer = mkNode('Enemies', this.world);
         this.playerLayer = mkNode('PlayerLayer', this.world);
@@ -317,7 +319,6 @@ export class Game implements GameApi, CharHost {
 
         this.aura = new Aura(this.auraLayer, char.realms, this.auraStyle);
         this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
-        this.petNode = mkNode('Pet', this.playerLayer);
         if (this.beast) Sprites.loadBeasts(['beast_' + this.beast.id]);
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
@@ -575,7 +576,7 @@ export class Game implements GameApi, CharHost {
         if (s.def.kind === 'passive') this.recalcStats();
     }
 
-    /** linh thú bay theo sau lưng người, lơ lửng trên bóng của nó; thấp hơn người trên màn hình thì vẽ đè lên người */
+    /** linh thú bay theo sau lưng người, lơ lửng trên bóng của nó; nằm dưới aura nên luôn sau aura và người */
     updatePet(dt: number) {
         const B = this.beast;
         if (!B) return;
@@ -604,9 +605,6 @@ export class Game implements GameApi, CharHost {
         this.petNode.setPosition(this.petX, this.petY);
         this.pet.node.setPosition(0, S * 0.4 + Math.sin(this.time * 2.2) * 4);
         this.pet.node.setScale(this.petFace, 1, 1);
-        const front = this.petY < this.py - PLAYER_FOOT, idx = this.petNode.getSiblingIndex(), pi = this.playerNode.getSiblingIndex();
-        if (front && idx < pi) this.petNode.setSiblingIndex(pi);
-        else if (!front && idx > pi) this.petNode.setSiblingIndex(0);
     }
 
     updatePlayer(dt: number) {

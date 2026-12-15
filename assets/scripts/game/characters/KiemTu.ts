@@ -436,8 +436,10 @@ export class KiemTu extends Character {
             const tx = U.tx, ty = U.ty;
             G.screenFlash(0.35, 255, 250, 225);
             G.shake(18);
+            // file cú nổ đã to tối đa: chồng thêm tiếng nổ Yêu Vương chết và lớp sấm cho dày, to hơn chỗ khác dùng chung hai tiếng này
             Audio.play('kiem_ult_cham');
-            Audio.play('thunder');
+            Audio.play('bossdie', 2);
+            Audio.play('thunder', 1.4);
             if (Sprites.has('proj_bigsword')) G.fx.spr('proj_bigsword', tx, ty + 120, 288, 1.4, { rot: 180, tint: ULT_GOLD });
             G.fx.ring(tx, ty, 20, 520, ULT_GOLD, 0.7, 10, true);
             G.fx.ring(tx, ty, 10, 320, WHITE, 0.45, 6, true);

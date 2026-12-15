@@ -289,8 +289,10 @@ export class PhuTu extends Character {
         const power = 1 + 0.06 * tier;
         G.screenFlash(0.35 + tier * 0.02, 255, 245, 210);
         G.shake(16 + tier * 2);
+        // chồng thêm tiếng nổ Yêu Vương chết và lớp sấm cho dày, to hơn chỗ khác dùng chung hai tiếng này
         Audio.play('phu_ult_no');
-        Audio.play('thunder');
+        Audio.play('bossdie', 2);
+        Audio.play('thunder', 1.4);
         G.fx.ring(G.px, G.py, 20, 620 + tier * 35, ULT_GOLD, 0.8, 10 + tier, true);
         G.fx.ring(G.px, G.py, 10, 380 + tier * 20, WHITE, 0.5, 6, true);
         G.fx.pillar(G.px, G.py, G.h / G.zoom, 120, ULT_GOLD, 0.8);

@@ -681,6 +681,8 @@ export class SelectScreen {
     private showChar(i: number, onStart: (id: string) => void) {
         const n = CHARACTERS.length;
         this.charIdx = (i + n) % n;
+        // dựng lại thẻ khi popup đang mở, ví dụ dải linh thú nạp xong muộn: giữ đúng lớp cũ để không đè lên popup
+        const at = this.card && this.card.isValid ? this.card.getSiblingIndex() : -1;
         if (this.card) this.card.destroy();
         this.auras.length = 0;
         this.previews.length = 0;
@@ -693,6 +695,7 @@ export class SelectScreen {
         } else {
             this.card = this.buildCard(CHARACTERS[this.charIdx], this.cardX, -30, 400, 500, onStart);
         }
+        if (at >= 0) this.card.setSiblingIndex(at);
         setText(this.idxLabel, (this.charIdx + 1) + ' / ' + n);
     }
 
