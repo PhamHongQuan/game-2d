@@ -87,6 +87,9 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             'icon_oan_hon': 48, 'icon_huyet_no_an': 48, 'icon_huyet_tran': 48,
             'icon_ta_anh': 48, 'icon_ma_huyet_phun': 48, 'icon_ma_hoa': 48,
             'icon_hon_doat': 48, 'icon_ma_y': 48, 'icon_no_ma': 48,
+            # icon menu chính (art/UI_ICONS.md): nền trắng sạch, không có khung tối nên không chạy strip_icon_frame
+            'icon_board': 48, 'icon_tong_mon': 48, 'icon_book': 48, 'icon_quest': 48,
+            'icon_medal': 48, 'icon_week': 48, 'icon_friends': 48,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128,
             # aura riêng theo hệ: Phù Tu / Ma Tu không dùng chung hình Kiếm Tu
