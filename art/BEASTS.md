@@ -50,9 +50,9 @@ single sprite, round cross-section of an eastern chinese dragon body seen end-on
 ```
 
 ### Bạch Hổ: `beasts/beast_bach_ho.png`
-Màu chủ đạo trắng bạc `e8eef8`.
+Hổ trắng sọc đen, ánh băng lam. Nhịp 12 khung theo thứ tự: 0 tới 3 đi rình, 4 tới 8 chồm lên gầm, 9 tới 11 hạ xuống. Màn Tuyệt Kỹ dùng đúng nhịp này: lao vào bằng khung đi rình, giữ lâu khung gầm, vồ ra bằng khung hạ xuống.
 ```
-12-frame looping animation sprite sheet, 4 columns by 3 rows grid of 12 equal square frames, read left to right then top to bottom, no borders or gaps between frames, the creature stays centered at the same size in every frame, white tiger guardian facing right, silver-white fur with black stripes, glowing pale blue eyes, crouches low, gathers strength, rears up with front paws raised and roars at the peak, then lands and settles back to the starting crouch, tail lashing, fur and faint metallic aura flickering, hind legs fading into clouds and mist, pixel art, mythical chinese guardian beast, bold 1px dark outline #1a1423, limited palette, 3-tone shading, light from top-left, crisp pixels, plain white background, no text, no numbers, no watermark
+12-frame looping animation sprite sheet, 4 columns by 3 rows grid of 12 equal square frames, read left to right then top to bottom, no borders or gaps between frames, white tiger with black stripes and faint icy blue glow facing right, side view, frames 1 to 4 a low prowling walk cycle, frames 5 to 9 the tiger rears up on its hind legs with front paws raised and roars with the mouth wide open, frames 10 to 12 it lands back down into the prowl, the tiger stays the same size and in the same spot in every frame, consistent design across all frames, small mist clouds under the paws, mythical chinese guardian beast, pixel art, bold 1px dark outline #1a1423, limited palette, 3-tone shading, light from top-left, crisp pixels, plain white background, no text, no numbers, no watermark
 ```
 
 ### Chu Tước: `beasts/beast_chu_tuoc.png`

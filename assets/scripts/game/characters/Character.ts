@@ -581,8 +581,8 @@ export abstract class Character {
         if (C.spr) C.spr.color = G.fx.col(WHITE, 255 * Math.min(1, T / 0.08) * out);
         // linh thú lướt vào từ trái, ngược chiều tranh nhân vật, rồi cùng vụt đi lúc dải khép
         if (C.beast) {
-            // thân dài quấn quanh cả dải nên đứng yên ở gốc toạ độ
-            const long = C.bView && C.bView.long;
+            // linh thú có đường bay riêng thì khung đứng yên ở gốc toạ độ, tự di chuyển bên trong
+            const long = !!(C.bView && C.bView.fly);
             const bx = long ? 0 : (P ? -w * 0.22 : -w * 0.24) - (1 - cutEase(T / 0.36)) * w * 0.7 + T * 30 - (1 - out) * w * 0.5;
             const by = long ? 0 : yAt(bx) + C.bh * 0.12;
             const bs = long ? 1 : 0.85 + 0.15 * cutEase(T / 0.3);

@@ -194,7 +194,8 @@ def checker_colors(img):
         else:
             groups.append([col, n])
     groups.sort(key=lambda g: -g[1])
-    if len(groups) >= 2 and _far(groups[0][0], groups[1][0]) > 24:
+    # hai tông bàn cờ chỉ chênh vài chục; trắng với viền đen của hình chạm mép, như thân hổ cắt ngang, chênh hơn 200: không phải bàn cờ
+    if len(groups) >= 2 and 24 < _far(groups[0][0], groups[1][0]) < 120:
         # bàn cờ thật phủ cả 4 mép. Hình chạm đúng một mép, như áo cắt ngang eo, chỉ mang màu tối ở mép đó: không phải bàn cờ
         def on_sides(col):
             return sum(1 for s in sides if any(_far(col, c) < 30 for c in s))

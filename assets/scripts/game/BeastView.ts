@@ -14,17 +14,48 @@ export interface BeastView {
     fly?(w: number, h: number, dur: number): void;
 }
 
-/** dải khung `beast_<id>_0..n`, 12 khung mỗi giây */
+/**
+ * dải khung `beast_<id>_0..n`, 12 khung mỗi giây. Tuyệt Kỹ: lao vào, đứng gầm chậm như slow motion, rồi vồ ra.
+ * Dải 12 khung vẽ theo nhịp 0..3 đi rình, 4..8 chồm lên gầm, 9..11 hạ xuống, xem art/BEASTS.md
+ */
 class StripView implements BeastView {
     long = false;
     front: Node | null = null;
     node: Node;
     private sp: Sprite;
+    /** Tuyệt Kỹ: nửa bề ngang, nửa bề cao màn hình, thời lượng; null là đứng lặp tại chỗ */
+    private scr: number[] | null = null;
     constructor(parent: Node, private frames: string[], size: number) {
         this.node = mkNode('Beast', parent);
         this.sp = Sprites.make(this.node, frames[0], size, size, 0, 0);
     }
-    setTime(t: number) { Sprites.set(this.sp, this.frames[Math.floor(t * 12) % this.frames.length]); }
+    fly(w: number, h: number, dur: number) { this.scr = [w / 2, h / 2, dur]; }
+    setTime(t: number) {
+        const F = this.frames, n = F.length;
+        if (!this.scr) { Sprites.set(this.sp, F[Math.floor(t * 12) % n]); return; }
+        const [W, H, dur] = this.scr, tau = Math.min(1, t / dur), node = this.sp.node;
+        let x: number, y: number, f: number, s = 1.4;
+        if (tau < 0.3) {
+            // lao vào từ góc dưới trái, phanh dần, chạy vòng khung đi rình
+            const e = 1 - Math.pow(1 - tau / 0.3, 3);
+            x = -1.5 * W + 1.05 * W * e; y = -0.45 * H + 0.4 * H * e;
+            f = Math.floor(t * 14) % 4;
+        } else if (tau < 0.75) {
+            // gầm: lên tới khung gầm nhanh rồi giữ lâu, nhích tới chậm, phình nhẹ lúc gầm
+            const p = (tau - 0.3) / 0.45, e = 1 - Math.pow(1 - p, 3);
+            x = -0.45 * W + 0.06 * W * p; y = -0.05 * H;
+            f = 4 + Math.min(4, Math.floor(e * 5));
+            s *= 1 + 0.08 * Math.sin(Math.PI * Math.min(1, p * 1.4));
+        } else {
+            // vồ ra: bật chéo lên phải, nhanh dần
+            const p = (tau - 0.75) / 0.25, e = p * p;
+            x = -0.39 * W + 1.9 * W * e; y = -0.05 * H + 0.9 * H * e;
+            f = 9 + Math.min(2, Math.floor(p * 3));
+        }
+        node.setPosition(x, y);
+        node.setScale(s, s, 1);
+        Sprites.set(this.sp, F[Math.min(n - 1, f)]);
+    }
 }
 
 const SEGS = 40, GAP = 0.2, SPEED = 1.3, LEGS = [8, 24];
