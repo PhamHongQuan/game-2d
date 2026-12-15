@@ -25,7 +25,6 @@ export interface EnemyParts { node: Node; body: Node; flash: Node; ring: Node; b
 
 export const SMOKE = FX_SMOKE;
 export const ROCK = FX_ROCK, RUNEBURST = FX_RUNEBURST, CIRCLE = FX_CIRCLE, SPARK = FX_SPARK;
-export const AURA_UP = ['fx_aura_0', 'fx_aura_1', 'fx_aura_2', 'fx_aura_3'];
 export const WALK_FPS = 8;
 export const CRIT_TINT = new Color(255, 220, 90, 255);
 export const CRIT_TEXT = PAL.gold;

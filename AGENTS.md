@@ -22,8 +22,9 @@ assets/scripts/
   data/Daily.ts         daily quests: pool, per-day pick, progress on run end, claim gold
   data/AtlasData.ts     auto-generated atlas data, DO NOT read
   game/Types.ts         Enemy, Projectile, PlayerStats, GameApi
-  game/Game.ts          run core: fields, constructor, update, player, enemy spawn,
-                        enemy movement, damage (+ per-source tally dmgBy), projectiles, pickups
+  game/Game.ts          run core: fields, constructor, update, player, damage (+ per-source tally dmgBy),
+                        targeting, projectiles, pickups
+  game/GameEnemy.ts     enemy spawn, spawner timing, enemy movement + contact damage, enemy animation
   game/GameFlow.ts      Hồi Sinh Đan offer, input, pause, codex, game over + damage stats panel
   game/GameShared.ts    constants + types shared by Game*.ts
   game/GameBoss.ts      Yêu Vương, Tâm Ma, Thiên Kiếp, arena, story, Thú Triều

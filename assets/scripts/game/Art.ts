@@ -15,7 +15,7 @@ function poly(g: Graphics, pts: number[]) {
     g.close();
 }
 
-export interface CharPalette {
+interface CharPalette {
     robe: Color;
     robe2: Color;
     hair: Color;

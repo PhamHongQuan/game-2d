@@ -1,5 +1,5 @@
 import { Node, Graphics, EventTouch } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkOverlay, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -7,7 +7,7 @@ import { Save } from '../core/Save';
 import { Sprites } from '../game/Sprites';
 
 /** tất cả yêu quái trong Yêu Quái Đồ Giám: yêu thú, Yêu Vương từng cảnh giới, Tâm Ma */
-export const DEX_LIST: EnemyDef[] = [...ENEMIES, ...REALM_BOSSES, FINAL_BOSS];
+const DEX_LIST: EnemyDef[] = [...ENEMIES, ...REALM_BOSSES, FINAL_BOSS];
 
 /** mốc lớn nhất của từng chỉ số, dùng để vẽ thanh bar tương đối */
 const MAX_STAT = {
@@ -23,7 +23,7 @@ function statFrac(v: number, max: number, log = false): number {
     return Math.max(0, Math.min(1, f));
 }
 
-export function dexSeenCount(): number {
+function dexSeenCount(): number {
     return DEX_LIST.filter(d => Save.data.dex[d.id] && Save.data.dex[d.id].seen).length;
 }
 
@@ -144,12 +144,7 @@ export class DexScreen {
 
     /** tab Kỹ Năng: chưa làm xong */
     private showSoon() {
-        const ov = mkNode('Soon', this.root, 0, 0, this.w, this.h);
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
-        const dim = mkGfx('Dim', ov);
-        dim.fillColor = PAL.dim;
-        dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
-        dim.fill();
+        const ov = mkOverlay('Soon', this.root, this.w, this.h);
         const pw = Math.min(420, this.w - 40), ph = 170;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'Kỹ Năng', 26, PAL.gold, 0, 40, { bold: true, outline: true });
@@ -221,12 +216,6 @@ export class DexScreen {
         const lw = this.P ? 78 : 90;
         mkLabel(this.detail, s.label, this.P ? 11 : 13, PAL.textDim, x, y, { anchorX: 0 });
         const bw = Math.max(24, w - lw);
-        const g = mkGfx('Bar', this.detail, x + lw, y);
-        g.fillColor = rgba(255, 255, 255, 25);
-        g.roundRect(0, -4, bw, 8, 4); g.fill();
-        if (s.frac > 0.005) {
-            g.fillColor = hex(s.color);
-            g.roundRect(0, -4, Math.max(4, bw * s.frac), 8, 4); g.fill();
-        }
+        statBar(mkGfx('Bar', this.detail, x + lw, y), bw, s.frac, s.color);
     }
 }

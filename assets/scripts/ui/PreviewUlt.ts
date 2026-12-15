@@ -54,7 +54,6 @@ export class PreviewHost implements CharHost {
 
     // sân tập không có máu thật, đạn địch, joystick hay bảng thông báo
     heal(_v: number, _silent?: boolean) { }
-    addShield(_v: number, _dur: number) { }
     selfDamage(_v: number) { }
     clearForCinematic() { }
     clearHostileShots() { }

@@ -1,4 +1,4 @@
-import { Node, Graphics, Color } from 'cc';
+import { Node, Color } from 'cc';
 import { FX_SPARK, FX_ROCK, FX_CIRCLE, FX_SMOKE, FX_RUNEBURST } from './Fx';
 import { TAU, mkNode, mkGfx, hex } from '../core/UI';
 import { Sprites } from './Sprites';
@@ -38,9 +38,7 @@ const seq = (name: string, n: number): string[] => Array.from({ length: n }, (_,
 export const NO_LUA = seq('fx_no_lua', 5);
 export const NO_LUA_LON = seq('fx_no_lua_lon', 4);
 export const NO_BANG = seq('fx_no_bang', 5);
-export const NO_DOC = seq('fx_no_doc', 5);
 export const NO_VANG = seq('fx_no_vang', 4);
-export const PHEP_DOC = seq('fx_phep_doc', 7);
 export const PHEP_BANG = seq('fx_phep_bang', 7);
 export const PHEP_THANH = seq('fx_phep_thanh', 9);
 export const PHEP_TIM = seq('fx_phep_tim', 8);
@@ -71,7 +69,7 @@ export function angDiff(a: number, b: number): number {
     return d;
 }
 
-export const RUNE_RED = new Color(216, 72, 58, 255);
+const RUNE_RED = new Color(216, 72, 58, 255);
 
 /** làm chậm: giữ hiệu ứng mạnh hơn, không để slow yếu ghi đè băng */
 export function slowEnemy(e: Enemy, mul: number, dur: number) {
@@ -80,7 +78,34 @@ export function slowEnemy(e: Enemy, mul: number, dur: number) {
     e.slowT = Math.max(e.slowT, dur);
 }
 
-export const PHU_MARK_MAX = 5;
+/** thiêu đốt: đốt mỗi 0,5 giây, trúng lại thì giữ thời gian và sát thương lớn hơn */
+export interface Burn { e: Enemy; left: number; tick: number; dmg: number }
+
+export function addBurn(burns: Burn[], e: Enemy, dmg: number, dur: number) {
+    for (const b of burns) {
+        if (b.e !== e) continue;
+        b.left = Math.max(b.left, dur);
+        b.dmg = Math.max(b.dmg, dmg);
+        b.tick = Math.min(b.tick, 0.2);
+        return;
+    }
+    burns.push({ e, left: dur, tick: 0.2, dmg });
+}
+
+export function tickBurns(burns: Burn[], dt: number, g: GameApi, col: Color) {
+    for (let i = burns.length - 1; i >= 0; i--) {
+        const b = burns[i];
+        if (!b.e.alive || b.left <= 0) { burns.splice(i, 1); continue; }
+        b.left -= dt;
+        b.tick -= dt;
+        if (b.tick > 0) continue;
+        b.tick = 0.5;
+        g.damageEnemy(b.e, b.dmg);
+        g.fx.particle(b.e.x + (Math.random() - 0.5) * 14, b.e.y + 4, 0, 26, 0.24, 2, col, 2);
+    }
+}
+
+const PHU_MARK_MAX = 5;
 
 /** gắn Phù Ấn: các chiêu kích nổ sẽ ăn thêm sát thương theo số ấn */
 export function addPhuMark(e: Enemy, g: GameApi, n: number, dur: number) {
@@ -154,7 +179,7 @@ export function densestEnemy(g: GameApi, maxR: number, clusterR: number): Enemy 
 }
 
 /** Yêu Vương hoặc tinh anh đang trong tầm; null nếu không có */
-export function topFoe(g: GameApi, maxR: number): Enemy | null {
+function topFoe(g: GameApi, maxR: number): Enemy | null {
     let best: Enemy | null = null, score = 0;
     for (const e of g.enemiesInRadius(g.px, g.py, maxR)) {
         if (!e.alive || !g.inReach(e)) continue;
@@ -406,7 +431,7 @@ export function skillIcon(parent: Node, def: SkillDef, size: number, x = 0, y = 
 }
 
 /** kết quả lần tính sát thương gần nhất: dùng lại một object, tránh tạo rác mỗi đòn */
-export const DMG_ROLL = { dmg: 0, crit: false };
+const DMG_ROLL = { dmg: 0, crit: false };
 
 /** công thức sát thương chung của trận và Luyện Công Trường: bạo kích x2, dao động ±10%, trần theo % máu tối đa */
 export function rollDamage(stats: PlayerStats, base: number, e: Enemy, maxFrac?: number, mult = 1): typeof DMG_ROLL {

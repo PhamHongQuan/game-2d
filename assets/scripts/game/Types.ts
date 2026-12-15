@@ -112,8 +112,6 @@ export interface GameApi {
     shake(amount: number): void;
     /** hồi sinh lực cho người chơi (không vượt quá tối đa); silent = không hiện số hồi máu */
     heal(v: number, silent?: boolean): void;
-    /** tạo lá phù hộ thân hấp thụ v sát thương trong dur giây */
-    addShield(v: number, dur: number): void;
     /** Ma Tu: tự gây sát thương, không chết (tối thiểu 1 HP) */
     selfDamage(v: number): void;
     /** sinh lực hiện tại của người chơi */

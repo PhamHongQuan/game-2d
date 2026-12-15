@@ -1,6 +1,5 @@
 import { Node, Graphics, Color } from 'cc';
 import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, arcPath, WHITE, PAL, BTN } from '../core/UI';
-import type { StoryPreview } from './characters/Character';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
 import { Audio } from '../core/Audio';

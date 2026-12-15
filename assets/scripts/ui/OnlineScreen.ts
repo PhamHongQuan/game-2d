@@ -1,5 +1,5 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE, PAL, BTN } from '../core/UI';
 import { Net } from '../core/Net';
 import type { Board } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
@@ -26,16 +26,7 @@ function errText(code: string): string {
     return ERRORS[code] || 'Máy chủ gặp lỗi, thử lại sau';
 }
 
-/** lớp phủ tối toàn màn hình, nuốt chạm để không bấm xuyên xuống dưới */
-function overlay(parent: Node, name: string, w: number, h: number): Node {
-    const ov = mkNode(name, parent, 0, 0, w, h);
-    const dim = ov.addComponent(Graphics);
-    dim.fillColor = rgba(5, 8, 15, 210);
-    dim.rect(-w / 2, -h / 2, w, h);
-    dim.fill();
-    ov.on(Node.EventType.TOUCH_END, (e: { propagationStopped: boolean }) => { e.propagationStopped = true; }, ov);
-    return ov;
-}
+const overlay = (parent: Node, name: string, w: number, h: number): Node => mkOverlay(name, parent, w, h, rgba(5, 8, 15, 210));
 
 function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number): EditBox {
     const holder = mkNode('Input', parent, x, y, w, h);

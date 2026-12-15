@@ -1,5 +1,5 @@
-import { Node, Graphics, Color, Label, Sprite, EventTouch, UITransform } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
+import { Node, Graphics, Color, Label, Sprite, UITransform } from 'cc';
+import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
@@ -244,12 +244,7 @@ export class SelectScreen {
     /** nhiệm vụ hằng ngày: 3 dòng, mỗi dòng mô tả, thanh tiến độ và nút nhận vàng */
     private showDaily(onChange: () => void) {
         const w = this.w, h = this.h, P = this.portrait;
-        const ov = mkNode('Daily', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('Daily', this.root, w, h);
         const qs = today(), d = Save.data.daily;
         const rowH = P ? 96 : 86, pw = P ? Math.min(520, w - 24) : 640, ph = 130 + qs.length * rowH + 76;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
@@ -293,12 +288,7 @@ export class SelectScreen {
         const n = CHARACTERS.length;
         idx = ((idx % n) + n) % n;
         const ch = CHARACTERS[idx];
-        const ov = mkNode('Records', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = rgba(5, 8, 15, 205);
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('Records', this.root, w, h, rgba(5, 8, 15, 205));
         const pw = Math.min(560, w - 32), ph = Math.min(450, h - 40);
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
@@ -393,12 +383,7 @@ export class SelectScreen {
     /** hộp cài đặt: thanh trượt âm lượng nhạc nền và hiệu ứng */
     private showSettings() {
         const w = this.w, h = this.h;
-        const ov = mkNode('Settings', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('Settings', this.root, w, h);
         const pw = Math.min(460, w - 40), ph = 370;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 42, { bold: true, outline: true });
@@ -412,12 +397,7 @@ export class SelectScreen {
     /** chế độ dev: chọn cảnh giới và tầng bắt đầu cho nhân vật đang xem (kể cả chưa mở khoá) */
     private showDevPanel(onStart: (id: string) => void) {
         const w = this.w, h = this.h;
-        const ov = mkNode('Dev', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('Dev', this.root, w, h);
         const P = this.portrait;
         const realms = CHARACTERS[this.charIdx].realms;
         // mỗi cảnh giới một nút, luôn vào ở giai đoạn Sơ Kỳ; xếp lưới 3 cột (màn dọc 2 cột)
@@ -456,12 +436,7 @@ export class SelectScreen {
     /** Tông Môn: dùng vàng nâng chỉ số vĩnh viễn cho mọi nhân vật; mua xong vẽ lại cả bảng */
     private showTongMon() {
         const w = this.w, h = this.h, P = this.portrait;
-        const ov = mkNode('TongMon', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('TongMon', this.root, w, h);
         const lvs = Save.data.tongMon;
         const rowH = Math.max(44, Math.min(P ? 66 : 56, (h - 40 - 206) / TONG_MON.length)); // cửa sổ thấp thì co dòng cho vừa
         const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + TONG_MON.length * rowH + 76;
@@ -511,29 +486,9 @@ export class SelectScreen {
         mkButton(ov, 'Đóng', 90, by, 160, 46, BTN.normal, () => ov.destroy(), P ? 16 : 18);
     }
 
-    /** hộp thông báo cho tính năng chưa làm xong */
-    private showComingSoon(title: string) {
-        const ov = mkNode('ComingSoon', this.root, 0, 0, this.w, this.h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-this.w / 2, -this.h / 2, this.w, this.h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
-        const pw = Math.min(460, this.w - 40), ph = 200;
-        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-        mkLabel(ov, title, 26, PAL.gold, 0, 50, { bold: true, outline: true });
-        mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, 0);
-        mkButton(ov, 'Đóng', 0, -62, 160, 46, BTN.normal, () => ov.destroy(), 18);
-    }
-
     private showResume(run: any, onStart: (id: string) => void) {
         const w = this.w, h = this.h;
-        const ov = mkNode('Resume', this.root, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('Resume', this.root, w, h);
         const pw = Math.min(560, w - 40), ph = 300, P = this.portrait;
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);

@@ -3,7 +3,7 @@ import { Audio } from './Audio';
 
 export const TAU = Math.PI * 2;
 
-export const UI_LAYER = Layers.Enum.UI_2D;
+const UI_LAYER = Layers.Enum.UI_2D;
 export const WHITE = new Color(255, 255, 255, 255);
 
 /** '#rrggbb' hoặc '#rrggbbaa' -> Color */
@@ -100,7 +100,18 @@ export function mkGfx(name: string, parent: Node, x = 0, y = 0): Graphics {
     return n.addComponent(Graphics);
 }
 
-export interface LabelOpts {
+/** lớp phủ toàn màn: nền tối, nuốt chạm để không lọt xuống dưới */
+export function mkOverlay(name: string, parent: Node, w: number, h: number, fill: Color = PAL.dim): Node {
+    const ov = mkNode(name, parent, 0, 0, w, h);
+    const dim = ov.addComponent(Graphics);
+    dim.fillColor = fill;
+    dim.rect(-w / 2, -h / 2, w, h);
+    dim.fill();
+    ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; });
+    return ov;
+}
+
+interface LabelOpts {
     anchorX?: number;
     anchorY?: number; // 1 = mép trên cố định (chữ xuống dòng sẽ mọc xuống dưới thay vì lan cả lên trên)
     width?: number;
@@ -230,7 +241,7 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
 }
 
 /** thanh trượt 0..1: kéo ngón tay hoặc bấm vào vị trí bất kỳ trên thanh */
-export function mkSlider(parent: Node, x: number, y: number, w: number, value: number,
+function mkSlider(parent: Node, x: number, y: number, w: number, value: number,
     onChange: (v: number) => void, opts: { fill?: string; track?: string; knob?: string } = {}): Node {
     const n = mkNode('Slider', parent, x, y, w, 34);
     const g = n.addComponent(Graphics);
@@ -286,6 +297,16 @@ export function mkVolumeRow(parent: Node, y: number, w: number, title: string, v
 }
 
 /** đường cong (cung tròn) dạng polyline, tránh phụ thuộc chiều quay của Graphics.arc */
+/** thanh chỉ số nằm ngang: nền mờ, phần đầy theo frac */
+export function statBar(g: Graphics, w: number, frac: number, color: string) {
+    g.fillColor = rgba(255, 255, 255, 25);
+    g.roundRect(0, -4, w, 8, 4); g.fill();
+    if (frac > 0.005) {
+        g.fillColor = hex(color);
+        g.roundRect(0, -4, Math.max(4, w * frac), 8, 4); g.fill();
+    }
+}
+
 export function arcPath(g: Graphics, cx: number, cy: number, r: number, a0: number, a1: number, steps: number, move = true) {
     for (let i = 0; i <= steps; i++) {
         const a = a0 + (a1 - a0) * i / steps;

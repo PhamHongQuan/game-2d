@@ -6,6 +6,8 @@ import { PHU_REALMS } from '../../data/Realms';
 import type { Enemy, PlayerStats } from '../Types';
 import { FX_ROCK, FX_RUNEBURST } from '../Fx';
 import { Sprites } from '../Sprites';
+import { addBurn, tickBurns, slowEnemy } from '../SkillBase';
+import type { Burn } from '../SkillBase';
 import { Character, HeroStory, StoryPreview, ULT_GOLD, previewBase, previewFoes, CUT_T } from './Character';
 import type { UltPreviewInfo, TierTrack, TierStyle, UltCine } from './Character';
 
@@ -94,7 +96,7 @@ export class PhuTu extends Character {
     readonly realms = PHU_REALMS;
 
     private cast: UltCast | null = null;
-    private burns: { e: Enemy; left: number; tick: number; dmg: number }[] = [];
+    private burns: Burn[] = [];
 
     protected readonly tierStyle: TierStyle = { at: AN_AT, col: AN_COL, edge: hex('#ffd76a'), soft: new Color(255, 230, 170, 255), none: 'Ngũ Hành Ấn', saveKey: 'phuAn', pips: AN_PIPS, sfx: 'phu_an' };
     protected readonly cineSfx = '';
@@ -137,34 +139,7 @@ export class PhuTu extends Character {
     private updateBurns(dt: number) {
         const G = this.g;
         if (!G || G.dying) return;
-        const arr = this.burns;
-        for (let i = arr.length - 1; i >= 0; i--) {
-            const b = arr[i];
-            if (!b.e.alive || b.left <= 0) { arr.splice(i, 1); continue; }
-            b.left -= dt;
-            b.tick -= dt;
-            if (b.tick > 0) continue;
-            b.tick = 0.5;
-            G.damageEnemy(b.e, b.dmg);
-            G.fx.particle(b.e.x + (Math.random() - 0.5) * 14, b.e.y + 4, 0, 26, 0.24, 2, HOA, 2);
-        }
-    }
-
-    private addBurn(e: Enemy, dmg: number, dur: number) {
-        for (const b of this.burns) {
-            if (b.e !== e) continue;
-            b.left = Math.max(b.left, dur);
-            b.dmg = Math.max(b.dmg, dmg);
-            b.tick = Math.min(b.tick, 0.2);
-            return;
-        }
-        this.burns.push({ e, left: dur, tick: 0.2, dmg });
-    }
-
-    private applySlow(e: Enemy, mul: number, dur: number) {
-        if (e.slowT > 0 && e.slowMul <= mul) return;
-        e.slowMul = mul;
-        e.slowT = Math.max(e.slowT, dur);
+        tickBurns(this.burns, dt, G, HOA);
     }
 
     // =====================================================================
@@ -203,7 +178,6 @@ export class PhuTu extends Character {
     // Tuyệt Kỹ: Ngũ Hành Thiên Phù Trận
     // =====================================================================
     protected beginUlt() {
-        const G = this.g;
         this.cast = { ...this.openCine('NGŨ HÀNH THIÊN PHÙ TRẬN', 26, 48, 'Tuyệt kỹ của Phù Tu · Tầng ' + this.tier, THUY), pulses: 0, final: false, ghost: null, ct: 0 };
         this.cutIn(this.cast, CUT_EDGE, 'phu_ult_cutin');
     }
@@ -293,9 +267,9 @@ export class PhuTu extends Character {
             const a = Math.atan2(e.y - G.py, e.x - G.px);
             const kb = i === 0 ? 260 : i === 4 ? 420 : 120;
             G.damageEnemy(e, base * power * (e.boss ? 0.35 : 1), Math.cos(a) * kb, Math.sin(a) * kb);
-            if (i === 2) this.applySlow(e, e.boss ? 0.6 : 0, 1.2);
-            else if (i === 3) this.addBurn(e, base * 0.25 * power, 4);
-            else if (i === 4) this.applySlow(e, 0.6, 0.8);
+            if (i === 2) slowEnemy(e, e.boss ? 0.6 : 0, 1.2);
+            else if (i === 3) addBurn(this.burns, e, base * 0.25 * power, 4);
+            else if (i === 4) slowEnemy(e, 0.6, 0.8);
             if (tier >= 3) G.fx.bolt([e.x + (Math.random() - 0.5) * 80, e.y + 300, e.x, e.y], col, 0.22, 2);
         }
         G.fx.ring(G.px, G.py, 20, R, col, 0.55, 5 + tier * 0.7, true);

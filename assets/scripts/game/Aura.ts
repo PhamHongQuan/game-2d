@@ -6,7 +6,6 @@ import { Sprites } from './Sprites';
 
 interface Mote { x: number; y: number; vy: number; vx: number; life: number; max: number; size: number; alt: boolean; flame: boolean; }
 interface Ripple { t: number; }
-interface Petal { x: number; y: number; vx: number; vy: number; rot: number; spin: number; life: number; max: number; }
 interface Bolt { pts: number[]; life: number; max: number; big: boolean; }
 
 const FOOT = -20; // cao độ mặt đất dưới chân (so với tâm nhân vật)
@@ -55,8 +54,6 @@ export class Aura {
     private flashT = 0;
     private ripples: Ripple[] = [];
     private rippleT = 0;
-    private petals: Petal[] = [];
-    private petalT = 0;
     private trail: number[] = []; // vệt kim đan: [x, y, ...] theo thời gian
     /** sprite aura theo khoá (một hình dùng nhiều lần thì nhiều khoá); khoá không dùng trong khung này thì ẩn */
     private sprs: { [key: string]: Sprite } = {};
@@ -230,9 +227,7 @@ export class Aura {
 
         // ---- lớp trước nhân vật ----
         if (realm === 4 && !this.hasWreathArt()) this.flameWreath(fg, t, realm, c1, c2, false); // có hình riêng thì flameSprites/wreathSprites đã vẽ cả nửa trước
-        // cảnh 7 của Kiếm Tu giờ là ngự kiếm, không còn toà sen để rơi cánh
-        this.petals.length = 0;
-        if (realm === 8) this.storm(fg, dt, t, c1, c2);
+        if (realm === 8) this.storm(fg, dt, c1, c2);
         else { this.bolts.length = 0; this.flashT = 0; }
         // ẩn sprite aura không dùng trong khung này (vd. vừa lên cảnh giới mới)
         for (const k in this.sprs) {
@@ -676,31 +671,6 @@ export class Aura {
         s.color = this.tmp.set(255, 255, 255, 155 + 25 * Math.sin(t * 1.6));
     }
 
-    private updatePetals(fg: Graphics, dt: number, c2: Color) {
-        this.petalT -= dt;
-        if (this.petalT <= 0) {
-            this.petalT = 0.18;
-            const life = 1.6 + Math.random() * 0.8;
-            const top = this.compact ? 50 : 80;
-            this.petals.push({ x: (Math.random() - 0.5) * 120, y: top + Math.random() * 30, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 20, rot: Math.random() * TAU, spin: (Math.random() - 0.5) * 4, life, max: life });
-        }
-        for (let i = this.petals.length - 1; i >= 0; i--) {
-            const p = this.petals[i];
-            p.life -= dt;
-            if (p.life <= 0) { this.petals.splice(i, 1); continue; }
-            p.x += (p.vx + Math.sin(p.life * 3) * 15) * dt;
-            p.y += p.vy * dt;
-            p.rot += p.spin * dt;
-            const k = p.life / p.max;
-            const ux = Math.cos(p.rot) * 4, uy = Math.sin(p.rot) * 4;
-            fg.fillColor = this.c(c2, 220 * Math.min(1, k * 2));
-            fg.moveTo(p.x - ux, p.y - uy);
-            fg.quadraticCurveTo(p.x - uy * 0.6, p.y + ux * 0.6, p.x + ux, p.y + uy);
-            fg.quadraticCurveTo(p.x + uy * 0.6, p.y - ux * 0.6, p.x - ux, p.y - uy);
-            fg.fill();
-        }
-    }
-
     /** lôi trận Độ Kiếp: trận văn tím xoay dưới chân, hai vòng đứt nét ngược chiều, sóng kiếp quang lan ra theo nhịp */
     private kiepGround(g: Graphics, t: number) {
         // có hình lôi trận riêng thì dùng nguyên màu; chưa có thì mượn trận văn Trúc Cơ nhuộm tím
@@ -720,7 +690,7 @@ export class Aura {
     }
 
     /** thiên lôi dồn dập giáng thẳng xuống người, lôi điện quấn thân dày đặc */
-    private storm(fg: Graphics, dt: number, t: number, c1: Color, c2: Color) {
+    private storm(fg: Graphics, dt: number, c1: Color, c2: Color) {
         // sét Độ Kiếp dùng tông tím-trắng, khác sét vàng-xanh của Thiên Lôi Kiếm Quyết
         c1 = KIEP_HOT; c2 = KIEP_COL;
         const sky = this.compact ? 90 : 130; // sét đánh từ trên cao xuống
@@ -782,7 +752,6 @@ export class Aura {
         this.motes.length = 0;
         this.bolts.length = 0;
         this.ripples.length = 0;
-        this.petals.length = 0;
         this.trail.length = 0;
         this.g.clear();
         this.fg.clear();

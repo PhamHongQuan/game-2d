@@ -36,7 +36,7 @@ interface SprFx {
     fadeIn: number; fadeOut: number; loop: boolean; fps: number; fi: number; dim: number;
 }
 
-export interface FxEffect {
+interface FxEffect {
     t: number;
     life: number;
     dim?: number;

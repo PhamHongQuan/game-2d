@@ -9,19 +9,19 @@ const AUTH_KEY = 'tutien_auth_v1';
 const SYNC_KEY = 'tutien_sync_v1';
 const RUN_ID_KEY = 'tutien_runid_v1';
 
-export interface NetUser { id: number; name: string }
-export interface BoardRow { rank: number; name: string; charId: string; time: number; level: number; realmName: string; kills: number }
+interface NetUser { id: number; name: string }
+interface BoardRow { rank: number; name: string; charId: string; time: number; level: number; realmName: string; kills: number }
 export interface Board { board: string; week: number | null; rows: BoardRow[]; mine: { rank: number; time: number } | null }
-export interface CloudSave { data: SaveData | null; version: number; updatedAt: string | null }
-export interface Res<T> { ok: boolean; status: number; data: T | null; error: string }
+interface CloudSave { data: SaveData | null; version: number; updatedAt: string | null }
+interface Res<T> { ok: boolean; status: number; data: T | null; error: string }
 /** bản save trên server khác bản trên máy: người chơi chọn giữ bên nào */
 export interface Conflict { server: CloudSave }
 /** load: dữ liệu trên máy vừa bị thay bằng bản từ máy chủ, giao diện nên dựng lại */
 type NetEvent = 'auth' | 'save' | 'load' | 'conflict' | 'online' | 'record' | 'chat' | 'who';
 
 /** một dòng chat; sys là dòng báo của hệ thống như bị cấm chat, gửi quá nhanh */
-export interface ChatLine { name: string; text: string; at: number; sys?: boolean }
-export interface WhoRow { name: string; char: string; realm: number; playing: boolean }
+interface ChatLine { name: string; text: string; at: number; sys?: boolean }
+interface WhoRow { name: string; char: string; realm: number; playing: boolean }
 
 interface WsMsg {
     t?: string; online?: number; n?: number; name?: string; time?: number; rank?: number; board?: string;

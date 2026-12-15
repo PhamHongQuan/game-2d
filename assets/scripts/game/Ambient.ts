@@ -5,9 +5,9 @@ import { Sprites } from './Sprites';
 interface Mote { sp: Sprite; x: number; y: number; vy: number; ph: number; rate: number; }
 
 /** dưới ngưỡng này (tỉ lệ máu) thì rìa màn hình bắt đầu ửng đỏ — mức thường gặp ở các game hành động (~30–35%) */
-export const LOW_HP_START = 0.35;
+const LOW_HP_START = 0.35;
 /** dưới ngưỡng này viền đỏ đập theo nhịp tim */
-export const LOW_HP_PULSE = 0.2;
+const LOW_HP_PULSE = 0.2;
 
 /**
  * Lớp phủ màn hình (nằm trên thế giới, dưới HUD): viền tối mờ quanh màn hình để mắt tập trung vào giữa,

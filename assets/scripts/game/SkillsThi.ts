@@ -149,7 +149,7 @@ function raiseFx(g: GameApi, x: number, y: number, size: number) {
 }
 
 /** thi binh: quái Thi Tu dựng lại. Cùng dạng với tượng La Hán để Game cho quái cắn nó */
-export interface ThiBody extends PhatDecoy {
+interface ThiBody extends PhatDecoy {
     maxHp: number;
     r: number;
     bite: number;
@@ -240,7 +240,7 @@ export function thiMark(e: Enemy, g: GameApi, dur: number) {
     e.hitT[MARK] = g.time + dur;
 }
 
-export function thiMarked(e: Enemy, g: GameApi): boolean {
+function thiMarked(e: Enemy, g: GameApi): boolean {
     return e.hitT[MARK] > g.time;
 }
 
@@ -266,7 +266,7 @@ function countCapped(): number {
     return n;
 }
 
-export interface RaiseOpts { gold?: boolean; temp?: number; decoy?: number; tint?: Color; /** nạp ván: máu đúng số này, không hiệu ứng, không tính điểm */ hp?: number; }
+interface RaiseOpts { gold?: boolean; temp?: number; decoy?: number; tint?: Color; /** nạp ván: máu đúng số này, không hiệu ứng, không tính điểm */ hp?: number; }
 
 export function thiRaise(g: GameApi, x: number, y: number, frame: string, baseHp: number, size: number, o: RaiseOpts = {}): ThiBody {
     const special = !!(o.gold || o.temp || o.decoy || o.hp);
@@ -322,7 +322,7 @@ export function thiRaise(g: GameApi, x: number, y: number, frame: string, baseHp
 }
 
 /** một thi binh trong bản lưu ván */
-export interface ThiSaved { f: string; x: number; y: number; hp: number; mh: number; s: number; t: number; k: number; b: number; l: number; bt: number; r: number; }
+interface ThiSaved { f: string; x: number; y: number; hp: number; mh: number; s: number; t: number; k: number; b: number; l: number; bt: number; r: number; }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -358,7 +358,7 @@ export function thiLoad(g: GameApi, list: unknown) {
 }
 
 /** chạy thi binh một lần mỗi khung: đi theo, cắn, rã dần */
-export function thiTick(g: GameApi, dt: number) {
+function thiTick(g: GameApi, dt: number) {
     if (THI.tickAt === g.time) return;
     THI.tickAt = g.time;
     for (let i = corpses.length - 1; i >= 0; i--) if (corpses[i].t < g.time) corpses.splice(i, 1);

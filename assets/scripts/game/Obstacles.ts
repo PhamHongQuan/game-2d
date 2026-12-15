@@ -155,11 +155,4 @@ export class Obstacles {
         this.rx = tx;
         this.ry = ty;
     }
-
-    /** điểm (x, y) có nằm trong vật cản không */
-    blocked(x: number, y: number, r = 0): boolean {
-        const ox = x, oy = y;
-        this.resolve(x, y, r);
-        return this.rx !== ox || this.ry !== oy;
-    }
 }

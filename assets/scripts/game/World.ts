@@ -13,7 +13,7 @@ import { ATLAS_FRAMES, ATLAS_DOUBLE } from '../data/AtlasData';
  * Chỗ xuất phát luôn là Thanh Lâm, không có nước.
  */
 
-export const TILE = 64;
+const TILE = 64;
 export const BIOME_FOREST = 0, BIOME_DESERT = 1, BIOME_ROCKY = 2, BIOME_SNOW = 3;
 export const BIOME_NAMES = ['Thanh Lâm', 'Sa Mạc', 'Thạch Sơn', 'Tuyết Sơn'];
 
@@ -36,7 +36,7 @@ export function hash2(x: number, y: number): number {
 }
 
 /** nhiễu giá trị mượt (0..1) */
-export function vnoise(x: number, y: number): number {
+function vnoise(x: number, y: number): number {
     const x0 = Math.floor(x), y0 = Math.floor(y);
     const fx = x - x0, fy = y - y0;
     const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
@@ -44,7 +44,7 @@ export function vnoise(x: number, y: number): number {
     return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
 }
 
-export function smooth(e0: number, e1: number, v: number): number {
+function smooth(e0: number, e1: number, v: number): number {
     const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
     return t * t * (3 - 2 * t);
 }
@@ -108,7 +108,7 @@ function raw(ix: number, iy: number): boolean {
  * Nước sau khi làm sạch: ô chỉ là nước nếu thuộc ít nhất một khối 2x2 toàn nước
  * (bỏ dải nước mảnh 1 ô / nối chéo — không có ô ghép bờ phù hợp).
  */
-export function isWater(ix: number, iy: number): boolean {
+function isWater(ix: number, iy: number): boolean {
     const k = wkey(ix, iy);
     let v = waterCache.get(k);
     if (v === undefined) {
@@ -125,7 +125,7 @@ export function isWater(ix: number, iy: number): boolean {
 }
 
 /** loại nước theo biome: wg bờ cỏ, ws bờ cát, wi hồ băng */
-export function waterKind(ix: number, iy: number): string {
+function waterKind(ix: number, iy: number): string {
     const b = biomeAt(ix, iy);
     return b === BIOME_DESERT ? 'ws' : b === BIOME_SNOW ? 'wi' : 'wg';
 }
@@ -202,7 +202,7 @@ const DECOR_ROCKY = ['decor_grock', 'decor_grock', 'decor_grock_m', 'decor_grock
     'decor_pebble_g', 'decor_column', 'decor_pebble_g'];
 const DECOR_SNOW = ['decor_snowpine', 'decor_snowpine', 'decor_snowpine2', 'decor_snowtree', 'decor_snowrock', 'decor_grock_s'];
 
-export const LANDMARK_CELL = 1100;
+const LANDMARK_CELL = 1100;
 // [sprite, dx, dy, kích thước]; dy là chân vật
 const LANDMARKS: [string, number, number, number][][] = [
     // sơn môn: cổng torii, hai tượng canh, cờ phướn
@@ -216,7 +216,7 @@ const LANDMARKS: [string, number, number, number][][] = [
      ['poi_sbuddha', 0, 20, 150], ['poi_buddha', -170, -70, 120], ['poi_buddha', 170, -70, 120]],
 ];
 
-export function landmarkAt(gx: number, gy: number): { x: number; y: number; type: number } | null {
+function landmarkAt(gx: number, gy: number): { x: number; y: number; type: number } | null {
     if (gx === 0 && gy === 0) return null; // chỗ xuất phát để trống
     const h = hash2(gx * 31 + 7, gy * 17 - 3);
     if (h > 0.55) return null;
@@ -228,10 +228,10 @@ export function landmarkAt(gx: number, gy: number): { x: number; y: number; type
     };
 }
 
-export interface DecorPlace { kind: string; x: number; y: number; size: number; }
+interface DecorPlace { kind: string; x: number; y: number; size: number; }
 
 /** ô có di tích thì để trống cây cối / nước quanh đó */
-export function nearLandmark(x: number, y: number, r = 300): boolean {
+function nearLandmark(x: number, y: number, r = 300): boolean {
     const lm = landmarkAt(Math.floor(x / LANDMARK_CELL), Math.floor(y / LANDMARK_CELL));
     if (!lm) return false;
     const dx = x - lm.x, dy = y - lm.y;

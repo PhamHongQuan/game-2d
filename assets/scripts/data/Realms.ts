@@ -115,8 +115,3 @@ export function xpForLevel(lv: number): number {
     const bottleneck = lv % LEVELS_PER_REALM === 0 ? 1.8 : 1;
     return Math.floor(base * bottleneck);
 }
-
-/** cấp hiện tại có đang ở bình cảnh (sắp đột phá) không */
-export function isBottleneck(lv: number, realms: Realm[] = REALMS): boolean {
-    return lv % LEVELS_PER_REALM === 0 && realmOfLevel(lv, realms) < realms.length - 1;
-}

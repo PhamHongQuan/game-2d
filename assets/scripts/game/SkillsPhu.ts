@@ -4,7 +4,8 @@ import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import type { GameApi, Enemy } from './Types';
 import { FLAT } from './Fx';
-import { TAU, SPARK, ROCK, RUNEBURST, SHIELD, RUNES, HOA_PHU_FX, BANG_PHU_FX, THO_PHU_FX, DOC_PHU_FX, THAI_HU_FX, BAO_PHU_FX, NO_LUA, NO_LUA_LON, NO_BANG, NO_VANG, PHEP_BANG, PHEP_THANH, PHEP_TIM, GAI_DA, KIM_QUANG, NO_SAO, PHU_LA, slowEnemy, addPhuMark, phuMarks, clearPhuMarks, phuThrow, bossFirst, bossOrDensest, nextTarget, Skill } from './SkillBase';
+import { TAU, SPARK, ROCK, RUNEBURST, SHIELD, RUNES, HOA_PHU_FX, BANG_PHU_FX, THO_PHU_FX, DOC_PHU_FX, THAI_HU_FX, BAO_PHU_FX, NO_LUA, NO_LUA_LON, NO_BANG, NO_VANG, PHEP_BANG, PHEP_THANH, PHEP_TIM, GAI_DA, KIM_QUANG, NO_SAO, PHU_LA, slowEnemy, addBurn, tickBurns, addPhuMark, phuMarks, clearPhuMarks, phuThrow, bossFirst, bossOrDensest, nextTarget, Skill } from './SkillBase';
+import type { Burn } from './SkillBase';
 
 // ======================= PHÙ TU =======================
 
@@ -12,10 +13,10 @@ import { TAU, SPARK, ROCK, RUNEBURST, SHIELD, RUNES, HOA_PHU_FX, BANG_PHU_FX, TH
 export class HoaPhu extends Skill {
     private col = hex('#ff8a4a');
     private core = hex('#ffd06a');
-    private burns: { e: Enemy; left: number; tick: number; dmg: number }[] = [];
+    private burns: Burn[] = [];
 
     update(dt: number, g: GameApi) {
-        this.tickBurns(dt, g);
+        tickBurns(this.burns, dt, g, this.col);
         this.timer -= dt;
         if (this.timer > 0) return;
         const lv = this.level;
@@ -33,7 +34,7 @@ export class HoaPhu extends Skill {
             phuThrow(g, g.px, g.py + 8, tx, ty, this.col, 0.14 + i * 0.04, () => {
                 for (const en of g.enemiesInRadius(tx, ty, R)) {
                     g.damageEnemy(en, dmg, (en.x - tx) * 2, (en.y - ty) * 2);
-                    this.addBurn(en, burnDmg, burnDur);
+                    addBurn(this.burns, en, burnDmg, burnDur);
                     addPhuMark(en, g, 1, 6);
                 }
                 // hình riêng giữ màu gốc, nhuộm thêm sẽ đục
@@ -63,31 +64,6 @@ export class HoaPhu extends Skill {
             return da - db;
         });
         return list.slice(0, n);
-    }
-
-    private tickBurns(dt: number, g: GameApi) {
-        const arr = this.burns;
-        for (let i = arr.length - 1; i >= 0; i--) {
-            const b = arr[i];
-            if (!b.e.alive || b.left <= 0) { arr.splice(i, 1); continue; }
-            b.left -= dt;
-            b.tick -= dt;
-            if (b.tick > 0) continue;
-            b.tick = 0.5;
-            g.damageEnemy(b.e, b.dmg);
-            g.fx.particle(b.e.x + (Math.random() - 0.5) * 14, b.e.y + 4, 0, 26, 0.24, 2, this.col, 2);
-        }
-    }
-
-    private addBurn(e: Enemy, dmg: number, dur: number) {
-        for (const b of this.burns) {
-            if (b.e !== e) continue;
-            b.left = Math.max(b.left, dur);
-            b.dmg = Math.max(b.dmg, dmg);
-            b.tick = Math.min(b.tick, 0.2);
-            return;
-        }
-        this.burns.push({ e, left: dur, tick: 0.2, dmg });
     }
 
     destroy() { this.burns.length = 0; }
@@ -353,7 +329,7 @@ export class DocPhu extends Skill {
             for (let i = 0; i < 3; i++) this.seed(g, t.x, t.y + 10, t, 0.18 + i * 0.05, (i - 1) * 26);
             g.fx.add(0.3, () => { }, () => {
                 if (!t.alive) return;
-                this.poison(g, t, 6 + 0.5 * lv, 6 + 2.2 * (lv - 1), true);
+                this.poison(t, 6 + 0.5 * lv, 6 + 2.2 * (lv - 1), true);
                 addPhuMark(t, g, 1, 6);
             });
         });
@@ -377,7 +353,7 @@ export class DocPhu extends Skill {
         }, () => { if (e.alive) g.fx.spr(SPARK, e.x, e.y + e.radius * 0.3, 22, 0.15, { tint: this.core }); });
     }
 
-    private poison(g: GameApi, e: Enemy, dur: number, dmg: number, spread: boolean) {
+    private poison(e: Enemy, dur: number, dmg: number, spread: boolean) {
         for (const p of this.poisons) {
             if (p.e !== e) continue;
             p.left = Math.max(p.left, dur);
@@ -452,7 +428,7 @@ export class DocPhu extends Skill {
                     // hạt giống nảy từ xác sang từng con kế bên
                     for (const o of near) {
                         this.seed(g, p.e.x, p.e.y + 8, o, 0.3, 0);
-                        this.poison(g, o, Math.max(1.5, p.left * 0.6), Math.max(1, Math.round(p.dmg * 0.6)), false);
+                        this.poison(o, Math.max(1.5, p.left * 0.6), Math.max(1, Math.round(p.dmg * 0.6)), false);
                         addPhuMark(o, g, 1, 6);
                     }
                     g.fx.burst(p.e.x, p.e.y + 8, this.col, 8, 120, 2.5, 0.4);

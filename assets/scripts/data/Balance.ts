@@ -50,7 +50,7 @@ export const BALANCE = {
 };
 
 /** Tông Môn: tu luyện vĩnh viễn bằng vàng, dùng chung mọi nhân vật */
-export interface TongMonDef {
+interface TongMonDef {
     id: string;
     name: string;
     icon: string;
@@ -59,7 +59,7 @@ export interface TongMonDef {
     cost: number; // giá cấp đầu; cấp sau nhân TONG_MON_GROW
     apply?: (s: PlayerStats, lv: number) => void;
 }
-export const TONG_MON_GROW = 1.5;
+const TONG_MON_GROW = 1.5;
 export const TU_TAI_PCT = 0.05; // Tụ Tài: +5% vàng cuối ván mỗi cấp
 export const TONG_MON: TongMonDef[] = [
     { id: 'luyen_the', name: 'Luyện Thể', icon: 'icon_phap_tuong', desc: '+4% sinh lực tối đa', max: 10, cost: 60, apply: (s, lv) => { s.maxHp *= 1 + 0.04 * lv; } },

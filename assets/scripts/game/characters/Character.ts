@@ -56,7 +56,7 @@ export interface CharHost extends GameApi {
 export interface UltPreviewInfo { def: SkillDef; /** giây một vòng diễn lặp, tính cả quãng nghỉ */ loop: number; }
 
 /** một tầng của hệ tiến hoá riêng, vd. Kiếm Đạo tầng 3: Kiếm Thế */
-export interface TierInfo { name: string; desc: string; }
+interface TierInfo { name: string; desc: string; }
 /**
  * Hệ tầng riêng của nhân vật: Kiếm Đạo, Ma Đạo, Ngũ Hành Ấn…
  * Khác với cảnh giới; dùng cho tab thứ ba của Luyện Công Trường.
@@ -88,7 +88,7 @@ export interface TierStyle {
 
 /** phần chung của mọi cảnh Tuyệt Kỹ: lớp tối dưới HUD và hai dòng chữ tên chiêu */
 /** màn chen hình đầu Tuyệt Kỹ: dải chéo lướt ngang màn hình, tranh nhân vật cỡ lớn trượt vào */
-export interface UltCutIn {
+interface UltCutIn {
     node: Node; g: Graphics; art: Node; spr: Sprite | null; bh: number;
     /** tên chiêu nằm trên dải: từng chữ đập xuống lần lượt, lúc dải khép thì bay lên chỗ tiêu đề */
     name: Node; words: { node: Node; at: number; done: boolean }[]; sub: Label; fs: number; fit: number; slamT: number; nameW: number;

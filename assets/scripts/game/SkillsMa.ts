@@ -262,12 +262,10 @@ export class HuyetNoAn extends Skill {
             Audio.play('ma_no_an', 0.5);
         }
         // kiểm tra nổ: quái mang dấu chết -> nổ dây chuyền
-        const dmg = 18.7 + 6.8 * (lv - 1);
-        const blastR = (55 + 5 * lv) * g.stats.areaMult;
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
             if (m.t < g.time || !m.e.alive) {
-                if (!m.e.alive) this.explode(g, m.e.x, m.e.y, dmg, blastR);
+                if (!m.e.alive) this.explode(g, m.e.x, m.e.y);
                 m.node.destroy();
                 this.marks.splice(i, 1);
             } else {
@@ -286,12 +284,9 @@ export class HuyetNoAn extends Skill {
 
     /** Luyện Công Trường: tượng đá không chết thật nên cho dấu nổ ngay khi hết nhịp chờ */
     previewKill(g: GameApi) {
-        const lv = this.level;
-        const dmg = 18.7 + 6.8 * (lv - 1);
-        const blastR = (55 + 5 * lv) * g.stats.areaMult;
         for (let i = this.marks.length - 1; i >= 0; i--) {
             const m = this.marks[i];
-            this.explode(g, m.e.x, m.e.y, dmg, blastR);
+            this.explode(g, m.e.x, m.e.y);
             m.node.destroy();
             this.marks.splice(i, 1);
         }
@@ -306,7 +301,10 @@ export class HuyetNoAn extends Skill {
         this.marks.push({ e, t: until, node, sp, age: 0 });
     }
 
-    private explode(g: GameApi, x: number, y: number, dmg: number, blastR: number) {
+    private explode(g: GameApi, x: number, y: number) {
+        const lv = this.level;
+        const dmg = 18.7 + 6.8 * (lv - 1);
+        const blastR = (55 + 5 * lv) * g.stats.areaMult;
         for (const e of g.enemiesInRadius(x, y, blastR)) g.damageEnemy(e, dmg);
         const hasBurst = maSkillFx(g, 'skill_huyet_bao', null, x, y, Math.round(blastR * 2), 0.3);
         g.fx.ring(x, y, 6, blastR, MA_BLOOD, 0.4, 4, true);

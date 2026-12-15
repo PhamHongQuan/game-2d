@@ -1,4 +1,4 @@
-import { Graphics, Node, Sprite, Color, UITransform } from 'cc';
+import { Graphics, Node, Sprite, Color } from 'cc';
 import { mkNode } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import { Sprites } from './Sprites';
@@ -116,7 +116,7 @@ export class Breakthrough {
         if (phase === 1) {
             // Phase 1 (0-0.3): Xuất hiện, phát sáng
             const pk = k / 0.3; // 0-1
-            this.updatePhase1(pk, col1, col2);
+            this.updatePhase1(pk, col1);
         } else if (phase === 2) {
             // Phase 2 (0.3-0.7): Phóng to, xoay, hạt bốc lên
             const pk = (k - 0.3) / 0.4; // 0-1
@@ -148,7 +148,7 @@ export class Breakthrough {
         }
     }
 
-    private updatePhase1(k: number, col1: Color, col2: Color): void {
+    private updatePhase1(k: number, col1: Color): void {
         // k: 0-1 (Phase 1)
         // Nhân vật phát sáng, hình ảnh xuất hiện từ từ
 

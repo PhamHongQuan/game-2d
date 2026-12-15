@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -336,13 +336,7 @@ export class CodexScreen {
         const lw = P ? 64 : 82;
         mkLabel(this.detailWrap, s.label, P ? 10 : 12, PAL.textDim, x, y, { anchorX: 0 });
         const bw = Math.max(20, w - lw);
-        const g = mkGfx('Stat', this.detailWrap, x + lw, y);
-        g.fillColor = rgba(255, 255, 255, 25);
-        g.roundRect(0, -4, bw, 8, 4); g.fill();
-        if (s.frac > 0.005) {
-            g.fillColor = hex(s.color);
-            g.roundRect(0, -4, Math.max(4, bw * s.frac), 8, 4); g.fill();
-        }
+        statBar(mkGfx('Stat', this.detailWrap, x + lw, y), bw, s.frac, s.color);
     }
 
     update(_dt: number) { }

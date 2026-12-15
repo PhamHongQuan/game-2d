@@ -61,7 +61,7 @@ export function isDinh(g: GameApi, e: Enemy): boolean {
 }
 
 /** quái thường đứng im, không cắn được; Yêu Vương dùng phatChan */
-export function phatDinh(g: GameApi, e: Enemy, dur: number) {
+function phatDinh(g: GameApi, e: Enemy, dur: number) {
     const was = isDinh(g, e);
     e.slowMul = 0;
     e.slowT = Math.max(e.slowT, dur);
@@ -74,7 +74,7 @@ export function phatDinh(g: GameApi, e: Enemy, dur: number) {
 }
 
 /** Yêu Vương, Tâm Ma: đủ 4 Chấn thì bị Trấn 1,5 giây, đứng im, hoãn chiêu, nhận thêm sát thương; sau đó miễn Chấn 12 giây */
-export function phatChan(g: GameApi, e: Enemy) {
+function phatChan(g: GameApi, e: Enemy) {
     if (e.hitT['_chanCd'] > g.time) return;
     const n = (e.hitT['_chan'] || 0) + 1;
     if (n < 4) {
@@ -136,7 +136,7 @@ export function phatRing(g: GameApi) {
     Audio.play('phat_chuong', 0.7);
 }
 
-export function phatTick(g: GameApi) {
+function phatTick(g: GameApi) {
     if (PHAT.am < PHAT.need) return;
     PHAT.am -= PHAT.need;
     phatRing(g);

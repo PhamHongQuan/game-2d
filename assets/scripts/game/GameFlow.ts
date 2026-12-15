@@ -1,12 +1,12 @@
 import { Node, Graphics, Color, EventTouch, EventKeyboard, KeyCode, input, Input, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN } from '../core/UI';
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
 import { Net } from '../core/Net';
 import { onRun as dailyRun } from '../data/Daily';
 import { STAGES, stageOfLevel, realmPower } from '../data/Realms';
 import { REALM_BOSSES, realmBossIndex } from '../data/Enemies';
-import { BALANCE, TU_TAI_PCT, TONG_MON } from '../data/Balance';
+import { BALANCE, TU_TAI_PCT } from '../data/Balance';
 import { CodexScreen } from '../ui/CodexScreen';
 import { getSkillDef } from './Skills';
 import { RUNEBURST, ASCEND_GOLD, RESUME_DELAY } from './GameShared';
@@ -30,7 +30,6 @@ declare module './Game' {
         closeCodex(): void;
         finish(kind: 'dead' | 'quit' | 'ascend'): void;
         showDmgStats(parent: Node): void;
-        showStatsPanel(parent: Node): void;
         updateResume(dt: number): void;
     }
 }
@@ -41,12 +40,7 @@ export const FlowMethods = {
     openLifeOffer(this: Game): void {
         this.state = 'offer';
         const w = this.w, h = this.h, P = this.portrait, price = BALANCE.lifePrice, gold = Save.data.gold;
-        const ov = mkNode('LifeOffer', this.overlay, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('LifeOffer', this.overlay, w, h);
         const pw = Math.min(520, w - 40), ph = P ? 330 : 320, bw = Math.min(210, (pw - 60) / 2);
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.soft, 3);
         this.drawLifeIcon(mkGfx('LifeIcon', ov, 0, ph / 2 - 46));
@@ -213,12 +207,7 @@ export const FlowMethods = {
     /** cài đặt trong lúc tạm dừng: thanh trượt âm lượng nhạc nền và hiệu ứng */
     showPauseSettings(this: Game, ov: Node): void {
         const w = this.w, h = this.h;
-        const st = mkNode('PauseSettings', ov, 0, 0, w, h);
-        const dim = st.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const st = mkOverlay('PauseSettings', ov, w, h);
         const pw = Math.min(460, w - 40), ph = 300;
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(st, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 44, { bold: true, outline: true });
@@ -231,12 +220,7 @@ export const FlowMethods = {
     /** hỏi lại trước khi kết thúc ván từ màn tạm nghỉ */
     showQuitConfirm(this: Game, ov: Node): void {
         const w = this.w, h = this.h, P = this.portrait;
-        const st = mkNode('QuitConfirm', ov, 0, 0, w, h);
-        const dim = st.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        st.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const st = mkOverlay('QuitConfirm', ov, w, h);
         const pw = Math.min(480, w - 40), ph = 270, bw = Math.min(190, (pw - 60) / 2);
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.soft, 3);
         mkLabel(st, 'KẾT THÚC VÁN NÀY?', P ? 24 : 30, PAL.soft, 0, ph / 2 - 44, { bold: true, outline: true });
@@ -411,12 +395,7 @@ export const FlowMethods = {
     /** bảng sát thương theo từng nguồn trong ván, mở từ màn kết quả */
     showDmgStats(this: Game, parent: Node): void {
         const w = this.w, h = this.h, P = this.portrait;
-        const ov = mkNode('DmgStats', parent, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = rgba(5, 8, 15, 215);
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
+        const ov = mkOverlay('DmgStats', parent, w, h, rgba(5, 8, 15, 215));
         let total = 0;
         const rows: { name: string; col: Color; v: number }[] = [];
         for (const src in this.dmgBy) {
@@ -469,73 +448,7 @@ export const FlowMethods = {
         const sc = 1 + 0.15 * (1 - k);
         l.node.setScale(sc, sc, 1);
     },
-
-    /** bảng chỉ số trong lúc tạm nghỉ: giá trị hiện tại, chênh lệch so với chỉ số gốc của nhân vật, các nguồn đang tăng */
-    showStatsPanel(this: Game, parent: Node): void {
-        const w = this.w, h = this.h, P = this.portrait;
-        const ov = mkNode('StatsPanel', parent, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
-        dim.fillColor = PAL.dim;
-        dim.rect(-w / 2, -h / 2, w, h);
-        dim.fill();
-        ov.on(Node.EventType.TOUCH_END, (e: EventTouch) => { e.propagationStopped = true; }, this);
-        const s = this.stats, b = this.char.base;
-        const dmg = s.dmgMult * this.char.damageMult(), guard = 1 - this.char.hurtMult();
-        const pct = (v: number) => Math.round(v * 100) + '%';
-        // [tên, giá trị, chênh lệch so với gốc, chênh lệch đó tốt hay xấu]
-        const rows: [string, string, string, number][] = [
-            ['Sinh lực', Math.ceil(this.hp) + ' / ' + Math.round(s.maxHp), signed(s.maxHp - b.maxHp, '', 0), s.maxHp - b.maxHp],
-            ['Sát thương', pct(dmg), signed((dmg / b.dmgMult - 1) * 100, '%'), dmg - b.dmgMult],
-            ['Giáp', '' + s.armor, signed(s.armor - b.armor, ''), s.armor - b.armor],
-            ['Giảm sát thương nhận', pct(guard), signed(guard * 100, '%'), guard],
-            ['Bạo kích', pct(s.crit), signed((s.crit - b.crit) * 100, '%'), s.crit - b.crit],
-            ['Thời gian hồi chiêu', pct(s.cdMult), signed((s.cdMult / b.cdMult - 1) * 100, '%'), b.cdMult - s.cdMult],
-            ['Phạm vi chiêu', pct(s.areaMult), signed((s.areaMult / b.areaMult - 1) * 100, '%'), s.areaMult - b.areaMult],
-            ['Số đạn thêm', '' + s.projBonus, signed(s.projBonus, ''), s.projBonus],
-            ['Tốc độ', '' + Math.round(s.speed), signed(s.speed - b.speed, ''), s.speed - b.speed],
-            ['Hồi máu mỗi giây', dec(s.regen), signed(s.regen - b.regen, '', 1), s.regen - b.regen],
-            ['Hút vật phẩm', '' + Math.round(s.pickup), signed(s.pickup - b.pickup, ''), s.pickup - b.pickup],
-            ['Tu vi nhận', pct(s.xpMult), signed((s.xpMult / b.xpMult - 1) * 100, '%'), s.xpMult - b.xpMult],
-        ];
-        const src: string[] = [this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)]];
-        if (this.tier > 0) src.push('Luân hồi bậc ' + this.tier);
-        const badge = this.char.tierBadge();
-        if (badge) src.push(badge);
-        if (guard > 0.001) src.push('Nội tại ' + this.char.name);
-        for (const t of TONG_MON) { const lv = Save.data.tongMon[t.id] || 0; if (lv && t.apply) src.push(t.name + ' cấp ' + lv); }
-        for (const p of this.passives) src.push(p.def.name + ' cấp ' + p.level);
-        const cols = P ? 1 : 2, perCol = Math.ceil(rows.length / cols), rowH = P ? 30 : 38;
-        const pw = Math.min(P ? 420 : 760, w - 30), colW = (pw - 40 - (cols - 1) * 30) / cols;
-        const srcText = 'Đang được tăng nhờ: ' + src.join(', ') + '.';
-        const srcH = (Math.ceil(srcText.length / Math.max(20, (pw - 48) / (P ? 7.5 : 9))) + 1) * (P ? 18 : 22);
-        const ph = Math.min(h - 20, 100 + perCol * rowH + srcH + 80);
-        panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-        mkLabel(ov, 'CHỈ SỐ ' + this.char.name.toUpperCase(), P ? 22 : 28, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
-        const g = mkGfx('Rows', ov), top = ph / 2 - 92, fs = P ? 14 : 17;
-        rows.forEach((r, i) => {
-            const c = Math.floor(i / perCol), x0 = -pw / 2 + 20 + c * (colW + 30), y = top - (i % perCol) * rowH;
-            if (i % 2 === 0) { g.fillColor = rgba(255, 255, 255, 12); g.roundRect(x0 - 6, y - rowH / 2 + 2, colW + 12, rowH - 4, 6); g.fill(); }
-            mkLabel(ov, r[0], fs, PAL.textDim, x0, y, { anchorX: 0 });
-            const up = r[3] > 0.0005, down = r[3] < -0.0005;
-            mkLabel(ov, up || down ? r[2] : '', fs - 2, up ? PAL.jade : PAL.soft, x0 + colW, y, { anchorX: 1 });
-            mkLabel(ov, r[1], fs, up ? PAL.jade : down ? PAL.soft : WHITE, x0 + colW - (P ? 58 : 70), y, { anchorX: 1, bold: true });
-        });
-        const sy = top - perCol * rowH - 6;
-        mkLabel(ov, srcText, P ? 13 : 16, PAL.textMute, 0, sy, { width: pw - 48, anchorY: 1 });
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, BTN.normal, () => ov.destroy(), P ? 16 : 18);
-    },
 };
-
-/** số có dấu phẩy thập phân, bỏ phần lẻ bằng 0 */
-function dec(v: number, d = 1): string {
-    const k = Math.pow(10, d);
-    return ('' + Math.round(v * k) / k).replace('.', ',');
-}
-
-/** chênh lệch có dấu: +12% / -5 */
-function signed(v: number, unit: string, d = 0): string {
-    return (v > 0 ? '+' : '') + dec(v, d) + unit;
-}
 
 /** số gọn cho bảng thống kê: 1234 -> 1234, 56789 -> 57k, 1234567 -> 1,2 triệu */
 function fmtNum(v: number): string {

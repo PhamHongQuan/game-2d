@@ -32,14 +32,14 @@ export const ENEMIES: EnemyDef[] = [
     { id: 'lang2', desc: 'Rắn độc khát máu, về sau thay chỗ Yêu Lang. Nhanh, cắn đau.', name: 'Huyết Xà', shape: 'wolf', hp: 40, speed: 120, dmg: 14, radius: 18, xp: 4, c1: '#8a3a2a', c2: '#3a1810', minTime: 360, weight: 6, sprite: 'mon_lang2', size: 64 },
 ];
 
-export const BOSS: EnemyDef = {
+const BOSS: EnemyDef = {
     id: 'boss', name: 'Xích Diện Ma Vương', shape: 'tiger', hp: 900, speed: 78, dmg: 18, radius: 40, xp: 80,
     c1: '#ff9a4a', c2: '#4a2a12', minTime: 0, weight: 0, sprite: 'boss_balrog', size: 300, flying: true, bossKind: 'beast', realm: 0,
     desc: 'Ma vương da đỏ, sừng cong như lưỡi hái. Phun hoả châu ra bốn phía, rồi dựng vòng lửa quanh người chơi. Đứng giữa vòng mới an toàn.',
 };
 
 /** Yêu Vương cảnh Trúc Cơ: nhanh hơn, bắn xoắn ốc, gọi Huyết Bức hộ giá */
-export const BOSS2: EnemyDef = {
+const BOSS2: EnemyDef = {
     id: 'boss2', name: 'Hồng Long Ma Vương', shape: 'tiger', hp: 1500, speed: 92, dmg: 22, radius: 42, xp: 140,
     c1: '#ff6a9a', c2: '#4a0f2a', minTime: 0, weight: 0, sprite: 'boss_red_dragon', size: 240, flying: true, bossKind: 'blood', realm: 1,
     desc: 'Ác long vảy đỏ, ngủ trên đầm máu. Phun lửa hình nón phía trước và gọi thiên hoả rơi đúng chỗ người chơi đứng.',
@@ -82,7 +82,7 @@ export const REALM_BOSSES: EnemyDef[] = [
         desc: 'Ma tôn mang tàn lôi của Cửu Trọng Thiên Kiếp. Giáng liền ba đạo thiên lôi đuổi theo người chơi, rồi bủa vòng lôi quanh mình, chỉ chừa vài khe để né.' }),
 ];
 
-export const ALL_BOSSES: EnemyDef[] = [...REALM_BOSSES, FINAL_BOSS];
+const ALL_BOSSES: EnemyDef[] = [...REALM_BOSSES, FINAL_BOSS];
 
 /**
  * Yêu Vương canh cảnh giới thứ realm của một hệ có realmCount cảnh giới.

@@ -6,9 +6,9 @@ import { CHARACTERS, isCharacterUnlocked } from './Characters';
  * Nhiệm vụ hằng ngày: mỗi ngày 3 nhiệm vụ chọn theo số ngày nên mọi máy ra cùng bộ,
  * tiến độ cộng lúc kết thúc ván, đủ thì bấm nhận vàng. Đổi ngày theo nửa đêm giờ máy.
  */
-export type QuestKind = 'kills' | 'survive' | 'realm' | 'boss' | 'runs' | 'char' | 'weekly';
+type QuestKind = 'kills' | 'survive' | 'realm' | 'boss' | 'runs' | 'char' | 'weekly';
 export interface Quest { kind: QuestKind; target: number; reward: number; char?: string }
-export interface RunResult { char: string; time: number; kills: number; realm: number; bossKills: number; weekly: boolean }
+interface RunResult { char: string; time: number; kills: number; realm: number; bossKills: number; weekly: boolean }
 
 /** mỗi loại 3 mức khó, mức chọn theo ngày; char và weekly chỉ có 1 mức */
 const POOL: { kind: QuestKind; targets: number[]; rewards: number[] }[] = [
@@ -21,7 +21,7 @@ const POOL: { kind: QuestKind; targets: number[]; rewards: number[] }[] = [
     { kind: 'weekly', targets: [1], rewards: [60] },
 ];
 
-export function dayIndex(d: Date = new Date()): number {
+function dayIndex(d: Date = new Date()): number {
     return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
 }
 
@@ -36,7 +36,7 @@ function rng(seed: number): () => number {
     return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
-export function questsOf(day: number): Quest[] {
+function questsOf(day: number): Quest[] {
     const r = rng(day + 7);
     const kinds = POOL.slice();
     const out: Quest[] = [];

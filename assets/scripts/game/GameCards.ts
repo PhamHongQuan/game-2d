@@ -12,7 +12,8 @@ declare module './Game' {
         itemChoice(i: number): Choice | null;
         rollChoices(): Choice[];
         bonusChoice(swaps: Choice[]): Choice;
-        shuffleChoices(a: Choice[]): void;
+        shuffleChoices<T>(a: T[]): void;
+        beginPick(start: boolean, keys?: string[]): void;
         openLevelUp(keys?: string[]): void;
         openStartPick(keys?: string[]): void;
         renderCards(): void;
@@ -120,7 +121,7 @@ export const CardMethods = {
         return this.itemChoice(Math.floor(Math.random() * 3))!;
     },
 
-    shuffleChoices(this: Game, a: Choice[]): void {
+    shuffleChoices<T>(this: Game, a: T[]): void {
         for (let i = a.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             const t = a[i]; a[i] = a[j]; a[j] = t;
@@ -130,15 +131,8 @@ export const CardMethods = {
     /** keys: lựa chọn đã lưu (tải ván) -> không cho đóng / mở lại trình duyệt để đổi lựa chọn */
     openLevelUp(this: Game, keys?: string[]): void {
         if (this.state !== 'play' || this.pendingLevels <= 0) return;
-        this.state = 'levelup';
-        this.startPick = false;
         Audio.play('levelup');
-        this.joyActive = false;
-        this.joyG.clear();
-        this.swapMode = false;
-        this.mainChoices = null;
-        this.choices = [];
-        if (keys) for (const k of keys) { const c = this.choiceFromKey(k); if (c) this.choices.push(c); }
+        this.beginPick(false, keys);
         if (this.choices.length === 0) this.choices = this.rollChoices();
         this.renderCards();
         this.saveRun();
@@ -146,24 +140,26 @@ export const CardMethods = {
 
     /** Đầu ván: chọn 1 trong 2 chiêu khởi đầu (keys: lựa chọn đã lưu khi tải ván) */
     openStartPick(this: Game, keys?: string[]): void {
+        this.beginPick(true, keys);
+        if (this.choices.length === 0) {
+            const pool = SKILLS.filter(d => d.kind === 'active' && d.make && d.id !== this.char.startSkills[0] && (!d.chars || d.chars.indexOf(this.char.id) >= 0));
+            this.shuffleChoices(pool);
+            this.choices = pool.slice(0, 2).map(d => this.choiceFromKey('start:' + d.id)!);
+        }
+        this.renderCards();
+        this.saveRun();
+    },
+
+    /** vào bảng chọn: dừng joystick, nạp lại lựa chọn đã lưu nếu có */
+    beginPick(this: Game, start: boolean, keys?: string[]): void {
         this.state = 'levelup';
-        this.startPick = true;
+        this.startPick = start;
         this.joyActive = false;
         this.joyG.clear();
         this.swapMode = false;
         this.mainChoices = null;
         this.choices = [];
         if (keys) for (const k of keys) { const c = this.choiceFromKey(k); if (c) this.choices.push(c); }
-        if (this.choices.length === 0) {
-            const pool = SKILLS.filter(d => d.kind === 'active' && d.make && d.id !== this.char.startSkills[0] && (!d.chars || d.chars.indexOf(this.char.id) >= 0));
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
-            }
-            this.choices = pool.slice(0, 2).map(d => this.choiceFromKey('start:' + d.id)!);
-        }
-        this.renderCards();
-        this.saveRun();
     },
 
     /** Dựng bảng chọn từ this.choices: lên cấp, chiêu khởi đầu, hoặc bảng chọn chiêu bị thay */

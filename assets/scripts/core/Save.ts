@@ -28,7 +28,7 @@ export interface SaveData {
     tips: string[];
 }
 
-export interface CharBest { time: number; level: number; realmName: string; runs: number }
+interface CharBest { time: number; level: number; realmName: string; runs: number }
 
 const KEY = 'tutien_vanyeu_save_v1';
 /** ván đang chơi dở (lưu riêng để đóng trình duyệt mở lại vẫn chơi tiếp) */
