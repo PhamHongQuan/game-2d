@@ -124,6 +124,12 @@ const SFX: { [name: string]: [number, number, string?] } = {
     ma_ult_hoa: [1.00, 0.50, 'breakthrough'],
     ma_ult_no: [0.54, 1.00, 'bossdie'],
     ma_ult_than: [0.54, 1.00, 'bossdie'],
+    // linh thú (art/SOUNDS.md): tiếng gầm trong màn chen hình Tuyệt Kỹ và lúc mang ở Vạn Thú Các
+    beast_thanh_long: [1.00, 1.00, 'thunder'],
+    beast_bach_ho: [1.00, 1.00, 'phat_su_tu'],
+    beast_chu_tuoc: [0.80, 1.00, 'tide'],
+    beast_huyen_vu: [1.00, 1.00, 'phat_chan'],
+    beast_ky_lan: [1.00, 1.00, 'breakthrough'],
     // đột phá cảnh giới, chung mọi nhân vật
     canh_gioi: [1.00, 0.50, 'breakthrough'],
     canh_gioi_loi: [1.00, 0.50, 'lightning'],

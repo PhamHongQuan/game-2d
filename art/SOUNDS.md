@@ -31,6 +31,20 @@ Lưu ý:
 
 Lưu ý: tiếng này phát liên tiếp 3 đến 5 lần nên đuôi phải tắt trong 0,15 giây, không thì các cú chồng nhau thành tiếng ù. Chữ cuối được phát to hơn trong code.
 
+## Linh thú
+
+Phát khi linh thú chồm lên gầm trong màn chen hình Tuyệt Kỹ, khoảng 0,2 giây sau khi bấm, và khi bấm Mang hoặc nhận linh thú ở Vạn Thú Các.
+Chất chung: thần thú cổ, to, uy nghiêm, có vang rộng. Tiếng gầm phải bật ngay khung đầu vì màn chen hình chỉ dài 1,1 giây. Đuôi tắt trong khoảng 1,5 giây.
+Tiếng chen hình của nhân vật phát cùng lúc, nên đầu tiếng linh thú nên trầm, tránh trùng dải cao của tiếng kiếm.
+
+| File | Dài | Phát khi | Nghe như | Từ khóa tìm | Đang dùng tạm | Prompt tạo bằng AI |
+|---|---|---|---|---|---|---|
+| `beast_thanh_long` | 1,2–1,8 s | Thanh Long gầm | rồng gầm trầm vang như sấm, có tiếng sét rắc ở đầu | `dragon roar deep`, `thunder roar creature` | thunder | `Ancient eastern dragon roaring, deep rumbling roar that rolls like thunder, a sharp lightning crack at the very start, wide cavernous reverb, majestic, instant attack, 1.5 seconds` |
+| `beast_bach_ho` | 1–1,5 s | Bạch Hổ gầm | hổ gầm to, khàn, dứt khoát, có hơi lạnh như gió tuyết | `tiger roar close`, `big cat roar` | phat_su_tu | `Huge white tiger roaring right at the listener, powerful raspy roar with a sharp attack, a cold icy wind swirl underneath, short reverb, fierce, 1.2 seconds` |
+| `beast_chu_tuoc` | 1–1,5 s | Chu Tước kêu | tiếng phượng kêu cao, trong, kèm lửa bùng phừng | `phoenix cry`, `eagle screech fire whoosh` | tide | `Mythical phoenix crying out, a high piercing bird call that rings clear, layered with a big fire burst whoosh and crackling flames, bright reverb, instant attack, 1.3 seconds` |
+| `beast_huyen_vu` | 1,5–2 s | Huyền Vũ gầm | rùa khổng lồ gầm rất trầm như đá chuyển, sóng nước cuộn, rắn rít ở cuối | `giant creature growl deep`, `water surge`, `snake hiss` | phat_chan | `Colossal ancient turtle letting out a very deep slow growl like grinding stone, a heavy wave of water surging around it, ending with a sharp snake hiss, huge reverb, 1.8 seconds` |
+| `beast_ky_lan` | 1–1,5 s | Kỳ Lân hí | tiếng hí cao sáng như ngựa thần, kèm chuông gió và lấp lánh | `horse neigh magical`, `wind chimes shimmer` | breakthrough | `Divine qilin crying out with a bright noble neigh, layered with sparkling wind chimes and a soft golden shimmer, auspicious and heavenly, airy reverb, instant attack, 1.3 seconds` |
+
 ## Kiếm Tu
 
 Chất chung: thép lạnh, tiếng kiếm ngân cao, gió rít sắc. Kiếm bay thì nhẹ và gọn, chiêu lớn mới được nặng. Tránh tiếng súng, tiếng laser, tiếng kim loại xỉn như nồi chảo.

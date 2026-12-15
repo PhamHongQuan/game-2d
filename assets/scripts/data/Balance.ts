@@ -26,12 +26,13 @@ export const BALANCE = {
     eliteEvery: 50,
     tideEvery: 120,
     bossEvery: 45, // khoảng cách tối thiểu giữa hai Yêu Vương
-    bossHpMult: 3, // máu Yêu Vương theo cảnh giới (nhân thêm vào máu gốc)
+    bossHpMult: 2.7, // máu Yêu Vương theo cảnh giới (nhân thêm vào máu gốc)
+    bossKillHp: 0.7, // mỗi Yêu Vương đã trảm, con sau thêm ngần này lần máu gốc
     bossDash: 3.0, // tốc độ lao (x tốc độ thường)
     bossDashCd: 6,
     bossShootCd: 4.5,
     bossOrbs: 10, // số đạn mỗi vòng (+2 sau mỗi Yêu Vương bị trảm)
-    bossOrbDmg: 0.5,
+    bossOrbDmg: 0.42,
     rangedCd: 3.4, // Âm Hồn bắn mỗi ngần này giây
     rangedSpeed: 165,
     rangedDmg: 0.7, // hệ số sát thương đạn so với cắn

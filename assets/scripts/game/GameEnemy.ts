@@ -150,7 +150,7 @@ export const EnemyMethods = {
         if (elite) hp *= 7;
         if (boss) hp = def.bossKind === 'heart'
             ? def.hp * BALANCE.finalBossHp * (1 + t / 900) * (1 + this.bossKills * 0.25)
-            : def.hp * BALANCE.bossHpMult * (1 + this.bossKills * 0.9) * (1 + t / 600);
+            : def.hp * BALANCE.bossHpMult * (1 + this.bossKills * BALANCE.bossKillHp) * (1 + t / 600);
         if (!boss) hp *= B.foeQuality;
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai thêm 10% máu mỗi bậc
         const e: Enemy = {

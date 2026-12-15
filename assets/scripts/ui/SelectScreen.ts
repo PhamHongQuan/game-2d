@@ -557,12 +557,13 @@ export class SelectScreen {
                     Save.data.beasts.push(B.id);
                     Save.data.beastBy[c.id] = B.id; // vừa mua thì mang luôn cho nhân vật đang xem
                     Audio.play('gold');
+                    Audio.play('beast_' + B.id);
                     reopen();
                 }, P ? 14 : 16, can);
             } else if (cur === B) {
                 mkButton(ov, 'Tháo', bx, y, bw, 40, BTN.danger, () => { delete Save.data.beastBy[c.id]; reopen(); }, P ? 14 : 16);
             } else {
-                mkButton(ov, 'Mang', bx, y, bw, 40, BTN.ok, () => { Save.data.beastBy[c.id] = B.id; reopen(); }, P ? 14 : 16);
+                mkButton(ov, 'Mang', bx, y, bw, 40, BTN.ok, () => { Save.data.beastBy[c.id] = B.id; Audio.play('beast_' + B.id); reopen(); }, P ? 14 : 16);
             }
         });
         mkLabel(ov, 'Đang chọn cho ' + c.name, P ? 13 : 15, PAL.textDim, 0, -ph / 2 + 84);
@@ -590,10 +591,10 @@ export class SelectScreen {
             this.auras.push(aura);
         }
         // linh thú đang mang: trên hào quang, ngay sau lưng nhân vật vì dựng sau Aura, trước hình nhân vật.
-        // tranh quay mặt sang phải nên lệch trái; rồng thân dài bay vòng quanh nhân vật nên đặt giữa
+        // tranh quay mặt sang phải nên lệch trái
         const B = unlocked ? beastOf(c.id) : null;
         this.beastAnim = B ? beastView(prev, B, 176) : null;
-        if (this.beastAnim) this.beastAnim.node.setPosition(this.beastAnim.long ? 0 : -78, 14);
+        if (this.beastAnim) this.beastAnim.node.setPosition(-78, 14);
         if (Sprites.has('char_' + c.id)) {
             const sp = Sprites.make(prev, 'char_' + c.id, 128, 128, 0, 14);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
@@ -607,8 +608,6 @@ export class SelectScreen {
                 : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', c.weapon);
             Art.cultivator(art.addComponent(Graphics), pal);
         }
-        // thân rồng đi phía trước người: lên trên hình nhân vật
-        if (this.beastAnim && this.beastAnim.front) this.beastAnim.front.setSiblingIndex(prev.children.length - 1);
         // ô linh thú góc trên phải khung xem trước: tên con đang mang, bấm để mở Vạn Thú Các
         if (unlocked) {
             const B = beastOf(c.id);
@@ -732,7 +731,7 @@ export class SelectScreen {
         const ba = this.beastAnim;
         if (ba && ba.node.isValid) {
             ba.setTime(this.t);
-            if (!ba.long) ba.node.setPosition(-78, 14 + Math.sin(this.t * 1.6) * 4); // lơ lửng nhẹ
+            ba.node.setPosition(-78, 14 + Math.sin(this.t * 1.6) * 4); // lơ lửng nhẹ
         }
 
         const g = this.motesG;

@@ -90,7 +90,6 @@ NEW_SIDE = {'aura_0': 64, 'aura_1': 64, 'aura_2': 16, 'aura_3': 24, 'aura_4': 16
             # icon menu chính (art/UI_ICONS.md): nền trắng sạch, không có khung tối nên không chạy strip_icon_frame
             'icon_board': 48, 'icon_tong_mon': 48, 'icon_book': 48, 'icon_quest': 48,
             'icon_medal': 48, 'icon_week': 48, 'icon_friends': 48,
-            'dragon_head': 64, 'dragon_body': 32, 'dragon_tail': 48, 'dragon_claw': 32, 'dragon_joint': 32,
             # hình đột phá cảnh giới (hiển thị ~240px lúc lên cảnh giới, game/Breakthrough.ts) — to nhất trong atlas
             'breakthrough': 128,
             # aura riêng theo hệ: Phù Tu / Ma Tu không dùng chung hình Kiếm Tu
@@ -500,9 +499,9 @@ for name, fn in files('aura'):
 
 
 # ---------------- linh thú: dải riêng ngoài atlas, game nạp lúc mở màn chọn (Sprites.loadBeasts) ----------------
-# art/beasts/beast_<id>.png hoặc .gif -> assets/resources/sprites/beasts/beast_<id>.png: dải ngang, mỗi khung 128px. GIF lấy đều tối đa 12 khung.
-# Ảnh nguồn: tỉ lệ 4:3 là lưới 4 cột x 3 hàng (12 khung, đọc trái sang phải, trên xuống dưới), vuông là 1 khung,
-# còn lại là dải ngang, số khung = rộng / cao
+# art/beasts/beast_<id>.png hoặc .gif -> assets/resources/sprites/beasts/beast_<id>.png: dải ngang, mỗi khung 128px. GIF lấy đều tối đa 24 khung.
+# Ảnh nguồn: tỉ lệ 4:3 là lưới 4 cột x 3 hàng, 12 khung; 3:2 là lưới 6 cột x 4 hàng, 24 khung; đọc trái sang phải, trên xuống dưới.
+# Vuông là 1 khung, còn lại là dải ngang, số khung = rộng / cao
 BEAST_SRC = os.path.join(ART, 'beasts')
 BEAST_OUT = os.path.join(ROOT, 'assets', 'resources', 'sprites', 'beasts')
 if os.path.isdir(BEAST_SRC):
@@ -513,12 +512,12 @@ if os.path.isdir(BEAST_SRC):
             continue
         sh = Image.open(os.path.join(BEAST_SRC, fname))
         if ext.lower() == '.gif':
-            # GIF: lấy đều tối đa 12 khung để vừa một vòng lặp 12 khung mỗi giây trong game
+            # GIF: lấy đều tối đa 24 khung, game chạy 12 khung mỗi giây
             gif = [f.convert('RGBA') for f in ImageSequence.Iterator(sh)]
-            pick = [gif[round(i * len(gif) / min(12, len(gif)))] for i in range(min(12, len(gif)))]
+            pick = [gif[round(i * len(gif) / min(24, len(gif)))] for i in range(min(24, len(gif)))]
         else:
             ratio = sh.width / sh.height
-            cols, rows = (4, 3) if abs(ratio - 4 / 3) < 0.1 else (max(1, round(ratio)), 1)
+            cols, rows = (4, 3) if abs(ratio - 4 / 3) < 0.1 else (6, 4) if abs(ratio - 1.5) < 0.1 else (max(1, round(ratio)), 1)
             cw, ch = sh.width // cols, sh.height // rows
             pick = [sh.crop(((i % cols) * cw, (i // cols) * ch, (i % cols) * cw + cw, (i // cols) * ch + ch)) for i in range(cols * rows)]
         out = Image.new('RGBA', (128 * len(pick), 128), (0, 0, 0, 0))

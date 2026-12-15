@@ -33,6 +33,8 @@ import { EnemyMethods } from './GameEnemy';
 import { Net } from '../core/Net';
 import { beastOf } from '../data/Beasts';
 import type { BeastDef } from '../data/Beasts';
+import { beastView } from './BeastView';
+import type { BeastView } from './BeastView';
 
 export type { StoryId } from './GameShared';
 
@@ -199,6 +201,10 @@ export class Game implements GameApi, CharHost {
     lifeL: Label = null!;
     /** linh thú nhân vật mang vào ván, cố định suốt ván */
     beast: BeastDef | null = null;
+    /** linh thú bay theo người trong trận: node nằm sau người, hình null tới khi dải khung nạp xong */
+    petNode: Node = null!;
+    pet: BeastView | null = null;
+    petX = 0; petY = 0; petT = 0; petFace = 1;
     tier = 0; // bậc luân hồi riêng của nhân vật đang chơi (0 = chưa phi thăng lần nào)
     saveT = RUN_SAVE_EVERY;
     /** đo FPS để tự bật chế độ máy yếu */
@@ -311,6 +317,8 @@ export class Game implements GameApi, CharHost {
 
         this.aura = new Aura(this.auraLayer, char.realms, this.auraStyle);
         this.fx.ground.parent = this.auraLayer; // hiệu ứng nằm trên mặt đất (trận đột phá dưới chân): dưới nhân vật
+        this.petNode = mkNode('Pet', this.playerLayer);
+        if (this.beast) Sprites.loadBeasts(['beast_' + this.beast.id]);
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
         this.avatar = Avatar.create(this.playerNode, char.id, char.weapon, char.realms);
@@ -420,6 +428,7 @@ export class Game implements GameApi, CharHost {
         }
         this.checkPerf(rawDt);
         this.updatePlayer(dt);
+        this.updatePet(dt);
         this.rebuildGrid();
         this.updateSpawner(dt);
         this.updateEnemies(dt);
@@ -564,6 +573,40 @@ export class Game implements GameApi, CharHost {
     levelSkill(s: Skill) {
         s.level = Math.min(s.def.maxLevel, s.level + 1);
         if (s.def.kind === 'passive') this.recalcStats();
+    }
+
+    /** linh thú bay theo sau lưng người, lơ lửng trên bóng của nó; thấp hơn người trên màn hình thì vẽ đè lên người */
+    updatePet(dt: number) {
+        const B = this.beast;
+        if (!B) return;
+        const S = 80, tx = this.px - 46 * this.facing, ty = this.py - PLAYER_FOOT + 6;
+        if (!this.pet) {
+            // vào thẳng trận từ ván đã lưu thì dải có thể chưa nạp xong: chờ tới khi có
+            if (!Sprites.strip('beast_' + B.id)) return;
+            this.pet = beastView(this.petNode, B, S);
+            if (!this.pet) return;
+            const sh = mkGfx('Shadow', this.petNode);
+            sh.fillColor = rgba(0, 0, 0, 70);
+            sh.ellipse(0, 0, S * 0.28, S * 0.08); sh.fill();
+            sh.node.setSiblingIndex(0);
+            this.petX = tx; this.petY = ty;
+        }
+        const ox = this.petX, oy = this.petY, k = 1 - Math.exp(-3.5 * dt);
+        // xa quá như lúc dịch chuyển, vào đấu trường thì nhảy theo luôn
+        if (Math.abs(tx - ox) + Math.abs(ty - oy) > 600) { this.petX = tx; this.petY = ty; }
+        else { this.petX += (tx - ox) * k; this.petY += (ty - oy) * k; }
+        const vx = (this.petX - ox) / Math.max(dt, 1e-4), sp = Math.hypot(this.petX - ox, this.petY - oy) / Math.max(dt, 1e-4);
+        // đang bay thì quay theo hướng bay, đứng yên thì nhìn về phía người
+        if (sp > 25) { if (Math.abs(vx) > 15) this.petFace = vx > 0 ? 1 : -1; }
+        else if (Math.abs(this.px - this.petX) > 8) this.petFace = this.px > this.petX ? 1 : -1;
+        this.petT += dt * (sp > 25 ? 1 : 0.5);
+        if (this.pet.walk) this.pet.walk(this.petT);
+        this.petNode.setPosition(this.petX, this.petY);
+        this.pet.node.setPosition(0, S * 0.4 + Math.sin(this.time * 2.2) * 4);
+        this.pet.node.setScale(this.petFace, 1, 1);
+        const front = this.petY < this.py - PLAYER_FOOT, idx = this.petNode.getSiblingIndex(), pi = this.playerNode.getSiblingIndex();
+        if (front && idx < pi) this.petNode.setSiblingIndex(pi);
+        else if (!front && idx > pi) this.petNode.setSiblingIndex(0);
     }
 
     updatePlayer(dt: number) {
