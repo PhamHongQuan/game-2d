@@ -70,6 +70,7 @@ Write it as a plain phrase/sentence. Parentheses in code logic are fine.
 
 ### UI text — write like a person, not a chatbot
 - Short. One idea per sentence; hints and tooltips fit on one line. Cut explanations the player can see for themselves.
+- No filler lines that explain a screen, tab or system: no subtitles like "Ai sống lâu nhất đứng đầu", "Người chơi đang mở game lúc này", "Lưu tiến trình lên máy chủ", "Bước 1/2. Nhập email…", "Đang đồng bộ…", "Đã lưu lên máy chủ". The title, tabs, column headers, placeholders and buttons must carry the meaning. Keep text only when the player must act on it or learns a fact they can't see, like an error, a conflict or an empty list.
 - No "bạn", no lecturing "Hãy…". Neutral or in-world voice; the player is "người chơi" only in Đồ Giám text.
 - No `;` and no em dash `—` in sentences. Use `.` or `,`.
 - No English jargon: AoE, build, buff → diện rộng, lối chơi, tăng.
@@ -176,6 +177,7 @@ Shared numbers in `data/Balance.ts`, enemies in `data/Enemies.ts`, skill numbers
 
 - **tu-tien-design** (`.claude/skills/`) — ideas, new features, balance proposals for this game
 - **ui-director** (`.claude/skills/`, `.agents/skills/`) — load before any UI work so every screen matches: tokens, reference screens, checklist
+- **ui-review** (`.claude/skills/`, `.agents/skills/`) — after UI work or on request: screenshots the preview on PC and phone, checks layout, consistency and copy that sounds like a chatbot
 - **cocos-creator** (`.claude/skills/`, `.agents/skills/`) — Cocos Creator API reference, best practices, troubleshooting
 
 ## Pitfalls

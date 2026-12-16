@@ -66,7 +66,7 @@ export class ThiTu extends Character {
         def: {
             id: 'ult_bach_quan', name: 'Bách Quan Khai', short: 'BQ', kind: 'active', maxLevel: 6, color: '#5ef0d0', chars: ['thi_tu'],
             desc: [
-                'Tuyệt Kỹ của Thi Tu. 12 quan tài cắm xuống quanh người, mỗi cái thả ra 1 thi binh tạm thời đứng 8 giây. Thi binh cũ hồi đầy máu. Hết giờ thi binh tạm thời cùng nổ.',
+                '12 quan tài cắm xuống quanh người, mỗi cái thả ra 1 thi binh tạm thời đứng 8 giây. Thi binh cũ hồi đầy máu. Hết giờ thi binh tạm thời cùng nổ.',
                 'Tầng 1 Hành Thi: thi binh tạm thời đứng 10 giây.',
                 'Tầng 2 Thiết Thi: thêm 4 quan tài.',
                 'Tầng 3 Phi Thi: thi binh tạm thời nhảy vồ quái ở xa.',

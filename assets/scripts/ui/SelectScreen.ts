@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, UITransform } from 'cc';
-import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, mkVolumeRow, WHITE, PAL, BTN, FS } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, labelWidth, mkVolumeRow, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
@@ -174,7 +174,10 @@ export class SelectScreen {
         this.badge(b, bx, 0, r, iconPic('icon_week'));
         const left = bx + r + (P ? 12 : 18), tw = w / 2 - pad - left - (P ? 20 : 30);
         mkLabel(b, 'THÍ LUYỆN TUẦN', P ? 20 : 30, PAL.cream, left, P ? 4 : 6, { anchorX: 0, anchorY: 0, bold: true, outline: true, width: tw });
-        mkLabel(b, best ? 'Kỷ lục ' + best : 'Chưa có kỷ lục', FS.body, PAL.gold, left, -2, { anchorX: 0, anchorY: 1, width: tw });
+        const sub = mkLabel(b, '', FS.body, PAL.gold, left, -2, { anchorX: 0, anchorY: 1, width: tw });
+        const upd = () => { if (sub.isValid) setText(sub, !Net.user ? 'Đăng nhập để chơi' : best ? 'Kỷ lục ' + best : 'Chưa có kỷ lục'); };
+        upd();
+        this.netOff.push(Net.on('auth', upd));
         if (!P) mkLabel(b, 'Bản đồ cố định cả tuần', 15, PAL.textDim, left, -26, { anchorX: 0, anchorY: 1, width: tw });
         mkLabel(b, '>', P ? 24 : 32, PAL.goldLight, w / 2 - pad - (P ? 6 : 10), 2, { bold: true });
     }
@@ -206,7 +209,7 @@ export class SelectScreen {
         g.fillColor = rgba(0, 0, 0, 70);
         g.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, band, 8); g.fill();
         g.rect(-w / 2 + 2, -h / 2 + band - 6, w - 4, 8); g.fill();
-        mkLabel(b, title, fs, PAL.cream, 0, -h / 2 + 2 + band / 2 + Math.round(fs * 0.1), { bold: true, outline: true });
+        mkLabel(b, title, fs, PAL.cream, 0, -h / 2 + 2 + band / 2 + Math.round(fs * 0.15), { bold: true, outline: true });
         const areaBot = -h / 2 + band + 2, areaTop = h / 2 - 6;
         const r = Math.min(40, (areaTop - areaBot) / 2 - 2, w / 2 - 10);
         this.badge(b, 0, (areaTop + areaBot) / 2, r, icon);
@@ -256,9 +259,10 @@ export class SelectScreen {
         const w = this.w, h = this.h, P = this.portrait;
         const ov = mkOverlay('Daily', this.root, w, h);
         const qs = today(), d = Save.data.daily;
-        const rowH = P ? 96 : 86, pw = P ? Math.min(520, w - 24) : 640, ph = 130 + qs.length * rowH + 76;
+        const rowH = P ? 96 : 86, pw = P ? Math.min(520, w - 24) : 640, ph = 130 + qs.length * rowH + 20;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'NHIỆM VỤ HẰNG NGÀY', FS.section, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
+        mkClose(ov, pw, ph, () => ov.destroy());
         const left = secsToReset();
         mkLabel(ov, 'Làm mới sau ' + Math.floor(left / 3600) + ' giờ ' + Math.floor(left % 3600 / 60) + ' phút · Kho vàng: ' + Save.data.gold,
             P ? 13 : 16, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
@@ -270,7 +274,8 @@ export class SelectScreen {
             const bh = 10, by = y - 10, fill = Math.min(1, p / q.target);
             panel(g, x0, by - bh / 2, tw, bh, 5, rgba(40, 46, 64));
             if (fill > 0) panel(g, x0, by - bh / 2, Math.max(bh, tw * fill), bh, 5, done ? PAL.gold : hex('#6fb4ff'));
-            mkLabel(ov, this.questProgress(q, p), FS.note, PAL.textMute, x0, by - 18, { anchorX: 0 });
+            const prog = this.questProgress(q, p);
+            if (prog) mkLabel(ov, prog, FS.note, PAL.textMute, x0, by - 18, { anchorX: 0 });
             const bx = pw / 2 - 24 - bw / 2;
             if (d.claimed[i]) mkButton(ov, 'ĐÃ NHẬN', bx, y, bw, 42, '#444', () => { }, P ? 13 : 15, false);
             else mkButton(ov, (done ? 'Nhận ' : '') + q.reward + ' vàng', bx, y, bw, 42, done ? BTN.gold : '#444', () => {
@@ -282,13 +287,12 @@ export class SelectScreen {
                 this.showDaily(onChange);
             }, P ? 13 : 15, done);
         });
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 40, 160, 46, BTN.normal, () => ov.destroy(), FS.button);
     }
 
     private questProgress(q: Quest, p: number): string {
         if (q.kind === 'survive') return fmtTime(p) + ' / ' + fmtTime(q.target);
         if (q.kind === 'realm') return p >= q.target ? 'Đã đạt' : 'Cao nhất hôm nay: ' + REALMS[p].name;
-        if (q.kind === 'char' || q.kind === 'weekly') return p >= q.target ? 'Đã xong' : 'Chưa xong';
+        if (q.kind === 'char' || q.kind === 'weekly') return p >= q.target ? 'Đã xong' : '';
         return p + ' / ' + q.target;
     }
 
@@ -299,72 +303,95 @@ export class SelectScreen {
         idx = ((idx % n) + n) % n;
         const ch = CHARACTERS[idx];
         const ov = mkOverlay('Records', this.root, w, h, rgba(5, 8, 15, 205));
-        const pw = Math.min(560, w - 32), ph = Math.min(450, h - 40);
+        const pw = Math.min(560, w - 32), x0 = -pw / 2 + 24, iw = pw - 48;
+        const tier = tierOf(ch.id);
+        // hàng chọn nhân vật: chật thì chia hai hàng
+        const perRow = iw / n >= 96 ? n : Math.ceil(n / 2), chipRows = Math.ceil(n / perRow), chipH = P ? 32 : 34;
+        const chipsH = chipRows * chipH + (chipRows - 1) * 8, heroH = P ? 64 : 72, statH = P ? 84 : 92;
+        const ph = Math.min(h - 40, 70 + chipsH + 12 + heroH + 12 + statH + 20 + (tier > 0 ? 100 : 92) + 12);
         const pg = mkGfx('Panel', ov);
-        panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
+        panel(pg, -pw / 2, -ph / 2, pw, ph, RAD.big, PAL.panel, PAL.gold, 2);
         mkLabel(ov, 'THÀNH TÍCH', FS.section, PAL.gold, 0, ph / 2 - 42, { bold: true, outline: true });
-        const ny = ph / 2 - (P ? 82 : 88);
+        mkClose(ov, pw, ph, () => ov.destroy());
+        const chipTop = ph / 2 - 70, cw = (iw - (perRow - 1) * 8) / perRow;
+        CHARACTERS.forEach((c, i) => {
+            const r = Math.floor(i / perRow), k = i % perRow, inRow = Math.min(perRow, n - r * perRow);
+            const x = -((inRow - 1) * (cw + 8)) / 2 + k * (cw + 8), y = chipTop - chipH / 2 - r * (chipH + 8);
+            mkButton(ov, c.title.split(' ').slice(0, 2).join(' '), x, y, cw, chipH, i === idx ? BTN.gold : BTN.tabOff, () => {
+                if (i === idx) return;
+                ov.destroy();
+                this.showRecords(i);
+            }, FS.note);
+        });
+
+        // thẻ nhân vật: hình bên trái, tên và trường phái bên phải
         const unlocked = isCharacterUnlocked(ch);
+        const heroTop = chipTop - chipsH - 12, hy = heroTop - heroH / 2;
+        const edge = PAL.gold.clone();
+        edge.a = 70;
+        panel(mkGfx('Hero', ov), x0, heroTop - heroH, iw, heroH, RAD.small, PAL.panelDeep, edge, 2);
+        const sx = x0 + 16 + heroH / 2 - 8, sz = heroH - 12;
         if (Sprites.has('char_' + ch.id)) {
-            const sp = Sprites.make(ov, 'char_' + ch.id, 68, 68, 0, ny - 6);
+            const sp = Sprites.make(ov, 'char_' + ch.id, sz, sz, sx, hy - 2);
             if (!unlocked) sp.color = new Color(45, 45, 55, 255);
         } else {
-            const art = mkNode('Art', ov, 0, ny - 10);
+            const art = mkNode('Art', ov, sx, hy - 8);
             const pal = unlocked
                 ? makePalette(ch.robe, ch.robe2, ch.hair, ch.accent, ch.weapon)
                 : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', ch.weapon);
             Art.cultivator(art.addComponent(Graphics), pal);
         }
-        const swap = (d: number) => { ov.destroy(); this.showRecords(idx + d); };
-        mkButton(ov, '<', -pw / 2 + 50, ny, 44, 36, BTN.back, () => swap(-1), 18);
-        mkButton(ov, '>', pw / 2 - 50, ny, 44, 36, BTN.back, () => swap(1), 18);
+        const tx = sx + sz / 2 + 12;
+        mkLabel(ov, ch.name, FS.body, unlocked ? WHITE : PAL.textMute, tx, hy + 11, { anchorX: 0, bold: true });
+        mkLabel(ov, ch.title, FS.note, PAL.textMute, tx, hy - 12, { anchorX: 0, width: x0 + iw - tx - 12 });
+        if (!unlocked) mkLabel(ov, 'Chưa mở', FS.note, PAL.textMute, x0 + iw - 14, hy + 11, { anchorX: 1 });
 
+        // ba ô chỉ số
         const cb = Save.data.bestBy[ch.id], has = !!cb && cb.runs > 0;
-        const maxLv = maxLevelOf(ch.realms);
         let maxRuns = 1;
         for (const c of CHARACTERS) { const b = Save.data.bestBy[c.id]; if (b && b.runs > maxRuns) maxRuns = b.runs; }
         // thanh đầy = chạm Thiên Kiếp / đỉnh cảnh giới / nhân vật tu nhiều ván nhất
-        const rows: [string, string, number, string][] = [
-            ['Sống lâu nhất', has ? fmtTime(cb.time) : '—', has ? cb.time / BALANCE.tribulationAt : 0, '#7fc8ff'],
-            ['Cảnh giới cao nhất', has ? cb.realmName : '—', has ? cb.level / maxLv : 0, '#ffd76a'],
-            ['Số ván đã tu', '' + (cb ? cb.runs : 0), cb ? cb.runs / maxRuns : 0, '#ff9ad5'],
+        const stats: [string, string, number, Color][] = [
+            ['Sống lâu nhất', has ? fmtTime(cb.time) : '—', has ? cb.time / BALANCE.tribulationAt : 0, PAL.sky],
+            ['Cảnh giới cao nhất', has ? cb.realmName : '—', has ? cb.level / maxLevelOf(ch.realms) : 0, PAL.gold],
+            ['Số ván đã tu', '' + (cb ? cb.runs : 0), cb ? cb.runs / maxRuns : 0, PAL.violet],
         ];
-        const rowH = P ? 48 : 52;
-        let y = ph / 2 - (P ? 132 : 140);
-        const colW = (pw - 60) * 0.58, bx = -pw / 2 + 30, bw = pw - 60, bh = P ? 8 : 10;
-        const bars = mkGfx('Bars', ov);
-        rows.forEach(([name, val, frac, col], ri) => {
-            mkLabel(ov, name, FS.body, PAL.textDim, bx, y, { anchorX: 0, width: colW });
-            mkLabel(ov, val, FS.body, WHITE, pw / 2 - 30, y, { anchorX: 1, width: (pw - 60) * 0.4, align: 'right' });
-            const by = y - (P ? 20 : 22) - bh / 2;
-            bars.fillColor = rgba(255, 255, 255, 18);
+        const statTop = heroTop - heroH - 12, sw = (iw - 16) / 3;
+        const sg = mkGfx('Stats', ov);
+        const bars = mkGfx('Bars', ov), bh = P ? 8 : 10;
+        stats.forEach(([cap, val, frac, col], i) => {
+            const cx = x0 + sw / 2 + i * (sw + 8), bx = cx - sw / 2 + 12, bw = sw - 24, by = statTop - statH + 12;
+            panel(sg, cx - sw / 2, statTop - statH, sw, statH, RAD.small, PAL.panelDeep, edge, 2);
+            mkLabel(ov, cap, FS.note, PAL.textMute, cx, statTop - 18, { width: sw - 12, align: 'center' });
+            mkLabel(ov, val, FS.body, has ? col : PAL.textMute, cx, by + bh + (P ? 20 : 24), { bold: true, width: sw - 12, align: 'center' });
+            const track = WHITE.clone();
+            track.a = 18;
+            bars.fillColor = track;
             bars.roundRect(bx, by, bw, bh, bh / 2);
             bars.fill();
             const f = Math.max(0, Math.min(1, frac));
             if (f > 0) {
-                bars.fillColor = hex(col);
+                bars.fillColor = col;
                 bars.roundRect(bx, by, Math.max(bh, bw * f), bh, bh / 2);
                 bars.fill();
             }
-            if (ri === 1) {
+            if (i === 1) {
                 // vạch chia giữa các đại cảnh giới
-                bars.fillColor = rgba(20, 24, 38, 255);
+                bars.fillColor = PAL.panelDeep;
                 for (let k = 1; k < ch.realms.length; k++) bars.rect(bx + bw * k / ch.realms.length - 1, by, 2, bh);
                 bars.fill();
             }
-            y -= rowH;
         });
 
-        const dy = y + rowH - (P ? 40 : 44);
+        const dy = statTop - statH - 20;
         const dg = mkGfx('Divider', ov);
         dg.strokeColor = rgba(255, 215, 106, 70);
         dg.lineWidth = 1;
         dg.moveTo(-pw / 2 + 30, dy); dg.lineTo(pw / 2 - 30, dy);
         dg.stroke();
 
-        const tier = tierOf(ch.id);
         if (tier > 0) {
-            mkLabel(ov, 'LUÂN HỒI BẬC ' + tier, FS.body, hex('#ff9ad5'), 0, dy - 26, { bold: true });
+            mkLabel(ov, 'LUÂN HỒI BẬC ' + tier, FS.body, PAL.gold, 0, dy - 26, { bold: true });
             const pct = ascendPct(tier);
             const cols: [string, string][] = [
                 ['MÁU QUÁI', '+' + Math.round(TIER_HP * tier * 100) + '%'],
@@ -378,11 +405,10 @@ export class SelectScreen {
                 mkLabel(ov, val, FS.body, PAL.gold, cxx, dy - 76, { bold: true });
             });
         } else {
-            mkLabel(ov, 'LUÂN HỒI', FS.body, hex('#ff9ad5'), 0, dy - 26, { bold: true });
-            mkLabel(ov, 'Chưa mở khoá · Phi thăng để mở', FS.note, PAL.textDim, 0, dy - 52, { width: pw - 60 });
+            mkLabel(ov, 'LUÂN HỒI', FS.body, PAL.gold, 0, dy - 26, { bold: true });
+            mkLabel(ov, 'Phi thăng để mở', FS.note, PAL.textDim, 0, dy - 52, { width: pw - 60 });
             mkLabel(ov, 'Mỗi lần +5% máu, sát thương · tối đa 10 lần', FS.note, PAL.textMute, 0, dy - 74, { width: pw - 60 });
         }
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, BTN.normal, () => ov.destroy(), FS.button);
     }
 
     /** Yêu Quái Đồ Giám: tất cả yêu quái, con đã gặp và chỉ số */
@@ -394,14 +420,14 @@ export class SelectScreen {
     private showSettings() {
         const w = this.w, h = this.h;
         const ov = mkOverlay('Settings', this.root, w, h);
-        const pw = Math.min(460, w - 40), ph = 370;
+        const pw = Math.min(460, w - 40), ph = 320;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 42, { bold: true, outline: true });
+        mkClose(ov, pw, ph, () => ov.destroy());
         const ww = Math.min(340, pw - 60);
-        mkVolumeRow(ov, 75, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
-        mkVolumeRow(ov, -5, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
-        mkButton(ov, Net.user ? 'Tài khoản: ' + Net.user.name : 'Đăng nhập · Đăng ký', 0, -ph / 2 + 100, Math.min(300, pw - 40), 44, BTN.ok, () => showAccount(this.root, w, h), 16);
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, BTN.normal, () => ov.destroy(), 18);
+        mkVolumeRow(ov, ph / 2 - 110, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
+        mkVolumeRow(ov, ph / 2 - 190, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
+        mkButton(ov, Net.user ? 'Tài khoản: ' + Net.user.name : 'Đăng nhập · Đăng ký', 0, -ph / 2 + 44, Math.min(300, pw - 40), 44, BTN.ok, () => showAccount(this.root, w, h), 16);
     }
 
     /** chế độ dev: chọn cảnh giới và tầng bắt đầu cho nhân vật đang xem (kể cả chưa mở khoá) */
@@ -413,10 +439,11 @@ export class SelectScreen {
         // mỗi cảnh giới một nút, luôn vào ở giai đoạn Sơ Kỳ; xếp lưới 3 cột (màn dọc 2 cột)
         const cols = P ? 2 : 3, rows = Math.ceil(realms.length / cols);
         const pw = P ? Math.min(520, w - 24) : 640, rowH = 58, gap = 12;
-        const ph = 170 + rows * rowH + 56; // thêm chỗ cho nút thiên kiếp / vượt Độ Kiếp
+        const ph = 170 + rows * rowH; // thêm chỗ cho nút thiên kiếp / vượt Độ Kiếp
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         const charId = CHARACTERS[this.charIdx].id;
         mkLabel(ov, 'CHẾ ĐỘ DEV: CHỌN CẢNH GIỚI', P ? 20 : 26, PAL.gold, 0, ph / 2 - 40, P ? { bold: true, outline: true, width: pw - 24, align: 'center' } : { bold: true, outline: true });
+        mkClose(ov, pw, ph, () => ov.destroy());
         mkLabel(ov, 'Nhân vật: ' + CHARACTERS[this.charIdx].name + '. Vào ở Sơ Kỳ, bất tử, chiêu ngẫu nhiên, không ghi kỷ lục.', FS.note, PAL.textDim, 0, ph / 2 - 74, { width: pw - 32, align: 'center' });
         const bw = (pw - 40 - (cols - 1) * gap) / cols;
         realms.forEach((r, ri) => {
@@ -432,15 +459,14 @@ export class SelectScreen {
         const lvFinal = CHARACTERS[this.charIdx].maxLevel;
         // hai nút cạnh nhau: vào thẳng thiên kiếp (sét đánh) hoặc bỏ qua thiên kiếp để vào màn Tâm Ma
         const kw = Math.min(300, pw - 40) / 2 - 5;
-        mkButton(ov, 'DEV · THIÊN KIẾP', -(kw / 2 + 5), -ph / 2 + 92, kw, 44, BTN.purple, () => {
+        mkButton(ov, 'DEV · THIÊN KIẾP', -(kw / 2 + 5), -ph / 2 + 36, kw, 44, BTN.purple, () => {
             ov.destroy();
             onStart('dev:' + lvFinal + ':' + charId + ':loi');
         }, 14);
-        mkButton(ov, 'DEV · VƯỢT ĐỘ KIẾP', kw / 2 + 5, -ph / 2 + 92, kw, 44, BTN.purple, () => {
+        mkButton(ov, 'DEV · VƯỢT ĐỘ KIẾP', kw / 2 + 5, -ph / 2 + 36, kw, 44, BTN.purple, () => {
             ov.destroy();
             onStart('dev:' + lvFinal + ':' + charId + ':skip');
         }, 14);
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => ov.destroy(), 18);
     }
 
     /** Tông Môn: dùng vàng nâng chỉ số vĩnh viễn cho mọi nhân vật; mua xong vẽ lại cả bảng */
@@ -452,7 +478,8 @@ export class SelectScreen {
         const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + TONG_MON.length * rowH + 76;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'TÔNG MÔN', FS.section, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
-        mkLabel(ov, 'Tăng vĩnh viễn cho mọi đệ tử · Kho vàng: ' + Save.data.gold, FS.note, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
+        mkClose(ov, pw, ph, () => ov.destroy());
+        mkLabel(ov, 'Kho vàng: ' + Save.data.gold, FS.note, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
         const reopen = () => {
             Save.save();
             setText(this.goldLabel, 'Kho vàng: ' + Save.data.gold);
@@ -487,13 +514,12 @@ export class SelectScreen {
         let spent = 0;
         for (const t of TONG_MON) for (let l = 0; l < (lvs[t.id] || 0); l++) spent += tongMonCost(t, l);
         const by = -ph / 2 + 40;
-        mkButton(ov, spent > 0 ? 'Tẩy điểm · hoàn ' + spent : 'Tẩy điểm', -90, by, 170, 46, spent > 0 ? BTN.danger : '#444', () => {
+        mkButton(ov, spent > 0 ? 'Tẩy điểm · hoàn ' + spent : 'Tẩy điểm', 0, by, 200, 46, spent > 0 ? BTN.danger : '#444', () => {
             if (spent <= 0) return;
             Save.data.gold += spent;
             Save.data.tongMon = {};
             reopen();
         }, P ? 13 : 15, spent > 0);
-        mkButton(ov, 'Đóng', 90, by, 160, 46, BTN.normal, () => ov.destroy(), FS.button);
     }
 
     private showResume(run: any, onStart: (id: string) => void) {
@@ -522,10 +548,11 @@ export class SelectScreen {
         const w = this.w, h = this.h, P = this.portrait;
         const ov = mkOverlay('Beasts', this.root, w, h);
         const rowH = Math.max(48, Math.min(P ? 70 : 62, (h - 40 - 206) / BEASTS.length));
-        const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + BEASTS.length * rowH + 76;
+        const pw = P ? Math.min(520, w - 24) : 640, ph = 130 + BEASTS.length * rowH + 40;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'VẠN THÚ CÁC', FS.section, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
-        mkLabel(ov, 'Mua một lần, nhân vật nào cũng mang được · Kho vàng: ' + Save.data.gold, FS.note, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
+        mkClose(ov, pw, ph, () => ov.destroy());
+        mkLabel(ov, 'Kho vàng: ' + Save.data.gold, FS.note, PAL.gold, 0, ph / 2 - 72, { width: pw - 32, align: 'center' });
         const reopen = () => {
             Save.save();
             setText(this.goldLabel, 'Kho vàng: ' + Save.data.gold);
@@ -566,8 +593,7 @@ export class SelectScreen {
                 mkButton(ov, 'Mang', bx, y, bw, 40, BTN.ok, () => { Save.data.beastBy[c.id] = B.id; Audio.play('beast_' + B.id); reopen(); }, P ? 14 : 16);
             }
         });
-        mkLabel(ov, 'Đang chọn cho ' + c.name, FS.note, PAL.textDim, 0, -ph / 2 + 84);
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 40, 160, 46, BTN.normal, () => ov.destroy(), FS.button);
+        mkLabel(ov, 'Đang chọn cho ' + c.name, FS.note, PAL.textDim, 0, -ph / 2 + 30);
     }
 
     private buildCard(c: Character, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
@@ -701,6 +727,7 @@ export class SelectScreen {
 
     /** thử thách tuần: dùng nhân vật đang xem nếu đã mở, không thì nhân vật mở đầu tiên */
     private startWeekly(onStart: (id: string) => void) {
+        if (!Net.user) { showAccount(this.root, this.w, this.h); return; }
         const cur = CHARACTERS[this.charIdx];
         const ok = isCharacterUnlocked(cur);
         const id = ok ? cur.id : (CHARACTERS.find(c => isCharacterUnlocked(c)) || CHARACTERS[0]).id;

@@ -52,7 +52,7 @@ export class PhatTu extends Character {
         def: {
             id: 'ult_kim_chung', name: 'Kim Chung Tráo', short: 'KC', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['phat_tu'],
             desc: [
-                'Tuyệt Kỹ của Phật Tu. Chuông lớn úp xuống người, ngân 9 lần, mỗi lần một vòng rộng hơn. Lần cuối độ hóa quái thường còn dưới 20% máu thành tượng La Hán kéo quái về phía mình. Không nhận sát thương khi đang thi triển.',
+                'Chuông lớn úp xuống người, ngân 9 lần, mỗi lần một vòng rộng hơn. Lần cuối độ hóa quái thường còn dưới 20% máu thành tượng La Hán kéo quái về phía mình. Không nhận sát thương khi đang thi triển.',
                 'Tầng 1 Sa Di: +Sát thương mỗi lần ngân.',
                 'Tầng 2 Tỳ Kheo: vòng sóng rộng hơn.',
                 'Tầng 3 Thiền Sư: tượng La Hán đứng lâu hơn.',

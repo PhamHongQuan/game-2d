@@ -1,5 +1,5 @@
-import { Node, Graphics, EventTouch } from 'cc';
-import { mkNode, mkOverlay, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN, FS } from '../core/UI';
+import { Node, Graphics, EventTouch, Label, UITransform } from 'cc';
+import { mkNode, mkClose, mkOverlay, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN, FS } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -73,8 +73,9 @@ export class DexScreen {
         mkLabel(this.root, 'TÀNG KINH CÁC', FS.section, PAL.gold, 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
         // thanh tab: Yêu Quái (đang mở) và Kỹ Năng (đang phát triển)
         const tabW = P ? (pw - 30) / 2 : 180, tabX = P ? tabW / 2 + 5 : 100;
-        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, BTN.normal, () => { }, FS.button);
-        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, BTN.back, () => this.showSoon(), FS.button);
+        mkButton(this.root, 'Yêu quái', -tabX, ph / 2 - 86, tabW, 40, BTN.tab, () => { }, FS.button);
+        mkButton(this.root, 'Kỹ năng', tabX, ph / 2 - 86, tabW, 40, BTN.tabOff, () => this.showSoon(), FS.button);
+        mkClose(this.root, pw, ph, () => onClose());
         const seen = dexSeenCount();
         const kills = DEX_LIST.reduce((n, d) => n + (Save.data.dex[d.id] ? Save.data.dex[d.id].kills : 0), 0);
         mkLabel(this.root, 'Đã gặp ' + seen + '/' + DEX_LIST.length + ' loài, tổng cộng đã diệt ' + kills + ' con', FS.body, PAL.textDim, 0, ph / 2 - 128);
@@ -126,7 +127,11 @@ export class DexScreen {
                 if (d.tint) sp.color = hex(d.tint);
                 if (!known) sp.color = rgba(0, 0, 0, 255); // bóng đen
             }
-            mkLabel(b, known ? d.name : '???', 12, known ? WHITE : rgba(120, 128, 150), 0, -this.cell / 2 + 14, { width: this.cell - 8, align: 'center' });
+            // một dòng: tên dài thì co chữ cho vừa ô thay vì xuống dòng
+            const nl = mkLabel(b, known ? d.name : '???', 12, known ? WHITE : rgba(120, 128, 150), 0, -this.cell / 2 + 14);
+            nl.enableWrapText = false;
+            nl.overflow = Label.Overflow.SHRINK;
+            nl.node.getComponent(UITransform)!.setContentSize(this.cell - 8, nl.lineHeight);
             if (known && Save.data.dex[d.id].kills > 0) {
                 mkLabel(b, 'x' + Save.data.dex[d.id].kills, 12, PAL.gold, this.cell / 2 - 6, this.cell / 2 - 6, { anchorX: 1, anchorY: 1, bold: true });
             }
@@ -137,7 +142,6 @@ export class DexScreen {
         const bg = mkGfx('DetailBg', this.detail);
         panel(bg, 0, -this.dh, this.dw, this.dh, 12, PAL.panelDeep, rgba(255, 255, 255, 60), 2);
 
-        mkButton(this.root, 'Đóng', 0, -ph / 2 + 28, 160, 40, BTN.normal, () => onClose(), 18);
         const first = DEX_LIST.findIndex(d => Save.data.dex[d.id] && Save.data.dex[d.id].seen);
         this.select(first >= 0 ? first : 0);
     }
@@ -145,11 +149,11 @@ export class DexScreen {
     /** tab Kỹ Năng: chưa làm xong */
     private showSoon() {
         const ov = mkOverlay('Soon', this.root, this.w, this.h);
-        const pw = Math.min(420, this.w - 40), ph = 170;
+        const pw = Math.min(420, this.w - 40), ph = 140;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-        mkLabel(ov, 'Kỹ Năng', 26, PAL.gold, 0, 40, { bold: true, outline: true });
-        mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, 0);
-        mkButton(ov, 'Đóng', 0, -62, 160, 44, BTN.normal, () => ov.destroy(), 18);
+        mkLabel(ov, 'Kỹ năng', 26, PAL.gold, 0, ph / 2 - 36, { bold: true, outline: true });
+        mkClose(ov, pw, ph, () => ov.destroy());
+        mkLabel(ov, 'Tính năng đang phát triển', 20, WHITE, 0, -16);
     }
 
     /** chọn một ô: vẽ viền vàng và cập nhật khung chi tiết */

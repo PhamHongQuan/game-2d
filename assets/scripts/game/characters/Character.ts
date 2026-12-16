@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, Sprite, Vec2, UITransform, UIOpacity } from 'cc';
-import { TAU, mkNode, mkGfx, mkLabel, rgba, setText, arcPath, hex, panel, lighten, labelWidth, WHITE } from '../../core/UI';
+import { TAU, mkNode, mkGfx, mkLabel, rgba, setText, arcPath, hex, panel, lighten, labelWidth, WHITE, PAL } from '../../core/UI';
 import { Audio } from '../../core/Audio';
 import { Sprites } from '../Sprites';
 import { FX_RUNEBURST } from '../Fx';
@@ -199,21 +199,22 @@ export abstract class Character {
             this.g.openStory('hero');
         }
     }
-    /** dựng huy hiệu hệ tầng trên HUD; L, T là mép trái, mép trên màn hình */
-    buildHud(L: number, T: number): void {
+    /** dựng huy hiệu hệ tầng trên HUD; x là mép trái, top là mép trên, minW là bề rộng tối thiểu */
+    buildHud(x: number, top: number, minW: number): void {
         const S = this.tierStyle;
         if (!S) return;
         const P = this.g.portrait, hud = this.g.hud;
         const pad = P ? 6 : 7, rowH = P ? 14 : 16, barH = P ? 4 : 5;
         const h = pad * 2 + rowH + (P ? 2 : 3) + barH;
-        const x = L + (P ? 24 : 16), y = P ? T - 130 : T - 112;
+        const y = top - h / 2;
+        this.tierMinW = minW;
         const pipR = P ? 3.2 : 3.8, pipStep = P ? 9 : 11;
         this.tierBox = { x, y, w: 0, h, pad, pipR, pipStep, nameX: x + pad + pipR * 2 + pipStep * 4 + 7 };
         this.tierG = mkGfx('TierBadge', hud);
         this.tierNameL = mkLabel(hud, '', P ? 12 : 16, S.col, this.tierBox.nameX, y + (P ? 4 : 6), { anchorX: 0, outline: true, bold: true });
         this.tierProgL = mkLabel(hud, '', P ? 10 : 11, rgba(S.soft.r, S.soft.g, S.soft.b, 210), 0, 0, { anchorX: 1, outline: true });
         // bảng chỉ số ngay dưới huy hiệu, neo mép trên, thêm dòng thì mọc xuống
-        this.tierStatsL = mkLabel(hud, '', P ? 11 : 14, S.soft, x, P ? T - 152 : T - 138, { anchorX: 0, anchorY: 1, outline: true });
+        this.tierStatsL = mkLabel(hud, '', P ? 11 : 14, S.soft, x, top - h - 6, { anchorX: 0, anchorY: 1, outline: true });
     }
     /** cập nhật HUD riêng, gọi cùng nhịp với HUD chung */
     updateHud(): void {
@@ -221,7 +222,8 @@ export abstract class Character {
         if (!S || !label || !this.tierG || !this.tierProgL || !this.tierStatsL) return;
         if (this.tier !== this.tierNameShown) {
             this.tierNameShown = this.tier;
-            setText(label, this.tier ? this.tierName(this.tier) : S.none);
+            setText(label, this.tier ? this.tierName(this.tier) : this.tierTrack ? this.tierTrack.label : S.none);
+            label.color = this.tier ? S.col : PAL.textMute;
             this.tierNameW = labelWidth(label);
         }
         this.drawTierBadge(S);
@@ -242,6 +244,7 @@ export abstract class Character {
     private tierStatsL: Label | null = null;
     private tierBox = { x: 0, y: 0, w: 0, h: 0, pad: 0, pipR: 0, pipStep: 0, nameX: 0 };
     private tierNameW = 0;
+    private tierMinW = 0;
     private tierNameShown = -1;
 
     /** các dòng bảng chỉ số dưới huy hiệu */
@@ -290,7 +293,7 @@ export abstract class Character {
         const rowH = P ? 14 : 16, barH = P ? 4 : 5, gap = P ? 2 : 3;
         const rowY = top - pad - rowH / 2;
         const barY = top - pad - rowH - gap - barH / 2;
-        const w = pad * 2 + b.pipR * 2 + b.pipStep * 4 + 7 + this.tierNameW;
+        const w = Math.max(this.tierMinW, pad * 2 + b.pipR * 2 + b.pipStep * 4 + 7 + this.tierNameW);
         b.w = w;
         g.clear();
         panel(g, b.x, b.y - b.h / 2, w, b.h, 8, rgba(8, 10, 18, 205), rgba(S.edge.r, S.edge.g, S.edge.b, 130), 1.2);

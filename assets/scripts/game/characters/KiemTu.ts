@@ -51,7 +51,7 @@ export class KiemTu extends Character {
         def: {
             id: 'ult_thien_kiem', name: 'Vạn Kiếm Quy Tông', short: 'VK', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['kiem_tu'],
             desc: [
-                'Tuyệt Kỹ của Kiếm Tu. Thanh nộ tự đầy theo thời gian, giết yêu thú thì đầy nhanh hơn. Đầy thì nhấn Space hoặc nút tròn. Vạn kiếm mưa xuống khắp màn hình, cự kiếm giáng vào con mạnh nhất, sóng kiếm quét sạch màn hình. Bất tử khi đang thi triển.',
+                'Thanh nộ tự đầy theo thời gian, giết yêu thú thì đầy nhanh hơn. Đầy thì nhấn Space hoặc nút tròn. Vạn kiếm mưa xuống khắp màn hình, cự kiếm giáng vào con mạnh nhất, sóng kiếm quét sạch yêu thú. Bất tử khi đang thi triển.',
                 'Tầng 1, Kiếm Khí: 90 thanh kiếm rơi',
                 'Tầng 2, Kiếm Ý: 120 thanh kiếm rơi',
                 'Tầng 3, Kiếm Thế: 150 thanh kiếm rơi',

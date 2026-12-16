@@ -68,7 +68,7 @@ export const TONG_MON: TongMonDef[] = [
     { id: 'ho_the', name: 'Hộ Thể', icon: 'icon_kim_cang', desc: '+1 giáp', max: 5, cost: 80, apply: (s, lv) => { s.armor += lv; } },
     { id: 'hoi_xuan', name: 'Hồi Xuân', icon: 'icon_thanh_moc', desc: '+0,2 máu hồi mỗi giây', max: 5, cost: 60, apply: (s, lv) => { s.regen += 0.2 * lv; } },
     { id: 'than_phap', name: 'Thân Pháp', icon: 'icon_truy_phong', desc: '+2% tốc độ di chuyển', max: 5, cost: 60, apply: (s, lv) => { s.speed *= 1 + 0.02 * lv; } },
-    { id: 'than_thuc', name: 'Thần Thức', icon: 'icon_than_thuc', desc: '+10% bán kính hút vật phẩm', max: 5, cost: 40, apply: (s, lv) => { s.pickup *= 1 + 0.1 * lv; } },
+    { id: 'than_thuc', name: 'Thần Thức', icon: 'icon_than_thuc', desc: '+10% tầm hút vật phẩm', max: 5, cost: 40, apply: (s, lv) => { s.pickup *= 1 + 0.1 * lv; } },
     { id: 'ngo_tinh', name: 'Ngộ Tính', icon: 'icon_ngo_tinh', desc: '+4% tu vi nhận được', max: 5, cost: 80, apply: (s, lv) => { s.xpMult *= 1 + 0.04 * lv; } },
     { id: 'tu_tai', name: 'Tụ Tài', icon: 'icon_item_gold', desc: '+5% vàng cuối ván', max: 5, cost: 100 },
 ];

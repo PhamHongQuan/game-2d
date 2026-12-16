@@ -25,10 +25,16 @@ declare module './Game' {
         floatText(x: number, y: number, s: string, color: Color, size: number): void;
         updateTexts(dt: number): void;
         statCells(): [string, string, boolean][];
-        buildStatHud(): void;
+        buildStatPanel(parent: Node, x: number, y: number, corner?: boolean): Node;
+        toggleStatHud(): void;
         updateStatHud(dt: number): void;
     }
 }
+
+/** mép trái cột HUD góc trên trái, mép dưới thanh máu tính từ đỉnh màn hình */
+const HUD_X = 16, HP_BOTTOM = 52;
+/** bề rộng tối thiểu của thanh máu và các huy hiệu dưới nó */
+const hudW = (P: boolean): number => P ? 220 : 260;
 
 /** Game: HUD: huy hiệu cảnh giới, thanh kỹ năng, hồi chiêu, joystick. Gắn vào Game.prototype trong Game.ts */
 export const HudMethods = {
@@ -41,18 +47,20 @@ export const HudMethods = {
         this.hudG = mkGfx('Bars', this.hud);
         this.joyG = mkGfx('Joystick', this.hud);
         this.lvLabel = mkLabel(this.hud, '', this.fs(14), WHITE, 0, this.portrait ? T - 18 : T - 8, { outline: true, bold: true });
-        this.hpLabel = mkLabel(this.hud, '', this.fs(15), WHITE, L + 20 + 130, T - 41, { outline: true, bold: true });
-        this.lifeL = mkLabel(this.hud, '', this.fs(14), PAL.soft, L + 20 + 260 + 12, T - 41, { anchorX: 0, outline: true, bold: true }); // mạng phụ
+        const hpW = hudW(this.portrait);
+        this.hpLabel = mkLabel(this.hud, '', this.fs(15), WHITE, L + HUD_X + hpW / 2, T - HP_BOTTOM + 11, { outline: true, bold: true });
+        this.lifeL = mkLabel(this.hud, '', this.fs(14), PAL.soft, L + HUD_X + hpW + 12, T - HP_BOTTOM + 11, { anchorX: 0, outline: true, bold: true }); // mạng phụ
         // màn hình dọc: chữ lớn gấp đôi nên các dòng được xếp cách xa hơn để không đè nhau
         const P = this.portrait;
         // cảnh giới: huy hiệu nền tối, 5 chấm tầng + tên cảnh giới + tên tầng
         const rbPad = P ? 9 : 12, rbR = P ? 3.6 : 4.6, rbStep = P ? 9.5 : 12.5, rbGap = P ? 8 : 10;
-        const rbH = P ? 24 : 32, rbX = L + (P ? 24 : 16), rbY = P ? T - 84 : T - 74;
+        // cột góc trên trái: thanh máu, huy hiệu cảnh giới, huy hiệu hệ tầng; cùng mép trái, cùng bề rộng tối thiểu, cách nhau 6
+        const rbH = P ? 24 : 32, rbX = L + HUD_X, rbY = T - HP_BOTTOM - 3 - 6 - rbH / 2;
         const rbNameX = rbX + rbPad + rbR * 2 + rbStep * 4 + rbGap;
         this.realmBox = { x: rbX, y: rbY, w: 0, h: rbH, pad: rbPad, pipR: rbR, pipStep: rbStep, nameX: rbNameX };
         this.realmLabel = mkLabel(this.hud, '', P ? this.fs(14) : this.fs(22), WHITE, rbNameX, rbY + (P ? 2 : 3), { anchorX: 0, outline: true, bold: true });
         this.stageLabel = mkLabel(this.hud, '', P ? this.fs(11) : this.fs(15), PAL.text, rbNameX, rbY + (P ? 1 : 2), { anchorX: 0, outline: true });
-        this.char.buildHud(L, T); // nhãn riêng của nhân vật, vd. dòng Kiếm Đạo, nằm dưới dòng cảnh giới
+        this.char.buildHud(L + HUD_X, rbY - rbH / 2 - 6, hudW(P)); // huy hiệu hệ tầng của nhân vật, ngay dưới huy hiệu cảnh giới
         this.timeLabel = this.portrait
             ? mkLabel(this.hud, '00:00', this.fs(26), WHITE, w / 2 - 14, T - 41, { anchorX: 1, outline: true, bold: true }) // màn dọc: cùng hàng thanh máu, bên phải
             : mkLabel(this.hud, '00:00', this.fs(30), WHITE, 0, T - 46, { outline: true, bold: true });
@@ -84,10 +92,11 @@ export const HudMethods = {
             if (this.state === 'play') this.togglePause();
             this.openCodex();
         }, 17);
-        this.buildStatHud();
+        this.statChip = P ? mkButton(this.hud, 'Chỉ số', w / 2 - 58, -h / 2 + 240, 84, 36, BTN.back, () => this.toggleStatHud(), 14)
+            : mkButton(this.hud, 'Chỉ số', w / 2 - 264, -h / 2 + 36, 110, 50, BTN.back, () => this.toggleStatHud(), 17);
     },
 
-    /** các ô chỉ số trên màn chơi: [tên, giá trị, đang cao hơn chỉ số gốc]. Màn dọc chỉ giữ 6 ô quan trọng */
+    /** các ô chỉ số: [tên, giá trị, đang cao hơn chỉ số gốc] */
     statCells(this: Game): [string, string, boolean][] {
         const s = this.stats, b = this.char.base;
         const dmg = s.dmgMult * this.char.damageMult(), guard = 1 - this.char.hurtMult();
@@ -104,50 +113,49 @@ export const HudMethods = {
             ['Số đạn', '+' + s.projBonus, s.projBonus > 0],
             ['Hút đồ', '' + Math.round(s.pickup), s.pickup > b.pickup + 0.5],
         ];
-        return this.portrait ? all.slice(0, 6) : all;
+        return all;
     },
 
-    /** bảng chỉ số luôn hiện ở góc dưới phải, cạnh nút Tuyệt Kỹ. Chạm để thu gọn hoặc mở lại */
-    buildStatHud(this: Game): void {
-        const P = this.portrait, w = this.w, h = this.h;
-        const cells = this.statCells(), rows = Math.ceil(cells.length / 2);
-        const fs = P ? 11 : 13, rowH = P ? 15 : 18, colW = P ? 84 : 128, pad = P ? 6 : 8;
-        const bw = colW * 2 + pad * 3, bh = rows * rowH + pad * 2;
-        // PC: bên trái nút Tuyệt Kỹ, trên nút Đồ Giám. Màn dọc: phía trên nút Tuyệt Kỹ
-        const right = w / 2 - (P ? 14 : 130), bottom = -h / 2 + (P ? 232 : 72);
-        const box = mkNode('StatHud', this.hud, right - bw / 2, bottom + bh / 2, bw, bh);
-        this.statBox = box;
-        const bg = mkGfx('Bg', box);
-        panel(bg, -bw / 2, -bh / 2, bw, bh, RAD.small, rgba(10, 12, 20, 170), rgba(255, 255, 255, 40), 1);
-        this.statLs.length = 0;
+    /** bảng chỉ số, tâm tại x, y; corner thì x, y là góc dưới phải. Chỉ số cao hơn gốc tô xanh */
+    buildStatPanel(this: Game, parent: Node, x: number, y: number, corner = false): Node {
+        const P = this.portrait, cells = this.statCells(), rows = Math.ceil(cells.length / 2);
+        const rowH = P ? 20 : 24, colW = P ? 112 : 128, pad = P ? 10 : 12, headH = P ? 30 : 36;
+        const bw = colW * 2 + pad * 3, bh = headH + rows * rowH + pad;
+        const box = mkNode('StatPanel', parent, corner ? x - bw / 2 : x, corner ? y + bh / 2 : y, bw, bh);
+        const edge = PAL.gold.clone();
+        edge.a = 90;
+        panel(mkGfx('Bg', box), -bw / 2, -bh / 2, bw, bh, RAD.small, PAL.panelDeep, edge, 2);
+        mkLabel(box, 'CHỈ SỐ', FS.body, PAL.gold, 0, bh / 2 - headH / 2 - 2, { bold: true });
         cells.forEach((c, i) => {
             const col = i % 2, row = Math.floor(i / 2);
-            const x0 = -bw / 2 + pad + col * (colW + pad), y = bh / 2 - pad - rowH / 2 - row * rowH;
-            mkLabel(box, c[0], fs, PAL.textMute, x0, y, { anchorX: 0, outline: true });
-            this.statLs.push(mkLabel(box, c[1], fs, WHITE, x0 + colW, y, { anchorX: 1, outline: true, bold: true }));
+            const x0 = -bw / 2 + pad + col * (colW + pad), y = bh / 2 - headH - rowH / 2 - row * rowH;
+            mkLabel(box, c[0], FS.note, PAL.textMute, x0, y, { anchorX: 0 });
+            mkLabel(box, c[1], FS.note, c[2] ? PAL.jade : WHITE, x0 + colW, y, { anchorX: 1, bold: true });
         });
-        const tab = mkLabel(this.hud, 'Chỉ số', fs, PAL.textMute, right, bottom + 10, { anchorX: 1, outline: true });
-        tab.node.active = false;
-        const toggle = () => { box.active = !box.active; tab.node.active = !box.active; };
-        box.on(Node.EventType.TOUCH_END, toggle, this);
-        tab.node.getComponent(UITransform)!.setContentSize(70, 26);
-        tab.node.on(Node.EventType.TOUCH_END, toggle, this);
-        this.statT = 0;
+        return box;
     },
 
-    /** cập nhật 4 lần mỗi giây, chỉ đổi chữ khi giá trị đổi để khỏi vẽ lại nhãn mỗi khung */
+    /** nút Chỉ số hoặc phím Tab: mở, đóng bảng chỉ số ngay trên nút */
+    toggleStatHud(this: Game): void {
+        if (this.statHud) { this.statHud.destroy(); this.statHud = null; return; }
+        const P = this.portrait, w = this.w, h = this.h;
+        // PC: bên trái nút Đồ Giám, mép phải thẳng mép phải nút Chỉ số. Màn dọc: trên nút Chỉ số
+        this.statHud = P ? this.buildStatPanel(this.hud, w / 2 - 16, -h / 2 + 266, true)
+            : this.buildStatPanel(this.hud, w / 2 - 209, -h / 2 + 69, true);
+        this.statKey = this.statCells().map((c) => c[1]).join('|');
+        this.statT = 0.25;
+    },
+
+    /** bảng đang mở: 4 lần mỗi giây so giá trị, đổi thì dựng lại */
     updateStatHud(this: Game, dt: number): void {
-        if (!this.statBox || !this.statBox.active) return;
+        if (!this.statHud) return;
         this.statT -= dt;
         if (this.statT > 0) return;
         this.statT = 0.25;
-        const cells = this.statCells();
-        for (let i = 0; i < this.statLs.length && i < cells.length; i++) {
-            const l = this.statLs[i];
-            setText(l, cells[i][1]);
-            const c = cells[i][2] ? PAL.jade : WHITE;
-            if (!l.color.equals(c)) l.color = c;
-        }
+        const key = this.statCells().map((c) => c[1]).join('|');
+        if (key === this.statKey) return;
+        this.toggleStatHud();
+        this.toggleStatHud();
     },
 
     /** huy hiệu cảnh giới: khung tối viền màu cảnh giới, 5 chấm tầng, tên cảnh giới + tên tầng */
@@ -165,7 +173,7 @@ export const HudMethods = {
         }
         const stageX = b.nameX + this.realmNameW + (this.portrait ? 4 : 5);
         this.stageLabel.node.setPosition(stageX, this.stageLabel.node.position.y, 0);
-        b.w = stageX + this.stageNameW + b.pad - b.x;
+        b.w = Math.max(hudW(this.portrait), stageX + this.stageNameW + b.pad - b.x);
         panel(g, b.x, b.y - b.h / 2, b.w, b.h, RAD.small, rgba(8, 10, 18, 210), rgba(rc.r, rc.g, rc.b, 150), 1.5);
         for (let i = 0; i < 5; i++) {
             const cx = b.x + b.pad + b.pipR + i * b.pipStep, past = i < stage, cur = i === stage;
@@ -372,7 +380,7 @@ export const HudMethods = {
         g.rect(L, T - xpH, w * Math.min(1, this.xp / this.xpNeed), xpH);
         g.fill();
         // thanh máu
-        const bx = L + 20, by = T - 52, bw = 260, bh = 22;
+        const bx = L + HUD_X, by = T - HP_BOTTOM, bw = hudW(this.portrait), bh = 22;
         panel(g, bx - 3, by - 3, bw + 6, bh + 6, 7, rgba(10, 12, 20, 220), rgba(255, 255, 255, 60), 1);
         const ratio = Math.max(0, this.hp / this.stats.maxHp);
         g.fillColor = ratio > 0.3 ? PAL.hp : PAL.hot;

@@ -1,5 +1,5 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform, EventTouch } from 'cc';
-import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
 import { Audio } from '../core/Audio';
 import type { Board, AccountInfo } from '../core/Net';
@@ -11,7 +11,7 @@ import { Sprites } from '../game/Sprites';
 
 const ERRORS: { [code: string]: string } = {
     offline: 'Không kết nối được máy chủ',
-    username_taken: 'Đạo hiệu này đã có người dùng',
+    username_taken: 'Đạo hiệu này đã có người lấy',
     bad_username: 'Đạo hiệu dài 3 đến 20 ký tự, chỉ gồm chữ, số và dấu gạch dưới',
     bad_password: 'Mật khẩu dài 6 đến 72 ký tự',
     bad_login: 'Sai đạo hiệu hoặc mật khẩu',
@@ -246,13 +246,7 @@ function loggedIn(c: Col, rebuild: () => void) {
         link(c.n, a.email ? 'Xác thực' : 'Thêm email', cw / 2 - 8, cy - 32, () => { verifyView = true; rebuild(); });
     });
     const st = msgLine(c);
-    const status = () => say(st, Net.conflict ? 'Dữ liệu trên máy và máy chủ khác nhau, cần chọn bản giữ lại'
-        : Net.syncing ? 'Đang đồng bộ...' : 'Đã lưu lên máy chủ, đổi máy vẫn chơi tiếp được', true);
-    status();
-    cta(c, 'Đồng bộ ngay', () => {
-        say(st, 'Đang đồng bộ...', true);
-        Net.pull().then(() => { if (st.isValid) status(); });
-    });
+    if (Net.conflict) say(st, 'Dữ liệu trên máy và máy chủ khác nhau, cần chọn bản giữ lại', true);
     const y = c.take(44, 20), bw = (cw - 12) / 2;
     mkButton(c.n, 'Đăng xuất', -(bw / 2 + 6), y, bw, 44, BTN.danger, () => { Net.logout(); rebuild(); }, FS.button);
     mkButton(c.n, 'Thoát mọi máy', bw / 2 + 6, y, bw, 44, BTN.danger, () => {
@@ -307,7 +301,6 @@ function forgotForm(c: Col, rebuild: () => void) {
         });
     };
     if (!s2) {
-        note(c, 'Bước 1/2. Nhập email đã đăng ký để nhận mã.');
         const email = input(c, 'Email', false, 254);
         email.string = keep.email;
         const msg = msgLine(c);
@@ -316,7 +309,7 @@ function forgotForm(c: Col, rebuild: () => void) {
         cta(c, 'Gửi mã', go);
         return;
     }
-    note(c, 'Bước 2/2. Mã đã gửi tới ' + keep.email + ', có hạn 15 phút.');
+    note(c, 'Mã đã gửi tới ' + keep.email + ', có hạn 15 phút.');
     const code = inputBtn(c, 'Mã 6 số', 'Gửi lại', () => send(keep.email, msg, () => say(msg, 'Đã gửi mã mới, xem hộp thư', true)), 6);
     const pass = input(c, 'Mật khẩu mới', true);
     const pass2 = input(c, 'Nhập lại mật khẩu', true);
@@ -357,7 +350,7 @@ function loginForm(c: Col, rebuild: () => void) {
         rebuild();
     };
     tabs(c, reg, mode);
-    note(c, reg ? 'Email dùng để lấy lại mật khẩu khi quên.' : 'Lưu tiến trình lên máy chủ và ghi danh Thiên Bảng.');
+    if (reg) note(c, 'Email dùng để lấy lại mật khẩu khi quên.');
     const user = input(c, 'Đạo hiệu', false);
     const email = reg ? input(c, 'Email', false, 254) : null;
     if (email) email.string = keep.email;
@@ -419,147 +412,226 @@ export function showConflict(parent: Node, w: number, h: number, onDone: () => v
     mkButton(ov, 'Dùng bản trên máy này', 0, -106, bw, 44, BTN.gold, () => pick(false), P ? 15 : 17);
 }
 
+/** khung chung của Thiên Bảng và Đạo Hữu: nền, tiêu đề, nút quay lại, hai tab; below là mép trên phần nội dung dưới tab */
+interface Big {
+    ov: Node; pw: number; ph: number; P: boolean;
+    x0: number; x1: number; fs: number;
+    offs: (() => void)[];
+    close: () => void;
+    tabY: number; below: number;
+}
+
+function bigFrame(parent: Node, w: number, h: number, name: string, title: string): Big {
+    const P = h > w;
+    const ov = overlay(parent, name, w, h);
+    const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
+    panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, RAD.big, PAL.panel, PAL.gold, 2);
+    const ty = ph / 2 - (P ? 32 : 38);
+    mkLabel(ov, title, FS.section, PAL.gold, 0, ty, { bold: true, outline: true });
+    const offs: (() => void)[] = [];
+    const close = () => { for (const o of offs) o(); ov.destroy(); };
+    mkClose(ov, pw, ph, close);
+    const tabY = ty - (P ? 52 : 62);
+    const below = tabY - (P ? 18 : 20) - 12;
+    return { ov, pw, ph, P, x0: -pw / 2 + 24, x1: pw / 2 - 24, fs: FS.body, offs, close, tabY, below };
+}
+
+/** hai tab chia đôi bề ngang, tab đang chọn sáng hơn */
+function bigTabs(B: Big, names: string[], cur: number, pick: (i: number) => void): Node[] {
+    const iw = B.x1 - B.x0, tw = (iw - 12) / 2, th = B.P ? 36 : 40;
+    return names.map((t, i) => mkButton(B.ov, t, (i === 0 ? -1 : 1) * (tw / 2 + 6), B.tabY, tw, th, i === cur ? BTN.tab : BTN.tabOff, () => pick(i), FS.button));
+}
+
+/** khung tối chứa danh sách, mép trên top, mép dưới bottom */
+function listBox(parent: Node, B: Big, top: number, bottom: number) {
+    const edge = PAL.textMute.clone();
+    edge.a = 60;
+    panel(mkGfx('Box', parent), B.x0, bottom, B.x1 - B.x0, top - bottom, RAD.small, PAL.panelDeep, edge, 2);
+}
+
+/** dòng tiêu đề cột trong khung và vạch kẻ dưới nó; trả về tâm y của hàng đầu tiên */
+function colHead(parent: Node, B: Big, top: number, cols: number[], names: string[], rowH: number): number {
+    const y = top - 20;
+    names.forEach((t, i) => mkLabel(parent, t, FS.note, PAL.textMute, cols[i], y, { anchorX: i === names.length - 1 ? 1 : 0 }));
+    const g = mkGfx('Line', parent);
+    const c = PAL.textMute.clone();
+    c.a = 60;
+    g.strokeColor = c;
+    g.lineWidth = 2;
+    g.moveTo(B.x0 + 8, top - 40);
+    g.lineTo(B.x1 - 8, top - 40);
+    g.stroke();
+    return top - 44 - rowH / 2;
+}
+
+/** nền một hàng: hàng chẵn hơi sáng, hàng của mình viền xanh */
+function rowBg(parent: Node, B: Big, y: number, rowH: number, i: number, mine: boolean) {
+    if (i % 2 === 1 && !mine) return;
+    const g = mkGfx('Row', parent);
+    const fill = mine ? PAL.sky.clone() : WHITE.clone();
+    fill.a = mine ? 28 : 8;
+    panel(g, B.x0 + 6, y - rowH / 2 + 2, B.x1 - B.x0 - 12, rowH - 4, 6, fill, mine ? PAL.sky : undefined, 2);
+}
+
+/** thẻ dưới cùng của khung: chữ bên trái, nút hoặc chữ nổi bật bên phải */
+function footCard(parent: Node, B: Big, y: number, h: number, text: string, right: string, btn?: () => void) {
+    const edge = PAL.gold.clone();
+    edge.a = 70;
+    panel(mkGfx('Card', parent), B.x0, y - h / 2, B.x1 - B.x0, h, RAD.small, PAL.panelDeep, edge, 2);
+    mkLabel(parent, text, FS.body, PAL.textDim, B.x0 + 16, y, { anchorX: 0 });
+    if (btn) {
+        const bw = B.P ? 110 : 140;
+        mkButton(parent, right, B.x1 - 8 - bw / 2, y, bw, h - 14, BTN.ok, btn, FS.button);
+    } else if (right) mkLabel(parent, right, FS.section, PAL.gold, B.x1 - 16, y, { anchorX: 1, bold: true });
+}
+
+/** tên trường phái ngắn: Kiếm tu, Phù tu... */
+function school(id: string): string {
+    const c = CHARACTERS.find((x) => x.id === id);
+    return c ? c.title.split(' ').slice(0, 2).join(' ') : '';
+}
+
 /** Thiên Bảng: xếp hạng thời gian sống, mỗi người một dòng; hai bảng toàn bộ và thí luyện tuần */
 export function showBoard(parent: Node, w: number, h: number) {
-    const P = h > w;
-    const ov = overlay(parent, 'Board', w, h);
-    const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
-    panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-    mkLabel(ov, 'THIÊN BẢNG', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
-    const online = mkLabel(ov, '', FS.note, rgba(150, 220, 170), pw / 2 - 20, ph / 2 - 40, { anchorX: 1 });
-    const showOnline = () => { if (online.isValid) setText(online, Net.online > 0 ? Net.online + ' người đang chơi' : ''); };
-    showOnline();
-    const offs = [Net.on('online', showOnline)];
-
-    const list = mkNode('List', ov);
-    // tiêu đề cột nằm ở top + rowH - 6, phải thấp hơn hàng chọn nhân vật ở dưới hai nút tab
-    const rowH = P ? 34 : 36, top = ph / 2 - 200, maxRows = Math.max(3, Math.floor((top - (-ph / 2 + 120)) / rowH) + 1);
-    let weekly = false;
-    // lọc theo nhân vật: '' là mọi nhân vật, bấm để xoay vòng
+    const B = bigFrame(parent, w, h, 'Board', 'THIÊN BẢNG');
+    const { ov, P, ph } = B;
     const chars = [''].concat(CHARACTERS.filter((c) => c.available).map((c) => c.id));
-    let ci = 0;
-    let charBtn: Node | null = null;
-    const charButton = () => {
-        if (charBtn) charBtn.destroy();
-        const id = chars[ci], text = 'Nhân vật: ' + (id ? getCharacter(id).name : 'Tất cả');
-        charBtn = mkButton(ov, text, 0, ph / 2 - 132, Math.min(300, pw - 40), 36, id ? BTN.gold : BTN.back, () => {
-            ci = (ci + 1) % chars.length;
-            charButton();
-            load();
-        }, P ? 14 : 15);
+    let weekly = 0, ci = 0, seq = 0;
+    let tabs: Node[] = [], chips: Node[] = [];
+    const chipH = P ? 32 : 34, chipY = B.below - chipH / 2;
+    // chật thì chia hai hàng
+    const perRow = (B.x1 - B.x0) / chars.length >= 96 ? chars.length : Math.ceil(chars.length / 2);
+    const chipRows = Math.ceil(chars.length / perRow);
+    const boxTop = chipY - chipH / 2 - (chipRows - 1) * (chipH + 8) - 12;
+    const footH = P ? 50 : 56, footY = -ph / 2 + 16 + footH / 2, boxBottom = footY + footH / 2 + 12;
+    const list = mkNode('List', ov);
+    const build = () => {
+        for (const t of tabs) t.destroy();
+        for (const c of chips) c.destroy();
+        tabs = bigTabs(B, ['Toàn bộ', 'Thí luyện tuần'], weekly, (i) => { weekly = i; build(); load(); });
+        const cw = ((B.x1 - B.x0) - (perRow - 1) * 8) / perRow;
+        chips = chars.map((id, i) => {
+            const r = Math.floor(i / perRow), k = i % perRow;
+            const inRow = Math.min(perRow, chars.length - r * perRow);
+            const x = -((inRow - 1) * (cw + 8)) / 2 + k * (cw + 8);
+            return mkButton(ov, id ? school(id) : 'Tất cả', x, chipY - r * (chipH + 8), cw, chipH, i === ci ? BTN.gold : BTN.tabOff, () => { ci = i; build(); load(); }, FS.note);
+        });
     };
-    const tabs: Node[] = [];
-    let seq = 0;
     const load = () => {
         const my = ++seq;
         list.destroyAllChildren();
-        const info = mkLabel(list, 'Đang tải...', FS.body, PAL.textDim, 0, 0);
-        Net.board(weekly, weekIndex(), chars[ci]).then((r) => {
+        listBox(list, B, boxTop, boxBottom);
+        const info = mkLabel(list, 'Đang tải...', FS.body, PAL.textDim, 0, (boxTop + boxBottom) / 2);
+        Net.board(weekly === 1, weekIndex(), chars[ci]).then((r) => {
             if (!list.isValid || my !== seq) return;
             if (!r.ok || !r.data) { setText(info, errText(r.error)); return; }
             info.node.destroy();
-            fill(list, r.data, pw, P, top, rowH, maxRows, ph);
+            fill(list, B, r.data, boxTop, boxBottom, footY, footH, () => showAccount(parent, w, h));
         });
     };
-    const tab = (i: number, text: string) => {
-        const tw = Math.min(200, (pw - 60) / 2);
-        const on = weekly === (i === 1);
-        tabs[i] = mkButton(ov, text, (i === 0 ? -1 : 1) * (tw / 2 + 6), ph / 2 - 86, tw, 38, on ? BTN.normal : BTN.back, () => {
-            weekly = i === 1;
-            for (const t of tabs) t.destroy();
-            tab(0, 'TOÀN BỘ');
-            tab(1, 'THÍ LUYỆN TUẦN');
-            load();
-        }, P ? 14 : 16);
-    };
-    tab(0, 'TOÀN BỘ');
-    tab(1, 'THÍ LUYỆN TUẦN');
-    charButton();
+    build();
     load();
-    const offRec = Net.on('record', () => load());
-    offs.push(offRec);
-    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, FS.button);
+    B.offs.push(Net.on('record', load), Net.on('auth', load));
 }
 
-function fill(list: Node, b: Board, pw: number, P: boolean, top: number, rowH: number, maxRows: number, ph: number) {
-    const fs = P ? 13 : 16, x0 = -pw / 2 + 24, x1 = pw / 2 - 24;
-    const cols = P ? [x0, x0 + 40, x1 - 150, x1] : [x0, x0 + 56, x0 + 330, x1 - 190, x1];
-    const head = P ? ['#', 'Đạo hiệu', 'Cảnh giới', 'Thời gian'] : ['#', 'Đạo hiệu', 'Nhân vật', 'Cảnh giới', 'Thời gian'];
-    head.forEach((t, i) => mkLabel(list, t, fs - 1, PAL.textMute, cols[i], top + rowH - 6, { anchorX: i === head.length - 1 ? 1 : 0 }));
-    if (!b.rows.length) mkLabel(list, 'Chưa có ai ghi danh.', fs, PAL.textDim, 0, top - 40);
+function fill(list: Node, B: Big, b: Board, top: number, bottom: number, footY: number, footH: number, login: () => void) {
+    const { P, x0, x1, fs } = B;
+    const rowH = P ? 34 : 38, rx = x0 + (P ? 26 : 32);
+    const cols = P ? [x0 + 10, x0 + 58, x1 - 150, x1 - 12] : [x0 + 12, x0 + 72, x0 + 300, x1 - 220, x1 - 16];
+    const names = P ? ['Hạng', 'Đạo hiệu', 'Cảnh giới', 'Sống'] : ['Hạng', 'Đạo hiệu', 'Trường phái', 'Cảnh giới', 'Sống được'];
+    const y0 = colHead(list, B, top, cols, names, rowH);
+    const maxRows = Math.max(3, Math.floor((y0 + rowH / 2 - bottom - 6) / rowH));
     const me = Net.user ? Net.user.name : '';
+    if (!b.rows.length) {
+        const cy = (y0 + bottom) / 2;
+        mkLabel(list, 'Chưa có ai ghi danh.', fs, PAL.textDim, 0, cy);
+    }
+    const medal = [PAL.gold, PAL.textDim, PAL.bronze];
     b.rows.slice(0, maxRows).forEach((r, i) => {
-        const y = top - i * rowH;
-        const c = r.name === me ? PAL.sky : r.rank <= 3 ? PAL.gold : WHITE;
-        const ch = getCharacter(r.charId);
-        const vals = P
-            ? ['' + r.rank, r.name, r.realmName, fmtTime(r.time)]
-            : ['' + r.rank, r.name, ch ? ch.name : r.charId, r.realmName + ' · cấp ' + r.level, fmtTime(r.time)];
-        vals.forEach((t, j) => mkLabel(list, t, fs, c, cols[j], y, { anchorX: j === vals.length - 1 ? 1 : 0 }));
+        const y = y0 - i * rowH, mine = r.name === me;
+        rowBg(list, B, y, rowH, i, mine);
+        if (r.rank <= 3) {
+            const g = mkGfx('Medal', list);
+            g.fillColor = medal[r.rank - 1];
+            g.circle(rx, y, P ? 11 : 13);
+            g.fill();
+            mkLabel(list, '' + r.rank, FS.note, PAL.panel, rx, y + 1, { bold: true });
+        } else mkLabel(list, '' + r.rank, fs, PAL.textMute, rx, y);
+        const c = mine ? PAL.sky : WHITE;
+        const vals = P ? [r.name, r.realmName, fmtTime(r.time)]
+            : [r.name, school(r.charId), r.realmName + ' · cấp ' + r.level, fmtTime(r.time)];
+        vals.forEach((t, j) => {
+            const last = j === vals.length - 1;
+            mkLabel(list, t, fs, last ? PAL.gold : j === 0 ? c : PAL.textDim, cols[j + 1], y, { anchorX: last ? 1 : 0, bold: j === 0 || last });
+        });
     });
-    const foot = b.mine ? 'Hạng của đạo hữu: ' + b.mine.rank + ' · ' + fmtTime(b.mine.time)
-        : Net.user ? 'Đạo hữu chưa có ván nào trên bảng này' : 'Đăng nhập trong Cài đặt để ghi danh Thiên Bảng';
-    mkLabel(list, foot, fs, PAL.sky, 0, -ph / 2 + 84, { bold: true, width: pw - 40, align: 'center' });
+    if (b.mine) footCard(list, B, footY, footH, 'Hạng của đạo hữu', '#' + b.mine.rank + ' · ' + fmtTime(b.mine.time));
+    else if (Net.user) footCard(list, B, footY, footH, 'Đạo hữu chưa có ván nào trên bảng này', '');
+    else footCard(list, B, footY, footH, P ? 'Đăng nhập để ghi danh' : 'Đăng nhập để ghi danh Thiên Bảng', 'Đăng nhập', login);
 }
 
 /** Đạo hữu: chat thế giới và danh sách người đang online */
 export function showSocial(parent: Node, w: number, h: number) {
-    const P = h > w;
-    const ov = overlay(parent, 'Social', w, h);
-    const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
-    panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-    mkLabel(ov, 'ĐẠO HỮU', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
-    const body = mkNode('Body', ov);
-    const offs: (() => void)[] = [];
-    const tabs: Node[] = [];
+    const B = bigFrame(parent, w, h, 'Social', 'ĐẠO HỮU');
+    const body = mkNode('Body', B.ov);
+    const own: (() => void)[] = [];
+    let tabs: Node[] = [];
     let cur = 0;
     const open = (i: number) => {
         cur = i;
-        for (const o of offs) o();
-        offs.length = 0;
+        for (const o of own) o();
+        own.length = 0;
         body.destroyAllChildren();
         for (const t of tabs) t.destroy();
-        tab(0, 'TRÒ CHUYỆN');
-        tab(1, 'ĐANG ONLINE');
-        if (i === 0) chatTab(body, pw, ph, P, offs);
-        else whoTab(body, pw, ph, P, offs);
+        const n = Net.online > 0 ? ' · ' + Net.online : '';
+        tabs = bigTabs(B, ['Trò chuyện', 'Đang online' + n], cur, open);
+        const top = B.below;
+        if (i === 0) chatTab(body, B, top, own, () => showAccount(parent, w, h));
+        else whoTab(body, B, top, own);
     };
-    const tab = (i: number, text: string) => {
-        const tw = Math.min(200, (pw - 60) / 2);
-        tabs[i] = mkButton(ov, text, (i === 0 ? -1 : 1) * (tw / 2 + 6), ph / 2 - 86, tw, 38, cur === i ? BTN.normal : BTN.back, () => open(i), P ? 14 : 16);
-    };
+    B.offs.push(() => { for (const o of own) o(); });
+    B.offs.push(Net.on('auth', () => { if (body.isValid) open(cur); }));
     open(0);
-    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, FS.button);
 }
 
-function chatTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => void)[]) {
-    const fs = P ? 13 : 16, x0 = -pw / 2 + 24, lw = pw - 48;
-    const inputY = -ph / 2 + 98, top = ph / 2 - 116, bottom = inputY + 34;
+function chatTab(body: Node, B: Big, top: number, offs: (() => void)[], login: () => void) {
+    const { P, x0, x1, ph } = B;
+    const barH = P ? 44 : 48, barY = -ph / 2 + 16 + barH / 2, bottom = barY + barH / 2 + 12;
+    listBox(body, B, top, bottom);
     const lines = mkNode('Lines', body);
+    const lw = x1 - x0 - 32, lx = x0 + 16;
     // vẽ từ tin mới nhất ở dưới lên, hết chỗ thì dừng
     const draw = () => {
         if (!lines.isValid) return;
         lines.destroyAllChildren();
         const me = Net.user ? Net.user.name : '';
-        let y = bottom;
+        let y = bottom + 12;
         for (let i = Net.chatLog.length - 1; i >= 0; i--) {
             const l = Net.chatLog[i];
-            const c = l.sys ? PAL.textMute : l.name === me ? PAL.sky : WHITE;
-            const lab = mkLabel(lines, l.sys ? l.text : l.name + ': ' + l.text, fs, c, x0, y, { anchorX: 0, anchorY: 0, width: lw });
-            const lh = labelHeight(lab);
-            if (y + lh > top) { lab.node.destroy(); break; }
-            y += lh + 6;
+            if (l.sys) {
+                const s = mkLabel(lines, l.text, FS.note, PAL.textMute, 0, y, { anchorY: 0, width: lw, align: 'center' });
+                const sh = labelHeight(s);
+                if (y + sh > top - 12) { s.node.destroy(); break; }
+                y += sh + 10;
+                continue;
+            }
+            const t = mkLabel(lines, l.text, FS.body, PAL.text, lx, y, { anchorX: 0, anchorY: 0, width: lw });
+            const th = labelHeight(t);
+            const n = mkLabel(lines, l.name, FS.note, l.name === me ? PAL.sky : PAL.gold, lx, y + th + 2, { anchorX: 0, anchorY: 0, bold: true });
+            const total = th + 2 + labelHeight(n);
+            if (y + total > top - 12) { t.node.destroy(); n.node.destroy(); break; }
+            y += total + 12;
         }
-        if (!Net.chatLog.length) mkLabel(lines, 'Chưa có ai lên tiếng. Chào các đạo hữu một câu.', fs, PAL.textMute, 0, (top + bottom) / 2, { width: lw, align: 'center' });
+        if (!Net.chatLog.length) mkLabel(lines, 'Chưa có ai lên tiếng.', FS.body, PAL.textMute, 0, (top + bottom) / 2);
     };
     offs.push(Net.on('chat', draw));
     draw();
     if (!Net.user) {
-        mkLabel(body, 'Đăng nhập trong Cài đặt để trò chuyện', fs, PAL.sky, 0, inputY, { width: lw, align: 'center' });
+        footCard(body, B, barY, barH, 'Đăng nhập để trò chuyện', 'Đăng nhập', login);
         return;
     }
-    const bw = 100, iw = lw - bw - 10;
-    const eb = mkInput(body, x0 + iw / 2, inputY, iw, 44, 'Nhắn với các đạo hữu', false, P ? 15 : 17);
+    const bw = P ? 80 : 110, iw = x1 - x0 - bw - 10;
+    const eb = mkInput(body, x0 + iw / 2, barY, iw, barH, 'Nhắn với các đạo hữu', false, P ? 15 : 17);
     eb.maxLength = 120;
     const send = () => {
         const t = eb.string.trim();
@@ -568,36 +640,46 @@ function chatTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => vo
         eb.string = '';
     };
     eb.node.on(EditBox.EventType.EDITING_RETURN, send);
-    mkButton(body, 'Gửi', pw / 2 - 24 - bw / 2, inputY, bw, 44, BTN.ok, send, P ? 15 : 17);
+    mkButton(body, 'Gửi', x1 - bw / 2, barY, bw, barH, BTN.ok, send, FS.button);
 }
 
-function whoTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => void)[]) {
-    const fs = P ? 13 : 16, x0 = -pw / 2 + 24, x1 = pw / 2 - 24, rowH = P ? 32 : 36;
-    const top = ph / 2 - 156, minY = -ph / 2 + 120;
-    const maxRows = Math.max(3, Math.floor((top - minY) / rowH) + 1);
-    const cols = P ? [x0, x0 + 180, x1] : [x0, x0 + 250, x0 + 430, x1];
-    const head = P ? ['Đạo hiệu', 'Cảnh giới', 'Đang'] : ['Đạo hiệu', 'Nhân vật', 'Cảnh giới', 'Đang'];
-    head.forEach((t, i) => mkLabel(body, t, fs - 1, PAL.textMute, cols[i], top + rowH - 6, { anchorX: i === head.length - 1 ? 1 : 0 }));
+function whoTab(body: Node, B: Big, top: number, offs: (() => void)[]) {
+    const { P, x0, x1, ph, fs } = B;
+    const rowH = P ? 34 : 38, footY = -ph / 2 + 30, bottom = footY + 26;
+    listBox(body, B, top, bottom);
+    const dotX = x0 + 20;
+    const cols = P ? [x0 + 36, x1 - 210, x1 - 12] : [x0 + 40, x0 + 290, x1 - 300, x1 - 16];
+    const names = P ? ['Đạo hiệu', 'Cảnh giới', 'Đang ở'] : ['Đạo hiệu', 'Trường phái', 'Cảnh giới', 'Đang ở'];
+    const y0 = colHead(body, B, top, cols, names, rowH);
+    const maxRows = Math.max(3, Math.floor((y0 + rowH / 2 - bottom - 6) / rowH));
     const list = mkNode('List', body);
-    const info = mkLabel(body, Net.online > 0 ? 'Đang tải...' : 'Chưa kết nối được máy chủ', fs, PAL.textDim, 0, 0);
+    const info = mkLabel(body, Net.online > 0 ? 'Đang tải...' : 'Chưa kết nối được máy chủ', fs, PAL.textDim, 0, (y0 + bottom) / 2);
     const draw = () => {
         if (!list.isValid) return;
         list.destroyAllChildren();
-        info.node.active = false;
+        info.node.active = !Net.whoList.length;
+        if (!Net.whoList.length) setText(info, 'Chưa có đạo hữu nào online.');
         const me = Net.user ? Net.user.name : '';
         Net.whoList.slice(0, maxRows).forEach((r, i) => {
-            const y = top - i * rowH;
-            const c = r.name === me ? PAL.sky : r.playing ? WHITE : PAL.textDim;
-            const ch = getCharacter(r.char);
+            const y = y0 - i * rowH, mine = r.name === me;
+            rowBg(list, B, y, rowH, i, mine);
+            const g = mkGfx('Dot', list);
+            g.fillColor = r.playing ? PAL.jade : PAL.textMute;
+            g.circle(dotX, y, 5);
+            g.fill();
             const realm = r.char ? REALMS[Math.min(REALMS.length - 1, r.realm)].name : '';
-            const doing = r.playing ? 'Đang luyện' : 'Ở sảnh';
-            const vals = P ? [r.name, realm, doing] : [r.name, ch ? ch.name : '', realm, doing];
-            vals.forEach((t, j) => mkLabel(list, t, fs, c, cols[j], y, { anchorX: j === vals.length - 1 ? 1 : 0 }));
+            const doing = r.playing ? 'Trong trận' : 'Sảnh chờ';
+            const vals = P ? [r.name, realm, doing] : [r.name, school(r.char), realm, doing];
+            vals.forEach((t, j) => {
+                const last = j === vals.length - 1;
+                const c = j === 0 ? (mine ? PAL.sky : WHITE) : last ? (r.playing ? PAL.jade : PAL.textMute) : PAL.textDim;
+                mkLabel(list, t, fs, c, cols[j], y, { anchorX: last ? 1 : 0, bold: j === 0 });
+            });
         });
         const more = Net.whoList.length - maxRows;
         const foot = Net.whoList.length + ' đạo hữu' + (Net.whoGuests ? ' và ' + Net.whoGuests + ' khách' : '') + ' đang online'
-            + (more > 0 ? ', ' + more + ' người không hiện hết' : '');
-        mkLabel(list, foot, fs, PAL.sky, 0, -ph / 2 + 84, { bold: true, width: pw - 40, align: 'center' });
+            + (more > 0 ? ', còn ' + more + ' người không hiện hết' : '');
+        mkLabel(list, foot, FS.note, PAL.textMute, 0, footY, { width: x1 - x0, align: 'center' });
     };
     offs.push(Net.on('who', draw));
     Net.who();

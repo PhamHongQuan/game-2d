@@ -60,7 +60,7 @@ export class PhuTu extends Character {
         def: {
             id: 'ult_ngu_hanh', name: 'Ngũ Hành Thiên Phù Trận', short: 'NH', kind: 'active', maxLevel: 6, color: '#ffd76a', chars: ['phu_tu'],
             desc: [
-                'Tuyệt Kỹ của Phù Tu. Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống khắp màn hình, cuối cùng nổ lớn. Bất tử khi đang thi triển.',
+                'Năm lá phù ngũ hành bay quanh người, lần lượt giáng xuống khắp màn hình, cuối cùng nổ lớn. Bất tử khi đang thi triển.',
                 'Tầng 1 Kim Ấn: đánh và hất lùi kẻ địch trên màn hình.',
                 'Tầng 2 Mộc Ấn: hồi sinh lực cho bản thân.',
                 'Tầng 3 Thuỷ Ấn: đóng băng kẻ địch thường, Yêu Vương chỉ bị chậm.',

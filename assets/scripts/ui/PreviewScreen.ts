@@ -154,7 +154,7 @@ export class PreviewScreen implements GameApi {
         const headY = h / 2 - (P ? 28 : 32);
         const backW = P ? 110 : 150;
         mkButton(this.root, '← Quay lại', -w / 2 + 12 + backW / 2, headY, backW, P ? 36 : 40, BTN.back, () => this.onClose(), P ? 14 : 16);
-        mkLabel(this.root, char.name + ' · ' + char.title, FS.body, PAL.gold, P ? -w / 2 + 24 + backW : 0, headY,
+        mkLabel(this.root, P ? char.name : char.name + ' · ' + char.title, FS.body, PAL.gold, P ? -w / 2 + 24 + backW : 0, headY,
             P ? { anchorX: 0, bold: true, outline: true, width: w - backW - 36 } : { bold: true, outline: true });
 
         // ---------- sân tập: dưới thanh đầu, bên trái ở màn ngang ----------

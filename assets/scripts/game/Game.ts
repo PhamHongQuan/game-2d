@@ -179,6 +179,11 @@ export class Game implements GameApi, CharHost {
     flashColor = new Color(255, 255, 255, 255);
     skillBar: Node = null!;
     /** nút Đồ Giám trên HUD: ẩn khi đang tạm dừng */
+    /** bảng chỉ số đang mở trên HUD, null là đang thu gọn */
+    statHud: Node | null = null;
+    statChip: Node | null = null;
+    statKey = '';
+    statT = 0;
     codexBtn: Node = null!;
     panelNode: Node | null = null;
     choices: Choice[] = [];
@@ -216,9 +221,6 @@ export class Game implements GameApi, CharHost {
     perfT = 0;
     perfN = 0;
     /** bảng chỉ số góc phải màn chơi: nhãn giá trị từng dòng, đếm giờ cập nhật thưa */
-    statLs: Label[] = [];
-    statT = 0;
-    statBox: Node | null = null;
     /** đếm ngược trước khi chơi tiếp sau tạm dừng, lên cấp, thông báo */
     resumeT = 0;
     resumeL: Label | null = null;

@@ -48,7 +48,7 @@ export class MaTu extends Character {
         def: {
             id: 'ult_hoa_ma', name: 'Hóa Ma', short: 'HM', kind: 'active', maxLevel: 6, color: '#cc3355', chars: ['ma_tu'],
             desc: [
-                'Tuyệt Kỹ của Ma Tu. Hồi đầy sinh lực rồi hóa ma 14 giây. Sóng ma khí hất lùi kẻ địch quanh người. Sát thương +25%, tốc độ +18%, tầm đánh +30%, giáp +1, hồi 0,5 máu mỗi giây. Bất tử lúc biến hình.',
+                'Hồi đầy sinh lực rồi hóa ma 14 giây. Sóng ma khí hất lùi kẻ địch quanh người. Sát thương +25%, tốc độ +18%, tầm đánh +30%, giáp +1, hồi 0,5 máu mỗi giây. Bất tử lúc biến hình.',
                 'Tầng 1 Huyết Ma: hóa ma 16 giây, sát thương +32%, tốc độ +21%, tầm đánh +35%, giáp +2, hồi 0,8 máu mỗi giây, thân ma lớn hơn.',
                 'Tầng 2 Hồn Ma: hóa ma 18 giây, sát thương +39%, tốc độ +23%, tầm đánh +40%, giáp +3, hồi 1,1 máu mỗi giây, thân ma lớn hơn.',
                 'Tầng 3 Ma Thần: hóa ma 20 giây, sát thương +46%, tốc độ +26%, tầm đánh +45%, giáp +4, hồi 1,4 máu mỗi giây, thân ma lớn hơn.',

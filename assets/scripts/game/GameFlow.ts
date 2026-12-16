@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, EventTouch, EventKeyboard, KeyCode, input, Input, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN, FS } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN, FS } from '../core/UI';
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
 import { Net } from '../core/Net';
@@ -180,6 +180,8 @@ export const FlowMethods = {
             this.togglePause();
         } else if (this.state === 'play' && k === KeyCode.SPACE) {
             this.char.castUlt();
+        } else if (this.state === 'play' && k === KeyCode.TAB) {
+            this.toggleStatHud();
         } else if (this.state === 'over' && (k === KeyCode.ENTER || k === KeyCode.SPACE)) {
             this.exit('retry');
         }
@@ -208,13 +210,13 @@ export const FlowMethods = {
     showPauseSettings(this: Game, ov: Node): void {
         const w = this.w, h = this.h;
         const st = mkOverlay('PauseSettings', ov, w, h);
-        const pw = Math.min(460, w - 40), ph = 300;
+        const pw = Math.min(460, w - 40), ph = 230;
         panel(mkGfx('Panel', st), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(st, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 44, { bold: true, outline: true });
+        mkClose(st, pw, ph, () => st.destroy());
         const ww = Math.min(340, pw - 60);
-        mkVolumeRow(st, 54, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
-        mkVolumeRow(st, -22, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
-        mkButton(st, 'Đóng', 0, -ph / 2 + 40, 160, 46, BTN.normal, () => st.destroy(), 18);
+        mkVolumeRow(st, ph / 2 - 110, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
+        mkVolumeRow(st, ph / 2 - 186, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
     },
 
     /** hỏi lại trước khi kết thúc ván từ màn tạm nghỉ */
@@ -238,6 +240,8 @@ export const FlowMethods = {
         if (this.state === 'play') {
             this.state = 'pause';
             this.codexBtn.active = false;
+            if (this.statChip) this.statChip.active = false;
+            if (this.statHud) this.toggleStatHud();
             this.joyActive = false;
             this.joyG.clear();
             const w = this.w, h = this.h;
@@ -249,18 +253,22 @@ export const FlowMethods = {
             ov.on(Node.EventType.TOUCH_END, () => { }, this);
             // màn hình dọc: chữ và nút co theo chiều rộng màn hình, không tràn ra ngoài
             const P = this.portrait, pw = P ? Math.min(300, w - 60) : 300, tw = P ? w - 40 : 0;
-            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, PAL.gold, 0, 150, { bold: true, outline: true, width: tw });
+            // PC: menu bên trái, bảng chỉ số bên phải. Màn dọc: bảng chỉ số dưới menu
+            const ox = P ? 0 : -170, oy = P ? 120 : 0;
+            mkLabel(ov, 'BẾ QUAN TẠM NGHỈ', P ? 30 : 42, PAL.gold, ox, 150 + oy, { bold: true, outline: true, width: tw });
             const info = this.realms[this.realm].name + ' ' + STAGES[stageOfLevel(this.level)] + ', đã sống ' + fmtTime(this.time) + ', diệt ' + this.kills + ' yêu thú';
-            mkLabel(ov, info, FS.body, WHITE, 0, 95, { width: tw });
-            mkButton(ov, 'Tiếp tục', 0, 30, pw, 54, BTN.ok, () => this.togglePause(), P ? 18 : 22);
-            mkButton(ov, 'Kết thúc ván', 0, -110, pw, 54, BTN.danger, () => this.showQuitConfirm(ov), P ? 16 : 20);
-            mkButton(ov, 'Cài đặt', 0, -34, pw, 54, BTN.back, () => this.showPauseSettings(ov), P ? 16 : 20);
-            mkLabel(ov, P ? 'Chạm "Tiếp tục" để quay lại' : 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', FS.note, PAL.textMute, 0, -186, { width: tw });
+            mkLabel(ov, info, FS.body, WHITE, ox, 95 + oy, { width: P ? tw : 420 });
+            mkButton(ov, 'Tiếp tục', ox, 30 + oy, pw, 54, BTN.ok, () => this.togglePause(), P ? 18 : 22);
+            mkButton(ov, 'Kết thúc ván', ox, -110 + oy, pw, 54, BTN.danger, () => this.showQuitConfirm(ov), P ? 16 : 20);
+            mkButton(ov, 'Cài đặt', ox, -34 + oy, pw, 54, BTN.back, () => this.showPauseSettings(ov), P ? 16 : 20);
+            if (!P) mkLabel(ov, 'P hoặc ESC: tiếp tục.   M: bật/tắt nhạc.   N: bật/tắt âm thanh.', FS.note, PAL.textMute, ox, -186, { width: 420 });
+            this.buildStatPanel(ov, P ? 0 : 230, P ? -110 : 0);
             this.panelNode = ov;
             this.saveRun();
         } else if (this.state === 'pause') {
             if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
             this.codexBtn.active = true;
+            if (this.statChip) this.statChip.active = true;
             this.state = 'play';
             this.resumeT = RESUME_DELAY;
         }
@@ -414,9 +422,10 @@ export const FlowMethods = {
             rows.push({ name: 'Nguồn khác', col: PAL.textMute, v: rest.reduce((a, r) => a + r.v, 0) });
         }
         const rowH = P ? 46 : 42;
-        const pw = Math.min(600, w - 40), ph = 150 + Math.max(1, rows.length) * rowH + 70;
+        const pw = Math.min(600, w - 40), ph = 150 + Math.max(1, rows.length) * rowH + 10;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.violet, 3);
         mkLabel(ov, 'THỐNG KÊ SÁT THƯƠNG', FS.section, hex('#d8c4ff'), 0, ph / 2 - 40, { bold: true, outline: true });
+        mkClose(ov, pw, ph, () => ov.destroy());
         const dps = this.time > 0 ? total / this.time : 0;
         mkLabel(ov, 'Tổng ' + fmtNum(total) + ' · trung bình ' + fmtNum(dps) + ' mỗi giây', FS.body, PAL.text, 0, ph / 2 - 76, { width: pw - 40 });
         const x0 = -pw / 2 + 30, x1 = pw / 2 - 30, g = mkGfx('Bars', ov);
@@ -434,7 +443,6 @@ export const FlowMethods = {
             }
             y -= rowH;
         }
-        mkButton(ov, 'Đóng', 0, -ph / 2 + 38, 160, 46, BTN.normal, () => ov.destroy(), FS.button);
     },
 
     /** thế giới đứng yên một nhịp sau khi đóng bảng: chữ Chuẩn bị mờ dần, hết giờ thì chơi tiếp */

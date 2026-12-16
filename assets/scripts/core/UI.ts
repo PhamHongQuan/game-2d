@@ -46,6 +46,8 @@ export const PAL = {
     /** hồi máu, thành công */
     get jade() { return hex('#6fe39a'); },
     get violet() { return hex('#c8a0f0'); },
+    /** huy hiệu hạng 3 trên Thiên Bảng */
+    get bronze() { return hex('#c0703c'); },
     /** chữ trên nền giấy, cốt truyện */
     get cream() { return hex('#f4ecd8'); },
     /** chữ nội dung trên khung tối */
@@ -247,7 +249,7 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
     };
     draw(false);
     // font pixel có khoảng đệm dưới lớn nên chữ tụt xuống; nâng nhẹ theo cỡ chữ để căn giữa thị giác
-    mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, Math.round(fontSize * 0.1), { bold: true });
+    mkLabel(n, text, fontSize, enabled ? WHITE : rgba(170, 170, 180), 0, Math.round(fontSize * 0.15), { bold: true });
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
         e.propagationStopped = true;
         if (dragGuard.active) return; // đang kéo cuộn thì thả tay không tính là bấm nút
@@ -256,6 +258,19 @@ export function mkButton(parent: Node, text: string, x: number, y: number, w: nu
     }, n);
     n.on(Node.EventType.MOUSE_ENTER, () => draw(true), n);
     n.on(Node.EventType.MOUSE_LEAVE, () => draw(false), n);
+    return n;
+}
+
+/** nút X đóng bảng pw x ph, nằm ở góc trên phải, cách mép trên và mép phải bằng nhau */
+export function mkClose(parent: Node, pw: number, ph: number, onClick: () => void): Node {
+    const sz = UI_PORTRAIT ? 36 : 40, m = 14, a = sz * 0.2;
+    const n = mkButton(parent, '', pw / 2 - m - sz / 2, ph / 2 - m - sz / 2, sz, sz, BTN.back, onClick, FS.button);
+    const g = mkGfx('X', n);
+    g.strokeColor = WHITE;
+    g.lineWidth = 3;
+    g.moveTo(-a, -a); g.lineTo(a, a);
+    g.moveTo(-a, a); g.lineTo(a, -a);
+    g.stroke();
     return n;
 }
 
