@@ -10,6 +10,7 @@ const SYNC_KEY = 'tutien_sync_v1';
 const RUN_ID_KEY = 'tutien_runid_v1';
 
 interface NetUser { id: number; name: string }
+export interface AccountInfo { email: string | null; emailVerified: boolean; google: boolean }
 interface BoardRow { rank: number; name: string; charId: string; time: number; level: number; realmName: string; kills: number }
 export interface Board { board: string; week: number | null; rows: BoardRow[]; mine: { rank: number; time: number } | null }
 interface CloudSave { data: SaveData | null; version: number; updatedAt: string | null }
@@ -122,8 +123,34 @@ export class Net {
     }
 
     // ---------------- tài khoản ----------------
-    static login(username: string, password: string, register: boolean): Promise<string> {
-        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', register ? '/auth/register' : '/auth/login', { username, password }));
+    static login(username: string, password: string, register: boolean, email = ''): Promise<string> {
+        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', register ? '/auth/register' : '/auth/login', register ? { username, password, email } : { username, password }));
+    }
+
+    /** POST chỉ cần biết lỗi: rỗng là thành công */
+    static async post(path: string, body: unknown): Promise<string> {
+        return (await Net.req<unknown>('POST', path, body)).error;
+    }
+
+    static forgot(email: string): Promise<string> { return Net.post('/auth/forgot', { email }); }
+
+    static resetPassword(email: string, code: string, password: string): Promise<string> {
+        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', '/auth/reset', { email, code, password }));
+    }
+
+    /** có email thì đổi sang email đó rồi gửi mã, không thì gửi lại mã tới email cũ */
+    static sendVerify(email = ''): Promise<string> { return Net.post('/auth/email', { email }); }
+    static verifyEmail(code: string): Promise<string> { return Net.post('/auth/email/verify', { code }); }
+
+    static async me(): Promise<AccountInfo | null> {
+        const r = await Net.req<AccountInfo>('GET', '/me');
+        return r.ok ? r.data : null;
+    }
+
+    static async logoutAll(): Promise<string> {
+        const err = await Net.post('/auth/logout-all', {});
+        if (!err) Net.logout();
+        return err;
     }
 
     /** rời trang sang Google; đăng nhập xong Google đưa về lại đúng trang này */

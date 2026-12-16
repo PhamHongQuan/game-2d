@@ -1,7 +1,7 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform } from 'cc';
 import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
-import type { Board } from '../core/Net';
+import type { Board, AccountInfo } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
 import type { SaveData } from '../core/Save';
 import { getCharacter, CHARACTERS } from '../data/Characters';
@@ -15,6 +15,11 @@ const ERRORS: { [code: string]: string } = {
     bad_password: 'Mật khẩu dài 6 đến 72 ký tự',
     bad_login: 'Sai đạo hiệu hoặc mật khẩu',
     pass_mismatch: 'Mật khẩu nhập lại không khớp',
+    bad_email: 'Email không hợp lệ',
+    email_taken: 'Email này đã dùng cho tài khoản khác',
+    wrong_code: 'Mã không đúng',
+    code_expired: 'Mã đã hết hạn, gửi mã mới',
+    google_account: 'Tài khoản Google dùng email của Google',
     rate_limited: 'Thử quá nhiều lần, đợi một lát rồi thử lại',
     cancelled: 'Đã huỷ đăng nhập Google',
     google_failed: 'Đăng nhập Google không thành công, thử lại sau',
@@ -70,12 +75,13 @@ export function showAccount(parent: Node, w: number, h: number) {
     // đăng nhập hay đăng xuất đổi chiều cao khung: dựng lại cả khung, không chỉ phần ruột
     const rebuild = () => {
         frame.destroyAllChildren();
-        const ph = Net.user ? 380 : regMode ? 494 : 440;
+        if (!Net.user) verifyView = false;
+        const ph = Net.user ? 460 : forgotStep ? 360 + 40 * forgotStep : regMode ? 548 : 526;
         panel(mkGfx('Panel', frame), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(frame, 'TÀI KHOẢN', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
         const body = mkNode('Body', frame);
-        if (Net.user) loggedIn(body, pw, P, rebuild);
-        else loginForm(body, pw, P, rebuild);
+        if (Net.user) (verifyView ? verifyForm : loggedIn)(body, pw, P, rebuild);
+        else (forgotStep ? forgotForm : loginForm)(body, pw, P, rebuild);
         mkButton(frame, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { off(); ov.destroy(); }, FS.button);
     };
     const off = Net.on('auth', rebuild);
@@ -105,56 +111,167 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
     const rebuild = () => {
         if (Net.user) { done(); return; }
         box.destroyAllChildren();
-        const ph = regMode ? 534 : 480;
+        const ph = forgotStep ? 400 + 40 * forgotStep : regMode ? 588 : 544;
         mkLabel(box, 'TU TIÊN · VẠN YÊU SINH TỒN', P ? 22 : 34, PAL.gold, 0, ph / 2 + (P ? 34 : 44), { bold: true, outline: true, width: w - 30 });
         panel(mkGfx('Panel', box), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 245), PAL.gold, 3);
-        mkLabel(box, regMode ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
-        loginForm(mkNode('Body', box), pw, P, rebuild);
+        mkLabel(box, forgotStep ? 'QUÊN MẬT KHẨU' : regMode ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
+        (forgotStep ? forgotForm : loginForm)(mkNode('Body', box), pw, P, rebuild);
         mkButton(box, 'Chơi không cần đăng nhập', 0, -ph / 2 + 44, pw - 60, 44, BTN.normal, done, P ? 15 : 17);
     };
     const off = Net.on('auth', rebuild);
     rebuild();
 }
 
+function say(l: Label, text: string, ok = false) {
+    if (!l.isValid) return;
+    l.color = ok ? PAL.textDim : PAL.soft;
+    setText(l, text);
+}
+
 function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
-    mkLabel(body, 'Đạo hiệu: ' + (Net.user ? Net.user.name : ''), P ? 18 : 22, WHITE, 0, 100, { bold: true });
-    const st = mkLabel(body, '', FS.note, PAL.textDim, 0, 62, { width: pw - 40, align: 'center' });
+    mkLabel(body, 'Đạo hiệu: ' + (Net.user ? Net.user.name : ''), P ? 18 : 22, WHITE, 0, 130, { bold: true });
+    const em = mkLabel(body, 'Đang tải email...', FS.note, PAL.textDim, 0, 94, { width: pw - 40, align: 'center' });
+    Net.me().then((a) => {
+        if (!a || !em.isValid) return;
+        account = a;
+        setText(em, !a.email ? 'Chưa có email, thêm email để lấy lại mật khẩu khi quên'
+            : 'Email: ' + a.email + (a.emailVerified ? ', đã xác thực' : ', chưa xác thực'));
+        if (!a.emailVerified && !a.google) {
+            mkButton(body, a.email ? 'Xác thực email' : 'Thêm email', 0, 50, 220, 40, BTN.gold, () => { verifyView = true; rebuild(); }, P ? 15 : 17);
+        }
+    });
+    const st = mkLabel(body, '', FS.note, PAL.textDim, 0, 4, { width: pw - 40, align: 'center' });
     const status = () => setText(st, Net.conflict ? 'Dữ liệu trên máy và máy chủ khác nhau, cần chọn bản giữ lại'
         : Net.syncing ? 'Đang đồng bộ...' : 'Đã lưu lên máy chủ, đổi máy vẫn chơi tiếp được');
     status();
-    mkButton(body, 'Đồng bộ ngay', 0, 4, 220, 46, BTN.ok, () => {
+    mkButton(body, 'Đồng bộ ngay', 0, -48, 220, 46, BTN.ok, () => {
         setText(st, 'Đang đồng bộ...');
         Net.pull().then(() => { if (st.isValid) status(); });
     }, P ? 15 : 17);
-    mkButton(body, 'Đăng xuất', 0, -56, 220, 46, BTN.danger, () => { Net.logout(); rebuild(); }, P ? 15 : 17);
+    const bw = (pw - 76) / 2;
+    mkButton(body, 'Đăng xuất', -(bw / 2 + 8), -106, bw, 46, BTN.danger, () => { Net.logout(); rebuild(); }, P ? 15 : 17);
+    mkButton(body, 'Thoát mọi máy', bw / 2 + 8, -106, bw, 46, BTN.danger, () => {
+        setText(st, 'Đang đăng xuất mọi máy...');
+        Net.logoutAll().then((err) => { if (err) say(st, errText(err)); });
+    }, P ? 15 : 17);
 }
 
+/** nhập email, gửi mã, nhập mã để xác thực */
+function verifyForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
+    const iw = pw - 60, sz = P ? 16 : 18, bs = P ? 15 : 17;
+    mkLabel(body, 'Mã 6 số gửi tới email, có hạn 15 phút', FS.note, PAL.textDim, 0, 130, { width: pw - 40, align: 'center' });
+    const email = mkInput(body, 0, 78, iw, 44, 'Email', false, sz);
+    email.maxLength = 254;
+    email.string = account && account.email ? account.email : '';
+    const code = mkInput(body, 0, -24, iw, 44, 'Mã xác thực', false, sz);
+    code.maxLength = 6;
+    const msg = mkLabel(body, '', FS.note, PAL.soft, 0, -62, { width: pw - 40, align: 'center' });
+    let busy = false;
+    const run = (p: () => Promise<string>, wait: string, ok: string, done?: () => void) => {
+        if (busy) return;
+        busy = true;
+        say(msg, wait, true);
+        p().then((err) => {
+            busy = false;
+            if (err) { say(msg, errText(err)); return; }
+            say(msg, ok, true);
+            if (done) done();
+        });
+    };
+    mkButton(body, 'Gửi mã', 0, 28, 160, 40, BTN.normal, () => run(() => Net.sendVerify(email.string.trim()), 'Đang gửi mã...', 'Đã gửi mã, xem hộp thư'), bs);
+    const bw = (iw - 16) / 2;
+    mkButton(body, 'Quay lại', -(bw / 2 + 8), -110, bw, 46, BTN.normal, () => { if (!busy) { verifyView = false; rebuild(); } }, bs);
+    mkButton(body, 'Xác nhận', bw / 2 + 8, -110, bw, 46, BTN.ok, () => run(() => Net.verifyEmail(code.string.trim()), 'Đang kiểm tra...', 'Đã xác thực email', () => {
+        verifyView = false;
+        if (body.isValid) rebuild();
+    }), bs);
+}
+
+/** bước 1 nhập email nhận mã, bước 2 nhập mã và mật khẩu mới */
+function forgotForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
+    const iw = pw - 60, sz = P ? 16 : 18, bs = P ? 15 : 17, bw = (iw - 16) / 2;
+    const s2 = forgotStep === 2;
+    let busy = false;
+    const back = () => { if (!busy) { forgotStep = s2 ? 1 : 0; rebuild(); } };
+    if (!s2) {
+        mkLabel(body, 'Nhập email đã đăng ký, mã khôi phục sẽ gửi về đó', FS.note, PAL.textDim, 0, 100, { width: pw - 40, align: 'center' });
+        const email = mkInput(body, 0, 46, iw, 44, 'Email', false, sz);
+        email.maxLength = 254;
+        email.string = keep.email;
+        const msg = mkLabel(body, '', FS.note, PAL.soft, 0, -4, { width: pw - 40, align: 'center' });
+        mkButton(body, 'Quay lại', -(bw / 2 + 8), -56, bw, 46, BTN.normal, back, bs);
+        mkButton(body, 'Gửi mã', bw / 2 + 8, -56, bw, 46, BTN.ok, () => {
+            if (busy) return;
+            const e = email.string.trim();
+            if (!EMAIL.test(e)) { say(msg, errText('bad_email')); return; }
+            busy = true;
+            say(msg, 'Đang gửi mã...', true);
+            Net.forgot(e).then((err) => {
+                busy = false;
+                if (err) { say(msg, errText(err)); return; }
+                keep.email = e;
+                forgotStep = 2;
+                if (body.isValid) rebuild();
+            });
+        }, bs);
+        return;
+    }
+    mkLabel(body, 'Mã đã gửi tới ' + keep.email + ', có hạn 15 phút', FS.note, PAL.textDim, 0, 140, { width: pw - 40, align: 'center' });
+    const code = mkInput(body, 0, 86, iw, 44, 'Mã 6 số', false, sz);
+    code.maxLength = 6;
+    const pass = mkInput(body, 0, 32, iw, 44, 'Mật khẩu mới', true, sz);
+    const pass2 = mkInput(body, 0, -22, iw, 44, 'Nhập lại mật khẩu', true, sz);
+    const msg = mkLabel(body, '', FS.note, PAL.soft, 0, -64, { width: pw - 40, align: 'center' });
+    mkButton(body, 'Quay lại', -(bw / 2 + 8), -116, bw, 46, BTN.normal, back, bs);
+    mkButton(body, 'Đổi mật khẩu', bw / 2 + 8, -116, bw, 46, BTN.ok, () => {
+        if (busy) return;
+        if (pass2.string !== pass.string) { say(msg, errText('pass_mismatch')); return; }
+        busy = true;
+        say(msg, 'Đang đổi mật khẩu...', true);
+        Net.resetPassword(keep.email, code.string.trim(), pass.string).then((err) => {
+            busy = false;
+            if (err) { say(msg, errText(err)); return; }
+            forgotStep = 0;
+            regMode = false;
+        });
+    }, bs);
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** form đang ở chế độ đăng ký; chữ đã gõ được giữ lại khi chuyển chế độ */
 let regMode = false;
-let keep = { user: '', pass: '' };
+/** 0 tắt, 1 nhập email, 2 nhập mã và mật khẩu mới */
+let forgotStep = 0;
+/** bảng tài khoản đang ở phần xác thực email */
+let verifyView = false;
+let account: AccountInfo | null = null;
+let keep = { user: '', pass: '', email: '' };
 
 function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
     const iw = pw - 60, sz = P ? 16 : 18, reg = regMode;
-    // chế độ đăng ký có thêm ô nhập lại mật khẩu, khung cao thêm 54: phần trên dời lên 27, phần dưới dời xuống 27
-    const up = reg ? 27 : 0, dn = reg ? -27 : 0;
+    // chế độ đăng ký có thêm ô email và nhập lại mật khẩu, khung cao thêm 108: phần trên dời lên 54, phần dưới dời xuống 54
+    const up = reg ? 54 : 0, dn = reg ? -54 : 0;
     mkLabel(body, (reg ? 'Tạo tài khoản' : 'Đăng nhập') + ' để lưu tiến trình lên máy chủ và ghi danh Thiên Bảng', FS.note, PAL.textDim, 0, 120 + up, { width: pw - 40, align: 'center' });
     const user = mkInput(body, 0, 70 + up, iw, 44, 'Đạo hiệu', false, sz);
-    const pass = mkInput(body, 0, 16 + up, iw, 44, 'Mật khẩu', true, sz);
+    const email = reg ? mkInput(body, 0, 16 + up, iw, 44, 'Email', false, sz) : null;
+    if (email) { email.maxLength = 254; email.string = keep.email; }
+    const pass = mkInput(body, 0, 16, iw, 44, 'Mật khẩu', true, sz);
     user.string = keep.user;
     pass.string = keep.pass;
-    keep = { user: '', pass: '' };
-    const pass2 = reg ? mkInput(body, 0, -11, iw, 44, 'Nhập lại mật khẩu', true, sz) : null;
+    keep = { user: '', pass: '', email: '' };
+    const pass2 = reg ? mkInput(body, 0, -38, iw, 44, 'Nhập lại mật khẩu', true, sz) : null;
     const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', FS.note, PAL.soft, 0, -24 + dn, { width: pw - 40, align: 'center' });
     if (!Net.googleError && Net.googlePending) { msg.color = PAL.textDim; setText(msg, 'Đang đăng nhập Google...'); }
     Net.googleError = '';
     let busy = false;
     const go = () => {
         if (busy) return;
+        if (email && !EMAIL.test(email.string.trim())) { msg.color = PAL.soft; setText(msg, errText('bad_email')); return; }
         if (pass2 && pass2.string !== pass.string) { msg.color = PAL.soft; setText(msg, errText('pass_mismatch')); return; }
         busy = true;
         msg.color = PAL.textDim;
         setText(msg, 'Đang kết nối...');
-        Net.login(user.string.trim(), pass.string, reg).then((err) => {
+        Net.login(user.string.trim(), pass.string, reg, email ? email.string.trim() : '').then((err) => {
             busy = false;
             if (!err) regMode = false;
             if (!msg.isValid) return;
@@ -163,7 +280,7 @@ function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
     };
     const mode = (r: boolean) => {
         if (busy) return;
-        keep = { user: user.string, pass: pass.string };
+        keep = { user: user.string, pass: pass.string, email: email ? email.string : keep.email };
         regMode = r;
         rebuild();
     };
@@ -176,6 +293,11 @@ function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
         setText(msg, 'Đang chuyển sang Google...');
         Net.loginGoogle();
     }, P ? 15 : 17);
+    if (!reg) mkButton(body, 'Quên mật khẩu', 0, -180, 200, 36, BTN.normal, () => {
+        if (busy) return;
+        forgotStep = 1;
+        rebuild();
+    }, P ? 14 : 16);
 }
 
 function summary(d: SaveData | null): string {

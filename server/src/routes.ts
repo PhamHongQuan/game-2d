@@ -5,6 +5,7 @@ import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str,
 import { broadcast } from './ws.ts';
 import { googleStart, googleCallback, googleRedeem } from './google.ts';
 import { adminPage, adminStats } from './admin.ts';
+import { accountRoutes, email as readEmail, issueCode } from './account.ts';
 
 type Handler = (req: IncomingMessage, res: ServerResponse, params: string[]) => Promise<void>;
 
@@ -46,12 +47,22 @@ const register: Handler = async (req, res) => {
     const name = str(b.username, 3, 20, 'bad_username');
     if (!USERNAME.test(name)) throw new HttpError(400, 'bad_username');
     const pass = str(b.password, 6, 72, 'bad_password');
+    const email = readEmail(b.email);
     const hash = await hashPassword(pass);
-    const rows = await sql<{ id: number }[]>`
-        insert into users (username, username_lower, pass_hash) values (${name}, ${name.toLowerCase()}, ${hash})
-        on conflict (username_lower) do nothing returning id`;
+    let rows: { id: number }[];
+    try {
+        rows = await sql<{ id: number }[]>`
+            insert into users (username, username_lower, pass_hash, email) values (${name}, ${name.toLowerCase()}, ${hash}, ${email})
+            on conflict (username_lower) do nothing returning id`;
+    } catch (e) {
+        if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'email_taken');
+        throw e;
+    }
     if (!rows.length) throw new HttpError(409, 'username_taken');
-    send(res, 201, userOut(Number(rows[0].id), name));
+    const id = Number(rows[0].id);
+    // tài khoản vẫn tạo được dù chưa gửi được mã, vào bảng tài khoản bấm gửi lại
+    try { await issueCode(id, 'verify', email, name); } catch (e) { if (!(e instanceof HttpError)) throw e; }
+    send(res, 201, userOut(id, name));
 };
 
 const login: Handler = async (req, res) => {
@@ -74,9 +85,11 @@ const login: Handler = async (req, res) => {
 
 const me: Handler = async (req, res) => {
     const a = await requireAuth(req);
-    const rows = await sql<{ username: string; created_at: Date }[]>`select username, created_at from users where id = ${a.sub}`;
+    const rows = await sql<{ username: string; created_at: Date; email: string | null; email_verified: boolean; pass_hash: string | null }[]>`
+        select username, created_at, email, email_verified, pass_hash from users where id = ${a.sub}`;
     if (!rows.length) throw new HttpError(401, 'unauthorized');
-    send(res, 200, { id: a.sub, name: rows[0].username, createdAt: rows[0].created_at });
+    const u = rows[0];
+    send(res, 200, { id: a.sub, name: u.username, createdAt: u.created_at, email: u.email, emailVerified: u.email_verified, google: !u.pass_hash });
 };
 
 interface SaveRow { data: unknown; version: number; updated_at: Date }
@@ -273,6 +286,7 @@ const routes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'GET', path: /^\/auth\/google\/start$/, fn: googleStart },
     { method: 'GET', path: /^\/auth\/google\/callback$/, fn: googleCallback },
     { method: 'POST', path: /^\/auth\/google\/redeem$/, fn: googleRedeem },
+    ...accountRoutes,
     { method: 'GET', path: /^\/me$/, fn: me },
     { method: 'GET', path: /^\/save$/, fn: getSave },
     { method: 'PUT', path: /^\/save$/, fn: putSave },

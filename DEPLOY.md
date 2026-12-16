@@ -488,6 +488,25 @@ Tài khoản Google và tài khoản tạo bằng mật khẩu là **hai tài kh
 
 ---
 
+### 10.3. Gửi mail: xác thực email và quên mật khẩu
+
+Server gửi mã 6 số qua [Resend](https://resend.com) bằng HTTP, không cần SMTP.
+
+1. Tạo tài khoản Resend, **Domains** → thêm domain của game, khai báo các bản ghi DNS Resend đưa.
+2. **API Keys** → tạo key quyền gửi.
+3. Coolify → app server → **Environment Variables**:
+
+| Tên | Giá trị |
+|---|---|
+| `RESEND_API_KEY` | key vừa tạo |
+| `MAIL_FROM` | `Tu Tiên <no-reply@domain-cua-game>` |
+
+Bỏ trống `RESEND_API_KEY` thì mã chỉ in ra log server, dùng khi chạy thử trên máy. **Không để trống trên server thật.**
+
+✅ **Kiểm tra:** đăng ký tài khoản mới với email thật, thư mã xác thực phải tới trong vài giây.
+
+---
+
 ## Phần 11. Những việc làm thường xuyên
 
 | Muốn làm | Cách làm |

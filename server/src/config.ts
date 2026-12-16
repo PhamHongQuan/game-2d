@@ -22,4 +22,7 @@ export const config = {
     publicApiUrl: (process.env.PUBLIC_API_URL || '').replace(/\/+$/, ''),
     /** mã vào trang thống kê /admin, ít nhất 24 ký tự; bỏ trống thì tắt trang */
     adminToken: process.env.ADMIN_TOKEN || '',
+    /** gửi mail qua Resend: bỏ trống thì chỉ in mã ra log, dùng khi chạy thử trên máy */
+    resendApiKey: process.env.RESEND_API_KEY || '',
+    mailFrom: process.env.MAIL_FROM || 'Tu Tiên <no-reply@example.com>',
 };
