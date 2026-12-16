@@ -402,9 +402,10 @@ export const FlowMethods = {
             const v = this.dmgBy[src];
             if (v <= 0) continue;
             total += v;
-            const def = src && src !== 'ult' ? getSkillDef(src) : null;
-            const name = src === 'ult' ? (this.char.ultPreview ? this.char.ultPreview.def.name : 'Tuyệt Kỹ') : def ? def.name : 'Hiệu ứng khác';
-            rows.push({ name, col: src === 'ult' ? PAL.gold : def ? hex(def.color) : PAL.textMute, v });
+            const B = src === 'beast' ? this.beast : null;
+            const def = src && src !== 'ult' && !B ? getSkillDef(src) : null;
+            const name = src === 'ult' ? (this.char.ultPreview ? this.char.ultPreview.def.name : 'Tuyệt Kỹ') : B ? B.name + ' · ' + B.atk.name : def ? def.name : 'Hiệu ứng khác';
+            rows.push({ name, col: src === 'ult' ? PAL.gold : B ? hex(B.color) : def ? hex(def.color) : PAL.textMute, v });
         }
         rows.sort((a, b) => b.v - a.v);
         const MAX_ROWS = 8;

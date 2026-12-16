@@ -12,6 +12,7 @@ import { Art, makePalette } from './Art';
 import { Fx, Perf } from './Fx';
 import { Aura } from './Aura';
 import { Sprites } from './Sprites';
+import { THUNDER, NO_LUA, NO_LUA_LON, NO_BANG, PHEP_BANG, NO_VANG, PHEP_THANH, KIM_QUANG, NO_SAO, LONG_LOI, HO_TRAO, TUOC_HOA, TUOC_NO, LAN_NO, HUYEN_VU, boltSprites } from './SkillBase';
 import { Ambient } from './Ambient';
 import { Audio } from '../core/Audio';
 import { realmSfx } from './Breakthrough';
@@ -205,6 +206,10 @@ export class Game implements GameApi, CharHost {
     petNode: Node = null!;
     pet: BeastView | null = null;
     petX = 0; petY = 0; petT = 0; petFace = 1;
+    /** đòn đánh thường của linh thú: hồi chiêu, thời gian còn chồm tới */
+    petCd = 0; petLunge = 0;
+    /** linh thú cận chiến đang lao tới con này, hết giờ thì đánh luôn tại chỗ */
+    petDash: Enemy | null = null; petDashT = 0;
     tier = 0; // bậc luân hồi riêng của nhân vật đang chơi (0 = chưa phi thăng lần nào)
     saveT = RUN_SAVE_EVERY;
     /** đo FPS để tự bật chế độ máy yếu */
@@ -592,19 +597,146 @@ export class Game implements GameApi, CharHost {
             sh.node.setSiblingIndex(0);
             this.petX = tx; this.petY = ty;
         }
-        const ox = this.petX, oy = this.petY, k = 1 - Math.exp(-3.5 * dt);
+        const ox = this.petX, oy = this.petY, k = 1 - Math.exp(-3.5 * dt), D = this.petDash;
+        if (D) {
+            // lao thẳng tới sát cạnh mục tiêu rồi cắn
+            const gx = D.x - this.petFace * D.radius * 0.8, gy = D.y - 24;
+            const dx = gx - ox, dy = gy - oy, d = Math.hypot(dx, dy), st = 1100 * dt;
+            if (d <= st || !D.alive || (this.petDashT -= dt) <= 0) { if (d <= st) { this.petX = gx; this.petY = gy; } this.petDash = null; this.petStrike(D); }
+            else { this.petX += dx / d * st; this.petY += dy / d * st; }
+        }
         // xa quá như lúc dịch chuyển, vào đấu trường thì nhảy theo luôn
-        if (Math.abs(tx - ox) + Math.abs(ty - oy) > 600) { this.petX = tx; this.petY = ty; }
+        else if (Math.abs(tx - ox) + Math.abs(ty - oy) > 600) { this.petX = tx; this.petY = ty; }
         else { this.petX += (tx - ox) * k; this.petY += (ty - oy) * k; }
         const vx = (this.petX - ox) / Math.max(dt, 1e-4), sp = Math.hypot(this.petX - ox, this.petY - oy) / Math.max(dt, 1e-4);
         // đang bay thì quay theo hướng bay, đứng yên thì nhìn về phía người
-        if (sp > 25) { if (Math.abs(vx) > 15) this.petFace = vx > 0 ? 1 : -1; }
-        else if (Math.abs(this.px - this.petX) > 8) this.petFace = this.px > this.petX ? 1 : -1;
+        this.petLunge = Math.max(0, this.petLunge - dt);
+        // đang đánh thì giữ hướng nhìn về mục tiêu
+        if (this.petLunge <= 0 && !this.petDash) {
+            if (sp > 25) { if (Math.abs(vx) > 15) this.petFace = vx > 0 ? 1 : -1; }
+            else if (Math.abs(this.px - this.petX) > 8) this.petFace = this.px > this.petX ? 1 : -1;
+        }
         this.petT += dt * (sp > 25 ? 1 : 0.5);
         if (this.pet.walk) this.pet.walk(this.petT);
         this.petNode.setPosition(this.petX, this.petY);
-        this.pet.node.setPosition(0, S * 0.4 + Math.sin(this.time * 2.2) * 4);
+        const lu = Math.sin(Math.PI * this.petLunge / 0.2) * 14;
+        this.pet.node.setPosition(lu * this.petFace, S * 0.4 + Math.sin(this.time * 2.2) * 4);
         this.pet.node.setScale(this.petFace, 1, 1);
+        this.petAttack(dt);
+    }
+
+    /** linh thú tự đánh kẻ gần người nhất trong tầm của nó: con cận chiến lao tới cắn, con đánh xa bắn từ chỗ đứng */
+    petAttack(dt: number) {
+        const B = this.beast!, A = B.atk;
+        if (this.char.casting || this.petDash || (this.petCd -= dt) > 0) return;
+        const t = this.nearestEnemy(this.px, this.py, A.range);
+        if (!t) { this.petCd = 0.15; return; }
+        this.petCd = A.cd * this.stats.cdMult;
+        this.petFace = t.x > this.petX ? 1 : -1;
+        // thỉnh thoảng gầm một tiếng cho nhận ra linh thú nào đang đánh
+        if (Math.random() < 0.12) Audio.play('beast_' + B.id, 0.35);
+        if (A.melee) { this.petDash = t; this.petDashT = 0.5; return; }
+        this.petLunge = 0.2;
+        const col = hex(B.color), x = this.petX + this.petFace * 20, y = this.petY + 40;
+        if (B.id === 'thanh_long') {
+            // sét nhảy từ mục tiêu đầu sang các con gần đó
+            const hit = [t], pts = [x, y, t.x, t.y];
+            for (const e of this.enemiesInRadius(t.x, t.y, 200)) {
+                if (hit.length >= A.n) break;
+                if (e !== t) { hit.push(e); pts.push(e.x, e.y); }
+            }
+            this.fx.flash(x, y, 26, col, 0.2);
+            if (Sprites.has('skill_loi_tia_0')) boltSprites(this, pts, 0.28, 34);
+            else this.fx.bolt(pts, col, 0.3, 6);
+            this.dmgSrc = 'beast';
+            const own = Sprites.has(LONG_LOI[0]);
+            for (let i = 0; i < hit.length; i++) {
+                const e = hit[i];
+                this.damageEnemy(e, A.dmg);
+                this.fx.flash(e.x, e.y, 34, col, 0.25);
+                // dải sét bay từ trái sang, nổ thành nhánh ở khoảng 0,65 bề ngang: xoay theo hướng đánh, lùi tâm để chỗ nổ trùng mục tiêu
+                const px = pts[i * 2], py = pts[i * 2 + 1], an = Math.atan2(e.y - py, e.x - px);
+                if (own) this.fx.spr(LONG_LOI, e.x - Math.cos(an) * 24, e.y - Math.sin(an) * 24, 160, 0.4, { rot: an * 180 / Math.PI });
+                else this.fx.spr(THUNDER, e.x, e.y + 40, 110, 0.3, { tint: col });
+            }
+            this.dmgSrc = '';
+            Audio.play(A.hit, 0.6);
+            return;
+        }
+        // cầu bay thẳng tới mục tiêu, trúng mới nổ: Chu Tước cầu lửa, Kỳ Lân cầu kim quang
+        const dur = Math.max(0.15, Math.hypot(t.x - x, t.y - y) / 750), vx = (t.x - x) / dur, vy = (t.y - y) / dur;
+        const fire = B.id === 'chu_tuoc', own = fire && Sprites.has(TUOC_HOA[0]);
+        const orb = own ? TUOC_HOA : fire ? NO_LUA : KIM_QUANG;
+        // cầu lửa vẽ đầu bên phải, đuôi bên trái: xoay theo hướng bay
+        const o = { vx, vy, loop: true, fps: 18, fadeOut: 0.05, rot: own ? Math.atan2(vy, vx) * 180 / Math.PI : 0 };
+        if (!Sprites.has(orb[0]) || !this.fx.spr(orb, x, y, own ? 96 : 52, dur, o)) {
+            const fx = this.fx, cc = col.clone();
+            fx.add(dur, (g, k) => {
+                g.fillColor = fx.col(cc, 230);
+                g.circle(x + vx * dur * k, y + vy * dur * k, 12); g.fill();
+            });
+        }
+        this.after(() => this.petStrike(t), dur);
+        Audio.play(A.cast, 0.5);
+    }
+
+    /** đòn linh thú trúng đích: nổ quanh mục tiêu, hình pixel từ atlas, thiếu hình thì chỉ còn vòng và hạt vẽ bằng code */
+    petStrike(t: Enemy) {
+        const B = this.beast!, A = B.atk, col = hex(B.color), R = A.r * this.stats.areaMult, tx = t.x, ty = t.y;
+        const sx = this.petX, sy = this.petY + 32, fx = this.fx, D = Math.round(R * 2);
+        this.petLunge = 0.2;
+        fx.burst(tx, ty, col, 14, 220, 7, 0.45);
+        if (B.id === 'bach_ho') {
+            // vết vuốt có hình thì dùng hình, lật theo hướng linh thú nhìn; chưa có thì vẽ bằng code
+            if (Sprites.has(HO_TRAO[0])) fx.spr(HO_TRAO, tx, ty + 10, Math.round(D * 1.6), 0.45, { flip: this.petFace < 0 });
+            else this.petClaw(tx, ty, Math.atan2(ty - sy, tx - sx), col);
+            fx.spr(NO_SAO, tx, ty, Math.round(D * 0.6), 0.3);
+        } else if (B.id === 'huyen_vu') {
+            if (Sprites.has(HUYEN_VU[0])) fx.spr(HUYEN_VU, tx, ty + 10, Math.round(D * 1.6), 0.6);
+            else { fx.spr(PHEP_BANG, tx, ty - 20, Math.round(D * 1.3), 0.5, { ground: true }); fx.spr(NO_BANG, tx, ty, D, 0.45); }
+            fx.ring(tx, ty - 20, 10, R * 1.2, col, 0.45, 8, true);
+            this.shake(3);
+        } else if (B.id === 'chu_tuoc') {
+            if (Sprites.has(TUOC_NO[0])) fx.spr(TUOC_NO, tx, ty + 20, Math.round(D * 1.8), 0.6);
+            else fx.spr(NO_LUA_LON, tx, ty + 10, Math.round(D * 1.2), 0.45);
+        } else {
+            fx.spr(PHEP_THANH, tx, ty - 10, Math.round(D * 1.4), 0.55, { ground: true });
+            fx.spr(Sprites.has(LAN_NO[0]) ? LAN_NO : NO_VANG, tx, ty + 8, D, 0.45);
+        }
+        fx.ring(tx, ty, 8, R, col, 0.3, 4);
+        // Huyền Vũ đánh bật lùi mạnh
+        const kb = B.id === 'huyen_vu' ? 6 : 2;
+        this.dmgSrc = 'beast';
+        for (const e of this.enemiesInRadius(tx, ty, R)) this.damageEnemy(e, A.dmg, (e.x - sx) * kb, (e.y - sy) * kb);
+        this.dmgSrc = '';
+        Audio.play(A.hit, 0.6);
+    }
+
+    /** ba vết vuốt hổ cong, giữa dày hai đầu nhọn, quét nhanh rồi mờ */
+    petClaw(x: number, y: number, ang: number, col: Color) {
+        const fx = this.fx, cc = col.clone(), wc = new Color(255, 255, 255, 255);
+        const a = ang + 0.7, cx = Math.cos(a), cy = Math.sin(a), nx = -cy, ny = cx, N = 10;
+        fx.add(0.32, (g, k) => {
+            const reach = Math.min(1, k / 0.3), fade = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7;
+            for (let c = -1; c <= 1; c++) {
+                const L = c === 0 ? 70 : 58, W = c === 0 ? 11 : 8, ox = nx * c * 20, oy = ny * c * 20;
+                for (let pass = 0; pass < 2; pass++) {
+                    const w = pass ? W * 0.35 : W;
+                    g.fillColor = pass ? fx.col(wc, 230 * fade) : fx.col(cc, 240 * fade);
+                    // mép trái đi tới, mép phải đi về: bề dày theo sin nên hai đầu nhọn
+                    for (let i = 0; i <= N; i++) {
+                        const u = i / N * reach, d = (u - 0.5) * 2 * L, bend = Math.sin(Math.PI * u) * 10, ww = w * Math.sin(Math.PI * u);
+                        const px = x + ox + cx * d + nx * (bend + ww), py = y + oy + cy * d + ny * (bend + ww);
+                        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+                    }
+                    for (let i = N; i >= 0; i--) {
+                        const u = i / N * reach, d = (u - 0.5) * 2 * L, bend = Math.sin(Math.PI * u) * 10, ww = w * Math.sin(Math.PI * u);
+                        g.lineTo(x + ox + cx * d + nx * (bend - ww), y + oy + cy * d + ny * (bend - ww));
+                    }
+                    g.close(); g.fill();
+                }
+            }
+        });
     }
 
     updatePlayer(dt: number) {

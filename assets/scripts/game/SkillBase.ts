@@ -45,6 +45,13 @@ export const PHEP_TIM = seq('fx_phep_tim', 8);
 export const GAI_DA = seq('fx_gai_da', 9);
 export const KIM_QUANG = seq('fx_kim_quang', 5);
 export const NO_SAO = seq('fx_no_sao', 6);
+// đòn đánh thường linh thú, pixelartvfx.com, cắt bằng tools/grid_to_strip.py, gốc ở art/src/pixelartvfx
+export const LONG_LOI = seq('fx_long_loi', 12);
+export const HO_TRAO = seq('fx_ho_trao', 10);
+export const TUOC_HOA = seq('fx_tuoc_hoa', 8);
+export const TUOC_NO = seq('fx_tuoc_no', 12);
+export const LAN_NO = seq('fx_lan_no', 10);
+export const HUYEN_VU = seq('fx_huyen_vu', 12);
 /** lá phù cắt từ proj_phu, đứng thẳng, mũi lên */
 export const PHU_LA = 'proj_phu_la';
 

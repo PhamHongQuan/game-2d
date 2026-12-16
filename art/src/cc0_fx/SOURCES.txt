@@ -2,3 +2,6 @@ fx_no_*, fx_phep_*: Free Pixel Effects by cs5475, CC0, https://store.godotengine
 fx_gai_da: Pixel Magic Sprite Effects by Foozle, CC0, https://foozlecc.itch.io/pixel-magic-sprite-effects
 fx_kim_quang: Gothicvania Magic Pack 9 by ansimuz, Lightning khung 5-9 kê vào ô vuông 128, https://opengameart.org/content/gothicvania-magic-pack-9
 fx_no_sao: Pixel Magic Sprite Effects by Foozle, CC0, bỏ khung 0, https://foozlecc.itch.io/pixel-magic-sprite-effects
+
+fx_long_loi, fx_ho_trao, fx_tuoc_hoa, fx_tuoc_no, fx_lan_no, fx_lan_quang: pixelartvfx.com, effects from pixelfx by Patch and Hugo Duprez, MIT, https://pixelartvfx.com/credits/
+fx_huyen_vu: pixelartvfx.com water/splash, pixelfx MIT
