@@ -49,16 +49,20 @@ Màu UI lấy từ `PAL` và `BTN` trong `assets/scripts/core/UI.ts`, không vi�
 | Nền khung, lớp tối phủ màn hình | `PAL.panel`, `PAL.panelDeep`, `PAL.dim` |
 | Nút | `BTN.normal` mặc định, `BTN.back` quay lại hoặc đóng, `BTN.ok` xác nhận, `BTN.danger` bỏ ván, `BTN.gold` mua hoặc nhận thưởng, `BTN.purple` tính năng đặc biệt, `BTN.social` tính năng online, `BTN.tab` và `BTN.tabOff` tab đang chọn và tab khác |
 
-**Khung:** vẽ bằng `panel()`, bo góc 14 cho bảng lớn, 8 cho ô nhỏ. Viền 2px màu điểm nhấn, viền trắng mờ khi không có điểm nhấn.
+**Khung:** vẽ bằng `panel()`, bo góc `RAD.big` 14 cho bảng lớn, `RAD.small` 8 cho ô nhỏ. Viền 2px màu điểm nhấn, viền trắng mờ khi không có điểm nhấn.
 
-**Chữ:** font pixel VT323, có đủ dấu tiếng Việt. Cỡ chữ theo PC, màn dọc:
+**Chữ:** font pixel VT323, có đủ dấu tiếng Việt. Cỡ chữ lấy từ `FS` trong `core/UI.ts`, tự đổi theo màn dọc:
 
-| Loại | PC | Màn dọc | Kiểu |
-|---|---|---|---|
-| Tiêu đề màn hình | 40 | 26 | đậm, có viền, `PAL.gold` |
-| Tiêu đề mục | 30–32 | 24 | đậm, có viền |
-| Nội dung | 17–18 | 13–14 | thường |
-| Chú thích | 14–15 | 11–13 | `PAL.textMute` |
+| Loại | `FS` | PC | Màn dọc | Kiểu |
+|---|---|---|---|---|
+| Tiêu đề màn hình | `FS.title` | 40 | 26 | đậm, có viền, `PAL.gold` |
+| Tiêu đề mục | `FS.section` | 30 | 24 | đậm, có viền |
+| Nội dung | `FS.body` | 18 | 14 | thường |
+| Chú thích | `FS.note` | 15 | 12 | `PAL.textMute` |
+| Chữ nút | `FS.button` | 18 | 16 | đậm |
+
+Màn cũ còn cỡ chữ tay. `tools/check.sh` đếm số đó, chỉ cho giảm, nên nhãn mới phải dùng `FS`.
+Làm màn UI mới thì đọc skill `ui-director` trước.
 
 Câu chữ theo mục UI text trong `AGENTS.md`.
 

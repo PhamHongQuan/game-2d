@@ -9,6 +9,8 @@ import sys
 # Chỉ được giảm. Muốn tăng phải có lý do và sửa số ở đây trong cùng commit.
 MAX_ANY = 16
 MAX_LINES = 1600
+# nhãn UI cỡ chữ viết tay, chưa dùng FS trong core/UI.ts. Chỉ được giảm, chữ mới dùng FS
+MAX_RAW_FONT = 102
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SCRIPTS = os.path.join(ROOT, 'assets', 'scripts')
@@ -210,6 +212,20 @@ def check_ui_colors():
                     err('%s màu gần trùng PAL.%s, dùng PAL.%s' % (where, name, name))
 
 
+def check_ui_fonts():
+    """Luật art/STYLE.md mục UI: cỡ chữ lấy từ FS. Chỗ cũ còn số tay được đếm, chỉ được giảm."""
+    n = 0
+    for path in ts_files():
+        rel = os.path.relpath(path, SCRIPTS).replace(os.sep, '/')
+        if path == UI_TS or not re.match(r'(ui|core)/|game/Game[A-Za-z]*\.ts$|GameRoot\.ts$', rel):
+            continue
+        n += sum(1 for l in read(path).split('\n') if 'mkLabel(' in l and 'FS.' not in l)
+    if n > MAX_RAW_FONT:
+        err('%d nhãn UI dùng cỡ chữ tay, tối đa %d. Chữ mới dùng FS trong core/UI.ts' % (n, MAX_RAW_FONT))
+    elif n < MAX_RAW_FONT:
+        warn('nhãn cỡ chữ tay còn %d, hạ MAX_RAW_FONT trong tools/check_project.py xuống %d' % (n, n))
+
+
 ANY_RE = re.compile(r':\s*any\b|\bas any\b|<any>|any\[\]')
 
 
@@ -236,6 +252,7 @@ def main():
     check_atlas()
     check_ui_copy()
     check_ui_colors()
+    check_ui_fonts()
 
     for w in warns:
         print('CẢNH BÁO  ' + w)

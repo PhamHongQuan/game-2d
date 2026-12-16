@@ -10,7 +10,7 @@ All UI is built in code; the project has only **1 scene + 1 root script** (`Game
 ```
 assets/scripts/
   GameRoot.ts           screen navigation (menu → game → results)
-  core/UI.ts            factories for nodes, labels, buttons; PAL / BTN shared UI colors, rules in art/STYLE.md
+  core/UI.ts            factories for nodes, labels, buttons; PAL / BTN colors, FS font sizes, RAD radii; rules in art/STYLE.md
   core/Save.ts          localStorage: gold, characters, records
   core/SpatialGrid.ts   collision grid for enemies
   core/Audio.ts         sound
@@ -175,6 +175,7 @@ Shared numbers in `data/Balance.ts`, enemies in `data/Enemies.ts`, skill numbers
 ## Installed skills
 
 - **tu-tien-design** (`.claude/skills/`) — ideas, new features, balance proposals for this game
+- **ui-director** (`.claude/skills/`, `.agents/skills/`) — load before any UI work so every screen matches: tokens, reference screens, checklist
 - **cocos-creator** (`.claude/skills/`, `.agents/skills/`) — Cocos Creator API reference, best practices, troubleshooting
 
 ## Pitfalls

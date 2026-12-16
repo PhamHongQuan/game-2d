@@ -134,9 +134,28 @@ export function uiFont(): TTFFont | null {
 
 /** khoảng cách dòng theo cỡ chữ (font pixel): màn hình dọc cỡ chữ lớn nên giãn dòng hơn để không đè nhau */
 let UI_LINE = 1.05;
+let UI_PORTRAIT = false;
 export function setUiPortrait(p: boolean) {
     UI_LINE = p ? 1.3 : 1.05;
+    UI_PORTRAIT = p;
 }
+
+/** cỡ chữ UI theo bậc, tự đổi theo màn dọc. Bảng ở art/STYLE.md mục UI, chữ mới dùng FS thay số tay */
+export const FS = {
+    /** tiêu đề màn hình */
+    get title() { return UI_PORTRAIT ? 26 : 40; },
+    /** tiêu đề mục, tên bảng */
+    get section() { return UI_PORTRAIT ? 24 : 30; },
+    /** chữ nội dung */
+    get body() { return UI_PORTRAIT ? 14 : 18; },
+    /** chú thích, chữ phụ */
+    get note() { return UI_PORTRAIT ? 12 : 15; },
+    /** chữ trên nút thường */
+    get button() { return UI_PORTRAIT ? 16 : 18; },
+};
+
+/** bo góc khung: bảng lớn, ô nhỏ */
+export const RAD = { big: 14, small: 8 };
 
 /** cỡ chữ thực tế sau khi tính hệ số font */
 export function fontPx(size: number): number {

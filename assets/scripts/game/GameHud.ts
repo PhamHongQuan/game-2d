@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, UITransform } from 'cc';
-import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Save } from '../core/Save';
@@ -61,8 +61,8 @@ export const HudMethods = {
         this.infoBox = { right: chipRight, killY: P ? T - 84 : T - 40, goldY: P ? T - 120 : T - 70, h: chipH, pad: chipPad };
         this.killLabel = mkLabel(this.hud, '', this.fs(18), WHITE, chipRight - chipPad, this.infoBox.killY + (P ? 1 : 2), { anchorX: 1, outline: true });
         this.goldLabel = mkLabel(this.hud, '', this.fs(18), PAL.gold, chipRight - chipPad, this.infoBox.goldY + (P ? 1 : 2), { anchorX: 1, outline: true });
-        this.bannerLabel = mkLabel(this.hud, '', P ? 26 : 40, WHITE, 0, h * 0.24, { outline: true, bold: true, width: P ? w - 40 : 0 });
-        this.bannerSub = mkLabel(this.hud, '', P ? 14 : 20, WHITE, 0, h * 0.24 - (P ? 30 : 40), { outline: true, width: P ? w - 40 : 0 });
+        this.bannerLabel = mkLabel(this.hud, '', FS.title, WHITE, 0, h * 0.24, { outline: true, bold: true, width: P ? w - 40 : 0 });
+        this.bannerSub = mkLabel(this.hud, '', FS.body, WHITE, 0, h * 0.24 - (P ? 30 : 40), { outline: true, width: P ? w - 40 : 0 });
         this.skillBar = mkNode('SkillBar', this.hud, L + 16, -h / 2 + (P ? 20 : 16));
         // nút tạm dừng: icon hai vạch
         // màn hình dọc: hai nút cùng cỡ, xếp thành một cột căn giữa theo cùng một trục
@@ -118,7 +118,7 @@ export const HudMethods = {
         const box = mkNode('StatHud', this.hud, right - bw / 2, bottom + bh / 2, bw, bh);
         this.statBox = box;
         const bg = mkGfx('Bg', box);
-        panel(bg, -bw / 2, -bh / 2, bw, bh, 8, rgba(10, 12, 20, 170), rgba(255, 255, 255, 40), 1);
+        panel(bg, -bw / 2, -bh / 2, bw, bh, RAD.small, rgba(10, 12, 20, 170), rgba(255, 255, 255, 40), 1);
         this.statLs.length = 0;
         cells.forEach((c, i) => {
             const col = i % 2, row = Math.floor(i / 2);
@@ -166,7 +166,7 @@ export const HudMethods = {
         const stageX = b.nameX + this.realmNameW + (this.portrait ? 4 : 5);
         this.stageLabel.node.setPosition(stageX, this.stageLabel.node.position.y, 0);
         b.w = stageX + this.stageNameW + b.pad - b.x;
-        panel(g, b.x, b.y - b.h / 2, b.w, b.h, 8, rgba(8, 10, 18, 210), rgba(rc.r, rc.g, rc.b, 150), 1.5);
+        panel(g, b.x, b.y - b.h / 2, b.w, b.h, RAD.small, rgba(8, 10, 18, 210), rgba(rc.r, rc.g, rc.b, 150), 1.5);
         for (let i = 0; i < 5; i++) {
             const cx = b.x + b.pad + b.pipR + i * b.pipStep, past = i < stage, cur = i === stage;
             const r = cur ? b.pipR * (1 + 0.14 * Math.sin(this.time * 6)) : b.pipR;
@@ -204,7 +204,7 @@ export const HudMethods = {
         const chipW = (textW: number) => b.pad * 2 + r * 2 + 6 + textW;
         // diệt yêu
         let w = chipW(this.killW), x = b.right - w, cy = b.killY;
-        panel(g, x, cy - b.h / 2, w, b.h, 8, PAL.dim, rgba(255, 255, 255, 55), 1.2);
+        panel(g, x, cy - b.h / 2, w, b.h, RAD.small, PAL.dim, rgba(255, 255, 255, 55), 1.2);
         const ix = x + b.pad + r;
         g.fillColor = rgba(232, 238, 248, 235);
         g.circle(ix, cy + 1, r); g.fill();
@@ -215,7 +215,7 @@ export const HudMethods = {
         g.rect(ix - r * 0.34, cy - r * 1.15, r * 0.68, r * 0.45); g.fill();
         // vàng
         w = chipW(this.goldW); x = b.right - w; cy = b.goldY;
-        panel(g, x, cy - b.h / 2, w, b.h, 8, PAL.dim, rgba(255, 211, 77, 120), 1.2);
+        panel(g, x, cy - b.h / 2, w, b.h, RAD.small, PAL.dim, rgba(255, 211, 77, 120), 1.2);
         const gx = x + b.pad + r;
         g.fillColor = PAL.gold;
         g.circle(gx, cy, r); g.fill();
@@ -311,7 +311,7 @@ export const HudMethods = {
             if (!s) {
                 const e = mkNode('EmptySlot', this.skillBar, c.cx, c.cy, size, size);
                 const eg = e.addComponent(Graphics);
-                panel(eg, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 120), rgba(255, 255, 255, 60), 1);
+                panel(eg, -size / 2, -size / 2, size, size, RAD.small, rgba(15, 20, 32, 120), rgba(255, 255, 255, 60), 1);
                 continue;
             }
             const n = mkNode('Slot', this.skillBar, c.cx, c.cy, size, size);
@@ -321,7 +321,7 @@ export const HudMethods = {
                 Sprites.make(n, icon, size, size); // 24px gốc x2
             } else {
                 const g = n.addComponent(Graphics);
-                panel(g, -size / 2, -size / 2, size, size, 8, rgba(15, 20, 32, 220), col, 2);
+                panel(g, -size / 2, -size / 2, size, size, RAD.small, rgba(15, 20, 32, 220), col, 2);
                 if (this.portrait) skillGlyph(n, s.def.id, col, size * 0.36);
                 else mkLabel(n, s.def.short, 17, lighten(col, 0.4), 0, 5, { bold: true });
             }

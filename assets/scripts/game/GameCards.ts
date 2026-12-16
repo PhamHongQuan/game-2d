@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, UITransform, tween, Vec3 } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
@@ -199,14 +199,14 @@ export const CardMethods = {
         const hy = P ? cardsTop + 58 : 225, hy2 = P ? cardsTop + 26 : 182, hb = P ? h / 2 - 60 : -300;
         if (this.startPick) {
             mkLabel(ov, 'CHIÊU KHỞI ĐẦU', 40, PAL.gold, 0, hy, { bold: true, outline: true });
-            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 · nhấn chuột hoặc phím 1, 2', P ? 13 : 18, PAL.text, 0, hy2);
+            mkLabel(ov, P ? 'Chọn 1 trong 2' : 'Chọn 1 trong 2 · nhấn chuột hoặc phím 1, 2', FS.body, PAL.text, 0, hy2);
         } else if (this.swapMode) {
             mkLabel(ov, 'ĐỔI CHIÊU', 40, PAL.gold, 0, hy, { bold: true, outline: true });
             mkLabel(ov, 'Chọn chiêu muốn bỏ', 18, PAL.text, 0, hy2);
             mkButton(ov, '← Quay lại', 0, hb, 220, 48, BTN.back, () => this.swapBack(), 18);
         } else {
-            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', P ? 26 : 40, PAL.gold, 0, hy, { bold: true, outline: true });
-            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), P ? 13 : 18, PAL.text, 0, hy2);
+            mkLabel(ov, 'LĨNH NGỘ CÔNG PHÁP', FS.title, PAL.gold, 0, hy, { bold: true, outline: true });
+            mkLabel(ov, 'Cấp ' + this.level + ': chọn 1 trong ' + n + ' thẻ' + (P ? '' : ' · nhấn chuột hoặc phím số, Esc bỏ qua'), FS.body, PAL.text, 0, hy2);
         }
 
         for (let i = 0; i < n; i++) {
@@ -218,7 +218,7 @@ export const CardMethods = {
             const col = hex(c.color);
             const draw = (hover: boolean) => {
                 g.clear();
-                panel(g, -cw / 2, -ch / 2, cw, ch, 14, hover ? rgba(38, 46, 70, 250) : rgba(24, 30, 48, 245), hover ? PAL.goldLight : col, hover ? 3 : 2);
+                panel(g, -cw / 2, -ch / 2, cw, ch, RAD.big, hover ? rgba(38, 46, 70, 250) : rgba(24, 30, 48, 245), hover ? PAL.goldLight : col, hover ? 3 : 2);
                 g.fillColor = new Color(col.r, col.g, col.b, 50);
                 if (P) g.roundRect(-cw / 2 + 4, ch / 2 - 120, cw - 8, 116, 11);
                 else g.roundRect(-cw / 2 + 4, ch / 2 - 70, cw - 8, 66, 11);
@@ -300,7 +300,7 @@ export const CardMethods = {
         g.roundRect(-bw / 2 - 4, -bh / 2 - 4, bw + 8, bh + 8, bh / 2 + 4);
         g.fill();
         panel(g, -bw / 2, -bh / 2, bw, bh, bh / 2, hex(fill), PAL.gold, 2);
-        mkLabel(n, text, P ? 13 : 18, WHITE, 0, 1, { bold: true, outline: true });
+        mkLabel(n, text, FS.body, WHITE, 0, 1, { bold: true, outline: true });
         n.setScale(0, 0, 1);
         tween(n).delay(0.15 + i * 0.08).to(0.18, { scale: new Vec3(1.3, 1.3, 1) }).to(0.12, { scale: new Vec3(1, 1, 1) }).start();
     },

@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite } from 'cc';
-import { mkNode, mkGfx, mkLabel, hex, rgba, setText, PAL } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, hex, rgba, setText, PAL, FS } from '../core/UI';
 import { Sprites } from '../game/Sprites';
 
 interface Mote { x: number; y: number; vy: number; s: number; ph: number; }
@@ -61,7 +61,7 @@ export class LoadingScreen {
         this.barG = mkGfx('Bar', this.root, 0, by);
         this.pctL = mkLabel(this.root, '0%', 18, PAL.goldLight, this.barW / 2, by + 26, { anchorX: 1, bold: true, outline: true });
         mkLabel(this.root, 'LINH KHÍ', 18, rgba(170, 210, 240), -this.barW / 2, by + 26, { anchorX: 0, bold: true, outline: true });
-        this.tipL = mkLabel(this.root, TIPS[0], P ? 14 : 17, PAL.textMute, 0, by - 34, { width: w - 40 });
+        this.tipL = mkLabel(this.root, TIPS[0], FS.body, PAL.textMute, 0, by - 34, { width: w - 40 });
         this.drawBar();
     }
 

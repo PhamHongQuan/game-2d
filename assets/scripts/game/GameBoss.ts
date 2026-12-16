@@ -1,5 +1,5 @@
 import { Node, Graphics, Color } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, arcPath, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, labelHeight, arcPath, WHITE, PAL, BTN, FS } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
 import { Audio } from '../core/Audio';
@@ -666,7 +666,7 @@ export const BossMethods = {
         const ph = Math.min(h * 0.92, Math.max(P ? 240 : 260, need));
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, st.color, 3);
-        mkLabel(ov, st.title, P ? 26 : 40, st.color, 0, ph / 2 - 48, { bold: true, outline: true, width: pw - 40 });
+        mkLabel(ov, st.title, FS.title, st.color, 0, ph / 2 - 48, { bold: true, outline: true, width: pw - 40 });
         let y = ph / 2 - 100;
         if (prevH) {
             const bw = pw - (P ? 40 : 80);

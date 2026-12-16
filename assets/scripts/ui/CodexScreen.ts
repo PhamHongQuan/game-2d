@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
-import { mkNode, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -148,12 +148,12 @@ export class CodexScreen {
             this.gh = 3 * this.cellH + 4 * this.pad;
             const gx = -w / 2 + 12;
             const gp = mkGfx('GridPanel', this.root);
-            panel(gp, gx, top - this.gh, this.gw, this.gh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
+            panel(gp, gx, top - this.gh, this.gw, this.gh, RAD.big, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
             const dTop = top - this.gh - 12, dBottom = -h / 2 + 60;
             this.dw = this.gw;
             this.dh = dTop - dBottom;
             const dp = mkGfx('DetailPanel', this.root);
-            panel(dp, gx, dBottom, this.dw, this.dh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
+            panel(dp, gx, dBottom, this.dw, this.dh, RAD.big, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
             this.grid = mkNode('Grid', this.root, gx, top);
             this.selG = mkGfx('Sel', this.root, gx, top);
             this.detail = mkNode('Detail', this.root, gx + this.dw / 2, dTop - this.dh / 2, this.dw, this.dh);
@@ -174,9 +174,9 @@ export class CodexScreen {
         this.dh = this.gh;
         const gx = -w / 2 + 24, dx = gx + this.gw + 24;
         const gp = mkGfx('GridPanel', this.root);
-        panel(gp, gx, bottom, this.gw, this.gh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
+        panel(gp, gx, bottom, this.gw, this.gh, RAD.big, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
         const dp = mkGfx('DetailPanel', this.root);
-        panel(dp, dx, bottom, this.dw, this.dh, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
+        panel(dp, dx, bottom, this.dw, this.dh, RAD.big, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
         this.grid = mkNode('Grid', this.root, gx, top);
         this.selG = mkGfx('Sel', this.root, gx, top);
         this.detail = mkNode('Detail', this.root, dx + this.dw / 2, top - this.dh / 2, this.dw, this.dh);
@@ -307,7 +307,7 @@ export class CodexScreen {
         }
         let y = P ? -80 : -278;
         const tw = this.dw - (P ? 36 : 60);
-        const desc = mkLabel(d, e.desc, P ? 13 : 17, PAL.text, 0, y, { width: tw, anchorY: 1 });
+        const desc = mkLabel(d, e.desc, FS.body, PAL.text, 0, y, { width: tw, anchorY: 1 });
         y -= Math.max(P ? 17 : 24, labelHeight(desc)) + (P ? 8 : 12);
         if (e.stats) {
             y -= P ? 6 : 8;
@@ -315,7 +315,7 @@ export class CodexScreen {
             y -= P ? 4 : 8;
         }
         for (const line of e.info) {
-            const l = mkLabel(d, line, P ? 12 : 15, PAL.gold, 0, y, { width: tw, anchorY: 1 });
+            const l = mkLabel(d, line, FS.note, PAL.gold, 0, y, { width: tw, anchorY: 1 });
             y -= Math.max(P ? 15 : 20, labelHeight(l)) + (P ? 3 : 6);
         }
         this.detailH = Math.max(0, -y + 8);

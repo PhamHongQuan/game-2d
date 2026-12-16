@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Mask, UITransform, EventTouch, EventMouse } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE, PAL, BTN, RAD, FS } from '../core/UI';
 import { createCharacter } from '../data/Characters';
 import type { Character } from '../data/Characters';
 import { ULT_GOLD } from '../game/characters/Character';
@@ -154,7 +154,7 @@ export class PreviewScreen implements GameApi {
         const headY = h / 2 - (P ? 28 : 32);
         const backW = P ? 110 : 150;
         mkButton(this.root, '← Quay lại', -w / 2 + 12 + backW / 2, headY, backW, P ? 36 : 40, BTN.back, () => this.onClose(), P ? 14 : 16);
-        mkLabel(this.root, char.name + ' · ' + char.title, P ? 14 : 20, PAL.gold, P ? -w / 2 + 24 + backW : 0, headY,
+        mkLabel(this.root, char.name + ' · ' + char.title, FS.body, PAL.gold, P ? -w / 2 + 24 + backW : 0, headY,
             P ? { anchorX: 0, bold: true, outline: true, width: w - backW - 36 } : { bold: true, outline: true });
 
         // ---------- sân tập: dưới thanh đầu, bên trái ở màn ngang ----------
@@ -163,7 +163,7 @@ export class PreviewScreen implements GameApi {
         if (!P) this.aH = aTop - (-h / 2 + 68);
         const ax = P ? 0 : -w / 2 + 24 + this.aW / 2, ay = aTop - this.aH / 2;
         const frame = mkGfx('ArenaFrame', this.root, ax, ay);
-        panel(frame, -this.aW / 2 - 6, -this.aH / 2 - 6, this.aW + 12, this.aH + 12, 14, rgba(20, 26, 40, 255), hex(char.robe2), 3);
+        panel(frame, -this.aW / 2 - 6, -this.aH / 2 - 6, this.aW + 12, this.aH + 12, RAD.big, rgba(20, 26, 40, 255), hex(char.robe2), 3);
         const clip = mkNode('ArenaClip', this.root, ax, ay, this.aW, this.aH);
         const mask = clip.addComponent(Mask);
         mask.type = Mask.Type.GRAPHICS_RECT;
@@ -187,8 +187,8 @@ export class PreviewScreen implements GameApi {
         if (!this.avatar) Art.cultivator(mkNode('Art', this.playerNode).addComponent(Graphics), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
         // tên + mô tả cảnh giới đang xem ở góc trên sân, Tuyệt Kỹ diễn thì lớp hud phủ lên
-        this.realmL = mkLabel(clip, '', P ? 14 : 17, WHITE, -this.aW / 2 + 12, this.aH / 2 - (P ? 14 : 18), { anchorX: 0, bold: true, outline: true });
-        this.realmDescL = mkLabel(clip, '', P ? 11 : 13, PAL.text, -this.aW / 2 + 12, this.aH / 2 - (P ? 28 : 36), { anchorX: 0, anchorY: 1, outline: true, width: this.aW - 24 });
+        this.realmL = mkLabel(clip, '', FS.body, WHITE, -this.aW / 2 + 12, this.aH / 2 - (P ? 14 : 18), { anchorX: 0, bold: true, outline: true });
+        this.realmDescL = mkLabel(clip, '', FS.note, PAL.text, -this.aW / 2 + 12, this.aH / 2 - (P ? 28 : 36), { anchorX: 0, anchorY: 1, outline: true, width: this.aW - 24 });
         this.hud = mkNode('UltHud', clip, 0, 0, this.aW, this.aH);
         this.flashG = mkGfx('Flash', this.hud);
 
@@ -216,7 +216,7 @@ export class PreviewScreen implements GameApi {
         // ---------- bảng điều khiển: bên phải ở màn ngang, dưới hàng cảnh giới ở màn dọc ----------
         const pTop = P ? rowY - 30 : aTop + 6, pBot = -h / 2 + (P ? 12 : 16);
         const pw = P ? w - 24 : w / 2 - 24 - (-w / 2 + 48 + this.aW), px0 = P ? -pw / 2 : -w / 2 + 48 + this.aW;
-        panel(mkGfx('Panel', this.root), px0, pBot, pw, pTop - pBot, 14, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
+        panel(mkGfx('Panel', this.root), px0, pBot, pw, pTop - pBot, RAD.big, PAL.panelDeep, rgba(255, 255, 255, 40), 2);
         const L = this.root;
         this.selG = mkGfx('Sel', this.root);
         const pcx = px0 + pw / 2;
@@ -297,7 +297,7 @@ export class PreviewScreen implements GameApi {
         // mô tả neo mép trên; vị trí từng dòng tính lại theo chiều cao thật
         this.descTop = y;
         for (let i = 0; i < 6; i++) {
-            this.descLs.push(mkLabel(skillWrap, '', P ? 12 : 13, PAL.textDim, px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
+            this.descLs.push(mkLabel(skillWrap, '', FS.note, PAL.textDim, px0 + 18, y, { anchorX: 0, width: pw - 36, anchorY: 1 }));
         }
         // tab hệ tầng riêng: 5 nút tầng + tên và hiệu ứng của tầng đang chọn
         const tierWrap = mkNode('TabTier', this.clipN, this.scrollBaseX, this.scrollBaseY);
@@ -312,7 +312,7 @@ export class PreviewScreen implements GameApi {
             }
             y -= P ? 52 : 40;
             this.tierL = mkLabel(tierWrap, '', 15, ULT_GOLD, px0 + 18, y, { anchorX: 0, bold: true });
-            this.tierDescL = mkLabel(tierWrap, '', P ? 12 : 13, PAL.textDim, px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
+            this.tierDescL = mkLabel(tierWrap, '', FS.note, PAL.textDim, px0 + 18, y - (P ? 26 : 12), { anchorX: 0, width: pw - 36, anchorY: 1 });
         }
         this.skillWrap = skillWrap; this.tierWrap = tierWrap;
 

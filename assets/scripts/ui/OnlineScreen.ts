@@ -1,5 +1,5 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform } from 'cc';
-import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
 import type { Board } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
@@ -30,7 +30,7 @@ const overlay = (parent: Node, name: string, w: number, h: number): Node => mkOv
 
 function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number): EditBox {
     const holder = mkNode('Input', parent, x, y, w, h);
-    panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, 8, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
+    panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, RAD.small, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
     const n = mkNode('EditBox', holder, 0, 0, w - 20, h);
     // EditBox chọn thẻ input hay textarea lúc node bật: cấu hình khi node còn tắt để ra ô một dòng
     n.active = false;
@@ -72,11 +72,11 @@ export function showAccount(parent: Node, w: number, h: number) {
         frame.destroyAllChildren();
         const ph = Net.user ? 380 : regMode ? 494 : 440;
         panel(mkGfx('Panel', frame), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-        mkLabel(frame, 'TÀI KHOẢN', P ? 24 : 30, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
+        mkLabel(frame, 'TÀI KHOẢN', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
         const body = mkNode('Body', frame);
         if (Net.user) loggedIn(body, pw, P, rebuild);
         else loginForm(body, pw, P, rebuild);
-        mkButton(frame, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { off(); ov.destroy(); }, P ? 16 : 18);
+        mkButton(frame, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { off(); ov.destroy(); }, FS.button);
     };
     const off = Net.on('auth', rebuild);
     rebuild();
@@ -108,7 +108,7 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
         const ph = regMode ? 534 : 480;
         mkLabel(box, 'TU TIÊN · VẠN YÊU SINH TỒN', P ? 22 : 34, PAL.gold, 0, ph / 2 + (P ? 34 : 44), { bold: true, outline: true, width: w - 30 });
         panel(mkGfx('Panel', box), -pw / 2, -ph / 2, pw, ph, 18, rgba(20, 24, 38, 245), PAL.gold, 3);
-        mkLabel(box, regMode ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP', P ? 24 : 30, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
+        mkLabel(box, regMode ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
         loginForm(mkNode('Body', box), pw, P, rebuild);
         mkButton(box, 'Chơi không cần đăng nhập', 0, -ph / 2 + 44, pw - 60, 44, BTN.normal, done, P ? 15 : 17);
     };
@@ -118,7 +118,7 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
 
 function loggedIn(body: Node, pw: number, P: boolean, rebuild: () => void) {
     mkLabel(body, 'Đạo hiệu: ' + (Net.user ? Net.user.name : ''), P ? 18 : 22, WHITE, 0, 100, { bold: true });
-    const st = mkLabel(body, '', P ? 13 : 16, PAL.textDim, 0, 62, { width: pw - 40, align: 'center' });
+    const st = mkLabel(body, '', FS.note, PAL.textDim, 0, 62, { width: pw - 40, align: 'center' });
     const status = () => setText(st, Net.conflict ? 'Dữ liệu trên máy và máy chủ khác nhau, cần chọn bản giữ lại'
         : Net.syncing ? 'Đang đồng bộ...' : 'Đã lưu lên máy chủ, đổi máy vẫn chơi tiếp được');
     status();
@@ -137,14 +137,14 @@ function loginForm(body: Node, pw: number, P: boolean, rebuild: () => void) {
     const iw = pw - 60, sz = P ? 16 : 18, reg = regMode;
     // chế độ đăng ký có thêm ô nhập lại mật khẩu, khung cao thêm 54: phần trên dời lên 27, phần dưới dời xuống 27
     const up = reg ? 27 : 0, dn = reg ? -27 : 0;
-    mkLabel(body, (reg ? 'Tạo tài khoản' : 'Đăng nhập') + ' để lưu tiến trình lên máy chủ và ghi danh Thiên Bảng', P ? 13 : 15, PAL.textDim, 0, 120 + up, { width: pw - 40, align: 'center' });
+    mkLabel(body, (reg ? 'Tạo tài khoản' : 'Đăng nhập') + ' để lưu tiến trình lên máy chủ và ghi danh Thiên Bảng', FS.note, PAL.textDim, 0, 120 + up, { width: pw - 40, align: 'center' });
     const user = mkInput(body, 0, 70 + up, iw, 44, 'Đạo hiệu', false, sz);
     const pass = mkInput(body, 0, 16 + up, iw, 44, 'Mật khẩu', true, sz);
     user.string = keep.user;
     pass.string = keep.pass;
     keep = { user: '', pass: '' };
     const pass2 = reg ? mkInput(body, 0, -11, iw, 44, 'Nhập lại mật khẩu', true, sz) : null;
-    const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', P ? 13 : 15, PAL.soft, 0, -24 + dn, { width: pw - 40, align: 'center' });
+    const msg = mkLabel(body, Net.googleError ? errText(Net.googleError) : '', FS.note, PAL.soft, 0, -24 + dn, { width: pw - 40, align: 'center' });
     if (!Net.googleError && Net.googlePending) { msg.color = PAL.textDim; setText(msg, 'Đang đăng nhập Google...'); }
     Net.googleError = '';
     let busy = false;
@@ -191,13 +191,13 @@ export function showConflict(parent: Node, w: number, h: number, onDone: () => v
     const ov = overlay(parent, 'Conflict', w, h);
     const pw = Math.min(540, w - 24), ph = 360;
     panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-    mkLabel(ov, 'CHỌN DỮ LIỆU', P ? 22 : 28, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
-    mkLabel(ov, 'Dữ liệu trên máy này khác bản trên máy chủ. Bản không chọn sẽ mất.', P ? 13 : 15, PAL.textDim, 0, ph / 2 - 84, { width: pw - 40, align: 'center' });
+    mkLabel(ov, 'CHỌN DỮ LIỆU', FS.section, PAL.gold, 0, ph / 2 - 38, { bold: true, outline: true });
+    mkLabel(ov, 'Dữ liệu trên máy này khác bản trên máy chủ. Bản không chọn sẽ mất.', FS.note, PAL.textDim, 0, ph / 2 - 84, { width: pw - 40, align: 'center' });
     const bw = pw - 60;
     const pick = (server: boolean) => { ov.destroy(); Net.resolve(server).then(onDone); };
-    mkLabel(ov, 'Máy chủ: ' + summary(c.server.data), P ? 13 : 15, WHITE, 0, 22, { width: bw, align: 'center' });
+    mkLabel(ov, 'Máy chủ: ' + summary(c.server.data), FS.note, WHITE, 0, 22, { width: bw, align: 'center' });
     mkButton(ov, 'Dùng bản trên máy chủ', 0, -18, bw, 44, BTN.ok, () => pick(true), P ? 15 : 17);
-    mkLabel(ov, 'Máy này: ' + summary(Save.data), P ? 13 : 15, WHITE, 0, -66, { width: bw, align: 'center' });
+    mkLabel(ov, 'Máy này: ' + summary(Save.data), FS.note, WHITE, 0, -66, { width: bw, align: 'center' });
     mkButton(ov, 'Dùng bản trên máy này', 0, -106, bw, 44, BTN.gold, () => pick(false), P ? 15 : 17);
 }
 
@@ -207,8 +207,8 @@ export function showBoard(parent: Node, w: number, h: number) {
     const ov = overlay(parent, 'Board', w, h);
     const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
     panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-    mkLabel(ov, 'THIÊN BẢNG', P ? 24 : 32, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
-    const online = mkLabel(ov, '', P ? 12 : 14, rgba(150, 220, 170), pw / 2 - 20, ph / 2 - 40, { anchorX: 1 });
+    mkLabel(ov, 'THIÊN BẢNG', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
+    const online = mkLabel(ov, '', FS.note, rgba(150, 220, 170), pw / 2 - 20, ph / 2 - 40, { anchorX: 1 });
     const showOnline = () => { if (online.isValid) setText(online, Net.online > 0 ? Net.online + ' người đang chơi' : ''); };
     showOnline();
     const offs = [Net.on('online', showOnline)];
@@ -235,7 +235,7 @@ export function showBoard(parent: Node, w: number, h: number) {
     const load = () => {
         const my = ++seq;
         list.destroyAllChildren();
-        const info = mkLabel(list, 'Đang tải...', P ? 14 : 17, PAL.textDim, 0, 0);
+        const info = mkLabel(list, 'Đang tải...', FS.body, PAL.textDim, 0, 0);
         Net.board(weekly, weekIndex(), chars[ci]).then((r) => {
             if (!list.isValid || my !== seq) return;
             if (!r.ok || !r.data) { setText(info, errText(r.error)); return; }
@@ -260,7 +260,7 @@ export function showBoard(parent: Node, w: number, h: number) {
     load();
     const offRec = Net.on('record', () => load());
     offs.push(offRec);
-    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, P ? 16 : 18);
+    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, FS.button);
 }
 
 function fill(list: Node, b: Board, pw: number, P: boolean, top: number, rowH: number, maxRows: number, ph: number) {
@@ -290,7 +290,7 @@ export function showSocial(parent: Node, w: number, h: number) {
     const ov = overlay(parent, 'Social', w, h);
     const pw = P ? w - 20 : Math.min(760, w - 40), ph = P ? h - 60 : Math.min(640, h - 30);
     panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-    mkLabel(ov, 'ĐẠO HỮU', P ? 24 : 32, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
+    mkLabel(ov, 'ĐẠO HỮU', FS.section, PAL.gold, 0, ph / 2 - 40, { bold: true, outline: true });
     const body = mkNode('Body', ov);
     const offs: (() => void)[] = [];
     const tabs: Node[] = [];
@@ -311,7 +311,7 @@ export function showSocial(parent: Node, w: number, h: number) {
         tabs[i] = mkButton(ov, text, (i === 0 ? -1 : 1) * (tw / 2 + 6), ph / 2 - 86, tw, 38, cur === i ? BTN.normal : BTN.back, () => open(i), P ? 14 : 16);
     };
     open(0);
-    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, P ? 16 : 18);
+    mkButton(ov, 'Đóng', 0, -ph / 2 + 36, 160, 44, BTN.normal, () => { for (const o of offs) o(); ov.destroy(); }, FS.button);
 }
 
 function chatTab(body: Node, pw: number, ph: number, P: boolean, offs: (() => void)[]) {

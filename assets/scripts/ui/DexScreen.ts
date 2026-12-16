@@ -1,5 +1,5 @@
 import { Node, Graphics, EventTouch } from 'cc';
-import { mkNode, mkOverlay, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN } from '../core/UI';
+import { mkNode, mkOverlay, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, labelHeight, fmtTime, WHITE, PAL, BTN, FS } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -70,14 +70,14 @@ export class DexScreen {
         this.P = P;
         const pw = P ? w - 24 : Math.min(w - 60, 900), ph = P ? h - 40 : Math.min(h - 40, 640);
         panel(mkGfx('Panel', this.root), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
-        mkLabel(this.root, 'TÀNG KINH CÁC', P ? 26 : 30, PAL.gold, 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
+        mkLabel(this.root, 'TÀNG KINH CÁC', FS.section, PAL.gold, 0, ph / 2 - 36, { bold: true, outline: true, width: P ? pw - 20 : undefined });
         // thanh tab: Yêu Quái (đang mở) và Kỹ Năng (đang phát triển)
         const tabW = P ? (pw - 30) / 2 : 180, tabX = P ? tabW / 2 + 5 : 100;
-        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, BTN.normal, () => { }, P ? 16 : 18);
-        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, BTN.back, () => this.showSoon(), P ? 16 : 18);
+        mkButton(this.root, 'Yêu Quái', -tabX, ph / 2 - 86, tabW, 40, BTN.normal, () => { }, FS.button);
+        mkButton(this.root, 'Kỹ Năng', tabX, ph / 2 - 86, tabW, 40, BTN.back, () => this.showSoon(), FS.button);
         const seen = dexSeenCount();
         const kills = DEX_LIST.reduce((n, d) => n + (Save.data.dex[d.id] ? Save.data.dex[d.id].kills : 0), 0);
-        mkLabel(this.root, 'Đã gặp ' + seen + '/' + DEX_LIST.length + ' loài, tổng cộng đã diệt ' + kills + ' con', P ? 14 : 17, PAL.textDim, 0, ph / 2 - 128);
+        mkLabel(this.root, 'Đã gặp ' + seen + '/' + DEX_LIST.length + ' loài, tổng cộng đã diệt ' + kills + ' con', FS.body, PAL.textDim, 0, ph / 2 - 128);
 
         // lưới bên trái, chi tiết bên phải (dọc: lưới trên, chi tiết dưới)
         // ô co theo chiều cao màn hình: chừa phía trên cho tiêu đề, tab, tiến độ và phía dưới cho nút Đóng
@@ -214,7 +214,7 @@ export class DexScreen {
     /** một dòng chỉ số: tên bên trái, thanh bar bên phải */
     private statRow(x: number, y: number, w: number, s: { label: string; frac: number; color: string }) {
         const lw = this.P ? 78 : 90;
-        mkLabel(this.detail, s.label, this.P ? 11 : 13, PAL.textDim, x, y, { anchorX: 0 });
+        mkLabel(this.detail, s.label, FS.note, PAL.textDim, x, y, { anchorX: 0 });
         const bw = Math.max(24, w - lw);
         statBar(mkGfx('Bar', this.detail, x + lw, y), bw, s.frac, s.color);
     }
