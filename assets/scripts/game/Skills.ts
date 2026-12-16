@@ -262,7 +262,7 @@ export const SKILLS: SkillDef[] = [
     // --- Chủ động: Thi Tu ---
     {
         id: 'cau_thi_tuyen', name: 'Câu Thi Tuyến', short: 'CT', kind: 'active', maxLevel: 6, color: '#5a6a5a', chars: TT,
-        desc: ['Đánh thường. Búng dây mực quất quái gần nhất. Quái chết khi còn vết mực thì đứng dậy làm thi binh.', '+Sát thương.', 'Quất nhanh hơn.', 'Dây nảy sang con thứ hai.', '+Sát thương, quất nhanh hơn.', 'Vết mực giữ lâu hơn, 5 giây.'],
+        desc: ['Đánh thường. Búng dây mực quất quái gần nhất. Quái chết khi còn vết mực thì đứng dậy làm thi binh.', '+Sát thương.', 'Quất nhanh hơn.', 'Dây nảy sang con thứ hai.', '+Sát thương, quất nhanh hơn.', 'Vết mực giữ lâu hơn, 8 giây.'],
         make: (d) => new CauThiTuyen(d),
     },
     {

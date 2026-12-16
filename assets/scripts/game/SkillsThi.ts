@@ -205,7 +205,7 @@ export const THI = {
 export const thiBodies: ThiBody[] = [];
 const corpses: Corpse[] = [];
 
-const DECAY = 0.04;
+const DECAY = 0.02;
 const BITE_CD = 1.2;
 /** một nhịp nhảy của thi binh, và phần nhịp ở trên không */
 const HOP_T = 0.42;
@@ -276,7 +276,7 @@ export function thiRaise(g: GameApi, x: number, y: number, frame: string, baseHp
         for (const b of thiBodies) if (!b.decoy && !b.gold && !b.temp && (!w || b.hp < w.hp)) w = b;
         if (w) w.hp = 0;
     }
-    const hp = o.hp ? o.hp : o.decoy ? o.decoy : o.gold ? baseHp : Math.max(12, Math.min(60, baseHp * 0.25)) * THI.hpMul;
+    const hp = o.hp ? o.hp : o.decoy ? o.decoy : o.gold ? baseHp : Math.max(g.stats.maxHp * 0.35, Math.min(120, baseHp * 0.6)) * THI.hpMul;
     const node = mkNode('ThiBinh', g.projLayer, x, y);
     const shadow = mkGfx('Shadow', node);
     shadow.fillColor = new Color(0, 0, 0, 70);
@@ -402,6 +402,8 @@ function thiTick(g: GameApi, dt: number) {
         b.atkT -= dt * (rush ? THI.rushMul : 1);
         if (tgt && d <= reach + 6 && b.atkT <= 0) {
             b.atkT = BITE_CD;
+            // con bị thi binh cắn chết cũng đứng dậy, để đàn tự nối
+            thiMark(tgt, g, 3);
             g.damageEnemy(tgt, b.bite * THI.biteMul * (b.ampT > g.time ? 1.3 : 1), dx / d * 40, dy / d * 40);
             g.fx.burst(tgt.x, tgt.y + 6, THI_GREEN, 4, 80, 2, 0.25);
             Audio.play('thi_can');
@@ -497,7 +499,7 @@ export class CauThiTuyen extends Skill {
         this.timer = this.cd = (0.9 - 0.05 * (lv - 1)) * g.stats.cdMult;
         g.castPose?.('cast', 0.16);
         Audio.play('thi_tuyen');
-        const dmg = 8 + 3 * (lv - 1), mark = lv >= 6 ? 5 : 3;
+        const dmg = 8 + 3 * (lv - 1), mark = lv >= 6 ? 8 : 5;
         const targets = [t];
         if (lv >= 4) {
             const t2 = g.randomEnemyNear(t.x, t.y, 200);
