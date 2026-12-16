@@ -10,7 +10,7 @@ import sys
 MAX_ANY = 16
 MAX_LINES = 1600
 # nhãn UI cỡ chữ viết tay, chưa dùng FS trong core/UI.ts. Chỉ được giảm, chữ mới dùng FS
-MAX_RAW_FONT = 102
+MAX_RAW_FONT = 100
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SCRIPTS = os.path.join(ROOT, 'assets', 'scripts')
