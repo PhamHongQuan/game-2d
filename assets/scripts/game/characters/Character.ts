@@ -463,7 +463,7 @@ export abstract class Character {
         const G = this.g, P = G.portrait, bh = Math.min(G.h * (P ? 0.22 : 0.34), 280);
         const node = mkNode('UltCutIn', G.hud);
         const g = mkGfx('Band', node);
-        const bc = this.beastCutIn(node, bh * 1.5), beast = bc ? bc.op : null, bView = bc ? bc.view : null;
+        const bc = this.beastCutIn(node, bh * 1.2), beast = bc ? bc.op : null, bView = bc ? bc.view : null;
         const art = mkNode('Art', node);
         const H = bh * 1.5, own = 'cutin_' + this.id, pose = 'char_' + this.id + '_atk_d';
         // khung tư thế cắt rộng hơn khung đi bộ thì phóng to cho người giữ cỡ, chân giữ chỗ
