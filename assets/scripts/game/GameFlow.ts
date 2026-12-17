@@ -128,28 +128,30 @@ export const FlowMethods = {
         }
         const tn = this.touchNode;
         tn.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
-            if (this.state !== 'play') return;
+            // ngón thứ hai chạm vào thì bỏ qua, không dời joystick
+            if (this.state !== 'play' || this.joyActive) return;
             const p = e.getUILocation();
             this.joyActive = true;
+            this.joyId = e.getID();
             this.joyOX = p.x; this.joyOY = p.y;
             this.joyX = 0; this.joyY = 0;
         }, this);
         tn.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
-            if (!this.joyActive) return;
+            if (!this.joyActive || e.getID() !== this.joyId) return;
             const p = e.getUILocation();
-            const max = 60;
-            let dx = p.x - this.joyOX, dy = p.y - this.joyOY;
+            const max = 60, dead = 8;
+            const dx = p.x - this.joyOX, dy = p.y - this.joyOY;
             const d = Math.sqrt(dx * dx + dy * dy);
-            if (d > max) {
-                // kéo tâm joystick theo ngón tay
-                this.joyOX += dx / d * (d - max);
-                this.joyOY += dy / d * (d - max);
-                dx = p.x - this.joyOX; dy = p.y - this.joyOY;
-            }
-            this.joyX = dx / max;
-            this.joyY = dy / max;
+            // tâm đứng yên chỗ chạm đầu; kéo quá vòng thì nút dừng ở mép, ngón rung nhẹ không làm nhân vật nhích
+            if (d < dead) { this.joyX = 0; this.joyY = 0; return; }
+            const k = Math.min(d, max) / d / max;
+            this.joyX = dx * k;
+            this.joyY = dy * k;
         }, this);
-        const end = () => { this.joyActive = false; this.joyX = 0; this.joyY = 0; };
+        const end = (e: EventTouch) => {
+            if (e.getID() !== this.joyId) return;
+            this.joyActive = false; this.joyX = 0; this.joyY = 0;
+        };
         tn.on(Node.EventType.TOUCH_END, end, this);
         tn.on(Node.EventType.TOUCH_CANCEL, end, this);
     },

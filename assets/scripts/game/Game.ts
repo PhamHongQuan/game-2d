@@ -136,6 +136,8 @@ export class Game implements GameApi, CharHost {
 
     keys: { [code: number]: boolean } = {};
     joyActive = false;
+    /** id ngón đang giữ joystick */
+    joyId = -1;
     joyOX = 0;
     joyOY = 0;
     joyX = 0;
