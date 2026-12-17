@@ -123,8 +123,17 @@ export class Net {
     }
 
     // ---------------- tài khoản ----------------
-    static login(username: string, password: string, register: boolean, email = ''): Promise<string> {
-        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', register ? '/auth/register' : '/auth/login', register ? { username, password, email } : { username, password }));
+    static login(username: string, password: string): Promise<string> {
+        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', '/auth/login', { username, password }));
+    }
+
+    /** chỉ gửi mã tới email, tài khoản tạo khi registerVerify đúng mã. Gọi lại để gửi mã mới */
+    static register(username: string, password: string, email: string): Promise<string> {
+        return Net.post('/auth/register', { username, password, email });
+    }
+
+    static registerVerify(username: string, code: string): Promise<string> {
+        return Net.useAuth(Net.req<{ token: string; user: NetUser }>('POST', '/auth/register/verify', { username, code }));
     }
 
     /** POST chỉ cần biết lỗi: rỗng là thành công */

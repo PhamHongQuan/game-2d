@@ -28,8 +28,8 @@ export async function adminStats(req: IncomingMessage, res: ServerResponse): Pro
     const days = RANGES.includes(q) ? q : 14;
     const since = sql`now() - make_interval(days => ${days})`;
     const [totals] = await sql<{ users: number; new_users: number; players: number; finished: number; avg_time: number | null; chats: number; banned: number }[]>`
-        select (select count(*)::int from users) as users,
-               (select count(*)::int from users where created_at > ${since}) as new_users,
+        select (select count(*)::int from users where not pending) as users,
+               (select count(*)::int from users where not pending and created_at > ${since}) as new_users,
                (select count(distinct user_id)::int from runs where started_at > ${since}) as players,
                (select count(*)::int from runs where finished_at > ${since}) as finished,
                (select round(avg(time_sec))::int from runs where finished_at > ${since}) as avg_time,
@@ -39,7 +39,7 @@ export async function adminStats(req: IncomingMessage, res: ServerResponse): Pro
     const daily = await sql<{ day: string; new_users: number; players: number; runs: number; finished: number; avg_time: number | null; chats: number }[]>`
         with d as (select generate_series((now() at time zone ${TZ})::date - ${days - 1}::int, (now() at time zone ${TZ})::date, '1 day')::date as day)
         select to_char(d.day, 'YYYY-MM-DD') as day,
-            (select count(*)::int from users u where (u.created_at at time zone ${TZ})::date = d.day) as new_users,
+            (select count(*)::int from users u where not u.pending and (u.created_at at time zone ${TZ})::date = d.day) as new_users,
             (select count(distinct r.user_id)::int from runs r where (r.started_at at time zone ${TZ})::date = d.day) as players,
             (select count(*)::int from runs r where (r.started_at at time zone ${TZ})::date = d.day) as runs,
             (select count(*)::int from runs r where (r.finished_at at time zone ${TZ})::date = d.day) as finished,

@@ -180,7 +180,7 @@ export function showAccount(parent: Node, w: number, h: number) {
         if (!Net.user) verifyView = false;
         sheet(frame, pw, h > w, (c) => {
             if (Net.user) (verifyView ? verifyForm : loggedIn)(c, rebuild);
-            else (forgotStep ? forgotForm : loginForm)(c, rebuild);
+            else (forgotStep ? forgotForm : pendingReg ? regVerifyForm : loginForm)(c, rebuild);
             mkButton(c.n, 'Đóng', 0, c.take(44, 20), 160, 44, BTN.back, close, FS.button);
         });
     };
@@ -211,8 +211,8 @@ export function showLoginGate(parent: Node, w: number, h: number, onDone: () => 
     const rebuild = () => {
         if (Net.user) { done(); return; }
         const ph = sheet(box, pw, P, (c) => {
-            (forgotStep ? forgotForm : loginForm)(c, rebuild);
-            if (!forgotStep) mkButton(c.n, 'Chơi không cần đăng nhập', 0, c.take(44, 20), c.iw, 44, BTN.back, done, FS.button);
+            (forgotStep ? forgotForm : pendingReg ? regVerifyForm : loginForm)(c, rebuild);
+            if (!forgotStep && !pendingReg) mkButton(c.n, 'Chơi không cần đăng nhập', 0, c.take(44, 20), c.iw, 44, BTN.back, done, FS.button);
         });
         mkLabel(box, 'TU TIÊN · VẠN YÊU SINH TỒN', FS.title, PAL.gold, 0, ph / 2 + (P ? 34 : 48), { bold: true, outline: true, width: w - 30, align: 'center' });
     };
@@ -338,7 +338,40 @@ let forgotStep = 0;
 /** bảng tài khoản đang ở phần xác thực email */
 let verifyView = false;
 let account: AccountInfo | null = null;
+/** đã gửi đăng ký, đang chờ nhập mã email */
+let pendingReg: { user: string; pass: string; email: string } | null = null;
 let keep = { user: '', pass: '', email: '' };
+
+/** đăng ký xong phải nhập mã email mới có tài khoản */
+function regVerifyForm(c: Col, rebuild: () => void) {
+    const r = pendingReg;
+    if (!r) return;
+    let busy = false;
+    head(c, 'XÁC THỰC EMAIL', () => {
+        if (busy) return;
+        keep = { user: r.user, pass: r.pass, email: r.email };
+        pendingReg = null;
+        regMode = true;
+        rebuild();
+    });
+    note(c, 'Mã đã gửi tới ' + r.email + ', có hạn 15 phút.');
+    const run = (p: Promise<string>, wait: string, ok: string) => {
+        busy = true;
+        say(msg, wait, true);
+        p.then((err) => {
+            busy = false;
+            if (err) say(msg, errText(err)); else if (ok) say(msg, ok, true);
+        });
+    };
+    const code = inputBtn(c, 'Mã 6 số', 'Gửi lại', () => { if (!busy) run(Net.register(r.user, r.pass, r.email), 'Đang gửi mã...', 'Đã gửi mã mới, xem hộp thư'); }, 6);
+    const msg = msgLine(c);
+    const confirm = () => {
+        if (busy) return;
+        run(Net.registerVerify(r.user, code.string.trim()).then((err) => { if (!err) pendingReg = null; return err; }), 'Đang kiểm tra...', '');
+    };
+    onEnter(code, confirm);
+    cta(c, 'Tạo tài khoản', confirm);
+}
 
 function loginForm(c: Col, rebuild: () => void) {
     const reg = regMode;
@@ -373,8 +406,10 @@ function loginForm(c: Col, rebuild: () => void) {
         if (pass2 && pass2.string !== pass.string) { say(msg, errText('pass_mismatch')); return; }
         busy = true;
         say(msg, 'Đang kết nối...', true);
-        Net.login(user.string.trim(), pass.string, reg, email ? email.string.trim() : '').then((err) => {
+        const u = user.string.trim(), e = email ? email.string.trim() : '';
+        (reg ? Net.register(u, pass.string, e) : Net.login(u, pass.string)).then((err) => {
             busy = false;
+            if (!err && reg) pendingReg = { user: u, pass: pass.string, email: e };
             if (!err) regMode = false;
             if (!msg.isValid) return;
             if (err) say(msg, errText(err)); else rebuild();

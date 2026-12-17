@@ -48,21 +48,18 @@ const register: Handler = async (req, res) => {
     if (!USERNAME.test(name)) throw new HttpError(400, 'bad_username');
     const pass = str(b.password, 6, 72, 'bad_password');
     const email = readEmail(b.email);
+    const taken = await sql`select 1 from users where lower(email) = ${email} and pass_hash is not null and not pending`;
+    if (taken.length) throw new HttpError(409, 'email_taken');
     const hash = await hashPassword(pass);
-    let rows: { id: number }[];
-    try {
-        rows = await sql<{ id: number }[]>`
-            insert into users (username, username_lower, pass_hash, email) values (${name}, ${name.toLowerCase()}, ${hash}, ${email})
-            on conflict (username_lower) do nothing returning id`;
-    } catch (e) {
-        if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'email_taken');
-        throw e;
-    }
+    // bản chờ quá một ngày coi như bỏ; đăng ký lại cùng đạo hiệu khi đang chờ thì ghi đè, ai nhập mã trước người đó được
+    await sql`delete from users where pending and created_at < now() - interval '1 day'`;
+    const rows = await sql<{ id: number }[]>`
+        insert into users (username, username_lower, pass_hash, email, pending) values (${name}, ${name.toLowerCase()}, ${hash}, ${email}, true)
+        on conflict (username_lower) do update set username = excluded.username, pass_hash = excluded.pass_hash, email = excluded.email, created_at = now()
+        where users.pending returning id`;
     if (!rows.length) throw new HttpError(409, 'username_taken');
-    const id = Number(rows[0].id);
-    // tài khoản vẫn tạo được dù chưa gửi được mã, vào bảng tài khoản bấm gửi lại
-    try { await issueCode(id, 'verify', email, name); } catch (e) { if (!(e instanceof HttpError)) throw e; }
-    send(res, 201, userOut(id, name));
+    await issueCode(Number(rows[0].id), 'verify', email, name);
+    send(res, 202, { pending: true });
 };
 
 const login: Handler = async (req, res) => {
@@ -73,7 +70,7 @@ const login: Handler = async (req, res) => {
     loginFailLimit(failKey, true);
     const pass = str(b.password, 1, 200, 'bad_login');
     const rows = await sql<{ id: number; username: string; pass_hash: string | null }[]>`
-        select id, username, pass_hash from users where username_lower = ${name.toLowerCase()}`;
+        select id, username, pass_hash from users where username_lower = ${name.toLowerCase()} and not pending`;
     if (!rows.length || !rows[0].pass_hash || !(await verifyPassword(pass, rows[0].pass_hash))) {
         loginFailLimit(failKey);
         throw new HttpError(401, 'bad_login');

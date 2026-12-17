@@ -99,13 +99,31 @@ const verifyEmail: Handler = async (req, res) => {
     send(res, 200, { verified: true });
 };
 
+/** nhập đúng mã thì bản đăng ký chờ thành tài khoản và đăng nhập luôn */
+const registerVerify: Handler = async (req, res) => {
+    codeLimit(clientIp(req));
+    const b = await readJson(req);
+    const name = str(b.username, 3, 20, 'code_expired').toLowerCase();
+    const rows = await sql<{ id: number; username: string }[]>`select id, username from users where username_lower = ${name} and pending`;
+    if (!rows.length) throw new HttpError(400, 'code_expired');
+    const id = Number(rows[0].id);
+    await useCode(id, 'verify', b.code);
+    try {
+        await sql`update users set pending = false, email_verified = true, last_login = now() where id = ${id}`;
+    } catch (e) {
+        if ((e as { code?: string }).code === '23505') throw new HttpError(409, 'email_taken');
+        throw e;
+    }
+    send(res, 200, { token: signToken(id, rows[0].username), user: { id, name: rows[0].username } });
+};
+
 /** luôn trả ok dù email không có, để không dò được email nào đã đăng ký */
 const forgot: Handler = async (req, res) => {
     mailIpLimit(clientIp(req));
     const b = await readJson(req);
     const to = email(b.email);
     const rows = await sql<{ id: number; username: string }[]>`
-        select id, username from users where lower(email) = ${to} and pass_hash is not null`;
+        select id, username from users where lower(email) = ${to} and pass_hash is not null and not pending`;
     if (rows.length) {
         try { await issueCode(Number(rows[0].id), 'reset', to, rows[0].username); } catch (e) { if (!(e instanceof HttpError)) throw e; }
     }
@@ -119,7 +137,7 @@ const reset: Handler = async (req, res) => {
     const to = email(b.email);
     const pass = str(b.password, 6, 72, 'bad_password');
     const rows = await sql<{ id: number; username: string }[]>`
-        select id, username from users where lower(email) = ${to} and pass_hash is not null`;
+        select id, username from users where lower(email) = ${to} and pass_hash is not null and not pending`;
     if (!rows.length) throw new HttpError(400, 'code_expired');
     const id = Number(rows[0].id);
     await useCode(id, 'reset', b.code);
@@ -139,6 +157,7 @@ const logoutAll: Handler = async (req, res) => {
 export const accountRoutes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'POST', path: /^\/auth\/email$/, fn: sendVerify },
     { method: 'POST', path: /^\/auth\/email\/verify$/, fn: verifyEmail },
+    { method: 'POST', path: /^\/auth\/register\/verify$/, fn: registerVerify },
     { method: 'POST', path: /^\/auth\/forgot$/, fn: forgot },
     { method: 'POST', path: /^\/auth\/reset$/, fn: reset },
     { method: 'POST', path: /^\/auth\/logout-all$/, fn: logoutAll },
