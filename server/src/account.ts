@@ -3,7 +3,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { sql } from './db.ts';
 import { config } from './config.ts';
 import { hashPassword, signToken } from './auth.ts';
-import { HttpError, send, readJson, clientIp, requireAuth, limiter, str } from './http.ts';
+import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str } from './http.ts';
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 type Kind = 'verify' | 'reset';
@@ -14,6 +14,7 @@ const CODE_MIN = 15, MAX_TRIES = 5;
 const mailIpLimit = limiter(10, 3600);
 const mailToLimit = limiter(3, 900);
 const codeLimit = limiter(20, 600);
+const feedbackLimit = limiter(1, 3600);
 
 export function email(v: unknown): string {
     const e = str(v, 3, 254, 'bad_email').toLowerCase();
@@ -25,12 +26,45 @@ function hashCode(code: string): string {
     return createHash('sha256').update(config.jwtSecret + ':' + code).digest('hex');
 }
 
-async function sendMail(to: string, subject: string, text: string): Promise<void> {
-    if (!config.resendApiKey) { console.log('[mail]', to, subject, '\n' + text); return; }
+const esc = (v: string) => v.replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
+
+/** khung viền vuông góc cắt mép kiểu pixel: dựng bằng bảng vì Gmail bỏ box-shadow, border-radius và font ngoài */
+function pixelBox(inner: string, edge: string, fill: string, px: number): string {
+    const strip = `<tr><td width="${px}"></td><td height="${px}" style="background:${edge};font-size:0;line-height:0">&nbsp;</td><td width="${px}"></td></tr>`;
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${strip}`
+        + `<tr><td width="${px}" style="background:${edge}"></td><td style="background:${fill}">${inner}</td><td width="${px}" style="background:${edge}"></td></tr>${strip}</table>`;
+}
+
+/** icon thanh kiếm của bản web, web/pwa/app-icon.png; thư cần ảnh có địa chỉ công khai */
+const GAME = config.corsOrigins.find((o) => o.startsWith('https://'));
+const ICON = GAME ? GAME.replace(/\/+$/, '') + '/app-icon.png' : '';
+
+function mailHtml(name: string, title: string, code: string, foot: string): string {
+    const font = "'Courier New',Courier,monospace";
+    // mã phải là một chuỗi liền trong HTML thì Gmail mới nhận ra và hiện nút sao chép, nên không tách ô từng số
+    const digits = `<td>${pixelBox(`<div style="padding:12px 10px 12px 24px;font:bold 34px ${font};letter-spacing:14px;color:#ffe9a8">${code}</div>`, '#ffd76a', '#1c2440', 3)}</td>`;
+    const body = `<div style="padding:28px 26px;font-family:${font};color:#c8d2e6">`
+        + `<div style="font-size:12px;letter-spacing:3px;color:#8a6a20">&#9670; TU TIÊN &#9670; VẠN YÊU SINH TỒN &#9670;</div>`
+        + `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr>`
+        + (ICON ? `<td style="padding-right:14px">${pixelBox(`<img src="${ICON}" width="56" height="56" alt="" style="display:block;image-rendering:pixelated">`, '#8a6a20', '#0b0f1a', 3)}</td>` : '')
+        + `<td><div style="font-size:22px;font-weight:bold;letter-spacing:2px;color:#ffd76a">${esc(title.toUpperCase())}</div>`
+        + `<div style="margin-top:4px;font-size:14px">Đạo hiệu: <b style="color:#ffffff">${esc(name)}</b></div></td></tr></table>`
+        + `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto"><tr>${digits}</tr></table>`
+        + `<div style="font-size:13px;color:#6fe39a">&#9632; Mã có hạn ${CODE_MIN} phút.</div>`
+        + (foot ? `<div style="margin-top:6px;font-size:13px;color:#ff8a7a">&#9632; ${esc(foot)}</div>` : '')
+        + `</div>`;
+    return `<!DOCTYPE html><html><body style="margin:0;padding:32px 12px;background:#0b0f1a">`
+        + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">`
+        + `<div style="max-width:460px">${pixelBox(pixelBox(body, '#8a6a20', '#121624', 4), '#ffd76a', '#0b0f1a', 4)}</div>`
+        + `</td></tr></table></body></html>`;
+}
+
+async function sendMail(to: string, subject: string, text: string, html = '', replyTo = ''): Promise<void> {
+    if (!config.resendApiKey || !to) { console.log('[mail]', to, subject, '\n' + text); return; }
     const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + config.resendApiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: config.mailFrom, to, subject, text }),
+        body: JSON.stringify({ from: config.mailFrom, to, subject, text, html: html || undefined, reply_to: replyTo || undefined }),
     });
     if (!r.ok) console.error('mail failed', r.status, await r.text());
 }
@@ -44,9 +78,9 @@ export async function issueCode(userId: number, kind: Kind, to: string, name: st
         values (${userId}, ${kind}, ${hashCode(code)}, now() + ${CODE_MIN + ' minutes'}::interval)
         on conflict (user_id, kind) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0`;
     const subject = kind === 'verify' ? 'Mã xác thực email' : 'Mã đặt lại mật khẩu';
-    const text = 'Đạo hiệu: ' + name + '\n' + subject + ': ' + code + '\nMã có hạn ' + CODE_MIN + ' phút.'
-        + (kind === 'reset' ? '\nKhông yêu cầu đổi mật khẩu thì bỏ qua thư này.' : '');
-    sendMail(to, subject, text).catch((e) => console.error('mail failed', e));
+    const foot = kind === 'reset' ? 'Không yêu cầu đổi mật khẩu thì bỏ qua thư này.' : '';
+    const text = 'Đạo hiệu: ' + name + '\n' + subject + ': ' + code + '\nMã có hạn ' + CODE_MIN + ' phút.' + (foot ? '\n' + foot : '');
+    sendMail(to, code + ' là ' + subject.toLowerCase(), text, mailHtml(name, subject, code, foot)).catch((e) => console.error('mail failed', e));
 }
 
 /** mã đúng thì xoá luôn, mỗi mã chỉ dùng một lần. Sai quá MAX_TRIES lần thì mã hết hiệu lực */
@@ -147,6 +181,24 @@ const reset: Handler = async (req, res) => {
     send(res, 200, { token: signToken(id, rows[0].username), user: { id, name: rows[0].username } });
 };
 
+/** góp ý gửi thẳng vào hộp thư dev, mỗi tài khoản hoặc mỗi IP một lần một giờ. Có email đã xác thực thì bấm trả lời là tới người chơi */
+const feedback: Handler = async (req, res) => {
+    const b = await readJson(req);
+    const text = str(b.text, 5, 1000, 'bad_feedback');
+    const a = await authOf(req);
+    feedbackLimit(a ? 'u:' + a.sub : clientIp(req));
+    let who = 'Khách', reply = '';
+    if (a) {
+        const rows = await sql<{ email: string | null; email_verified: boolean }[]>`select email, email_verified from users where id = ${a.sub}`;
+        who = a.name + (rows[0] && rows[0].email ? ' <' + rows[0].email + '>' : '');
+        if (rows[0] && rows[0].email_verified && rows[0].email) reply = rows[0].email;
+    }
+    const ua = String(req.headers['user-agent'] || '').slice(0, 200);
+    sendMail(config.feedbackTo, 'Góp ý từ ' + (a ? a.name : 'khách'), 'Người gửi: ' + who + '\nThiết bị: ' + ua + '\n\n' + text, '', reply)
+        .catch((e) => console.error('mail failed', e));
+    send(res, 200, { ok: true });
+};
+
 /** đăng xuất mọi máy: token cấp trước lúc này hết hiệu lực */
 const logoutAll: Handler = async (req, res) => {
     const a = await requireAuth(req);
@@ -161,4 +213,5 @@ export const accountRoutes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'POST', path: /^\/auth\/forgot$/, fn: forgot },
     { method: 'POST', path: /^\/auth\/reset$/, fn: reset },
     { method: 'POST', path: /^\/auth\/logout-all$/, fn: logoutAll },
+    { method: 'POST', path: /^\/feedback$/, fn: feedback },
 ];

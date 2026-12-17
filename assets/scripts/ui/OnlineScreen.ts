@@ -34,19 +34,34 @@ function errText(code: string): string {
 
 const overlay = (parent: Node, name: string, w: number, h: number): Node => mkOverlay(name, parent, w, h, rgba(5, 8, 15, 210));
 
-function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number): EditBox {
+/** ô nhiều dòng là thẻ textarea HTML đè lên canvas: thanh cuộn mặc định trắng toát, đổi sang màu game */
+let scrollCss = false;
+function styleScrollbar() {
+    if (scrollCss || typeof document === 'undefined') return;
+    scrollCss = true;
+    const thumb = PAL.bronze.toCSS('#rrggbb'), hover = PAL.gold.toCSS('#rrggbb');
+    const st = document.createElement('style');
+    st.textContent = `textarea{scrollbar-width:thin;scrollbar-color:${thumb} transparent}`
+        + `textarea::-webkit-scrollbar{width:8px}textarea::-webkit-scrollbar-track{background:transparent}`
+        + `textarea::-webkit-scrollbar-thumb{background:${thumb}}textarea::-webkit-scrollbar-thumb:hover{background:${hover}}`;
+    document.head.appendChild(st);
+}
+
+function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number, multi = false): EditBox {
     const holder = mkNode('Input', parent, x, y, w, h);
     panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, RAD.small, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
     const n = mkNode('EditBox', holder, 0, 0, w - 20, h);
     // EditBox chọn thẻ input hay textarea lúc node bật: cấu hình khi node còn tắt để ra ô một dòng
     n.active = false;
+    if (multi) styleScrollbar();
     const eb = n.addComponent(EditBox);
-    eb.inputMode = EditBox.InputMode.SINGLE_LINE;
+    eb.inputMode = multi ? EditBox.InputMode.ANY : EditBox.InputMode.SINGLE_LINE;
     if (password) eb.inputFlag = EditBox.InputFlag.PASSWORD;
-    eb.returnType = EditBox.KeyboardReturnType.DONE;
+    eb.returnType = multi ? EditBox.KeyboardReturnType.DEFAULT : EditBox.KeyboardReturnType.DONE;
     eb.maxLength = password ? 72 : 20;
-    eb.placeholder = hint;
     n.active = true;
+    // Cocos đọc placeholder từ nhãn, nhãn chỉ có sau khi node bật: gán trước đó thì mất, hiện chữ mặc định "label"
+    eb.placeholder = hint;
     const style = (l: Label | null, c: Color) => {
         if (!l) return;
         const f = uiFont();
@@ -55,11 +70,11 @@ function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint:
         l.lineHeight = fontPx(size) + 4;
         l.color = c;
         l.horizontalAlign = Label.HorizontalAlign.LEFT;
-        l.verticalAlign = Label.VerticalAlign.CENTER;
+        l.verticalAlign = multi ? Label.VerticalAlign.TOP : Label.VerticalAlign.CENTER;
         // EditBox tự đặt chữ theo góc trên trái nên lệch khỏi khung: ép chữ nằm giữa ô theo chiều dọc
         l.overflow = Label.Overflow.CLAMP;
         const t = l.node.getComponent(UITransform);
-        if (t) { t.setAnchorPoint(0, 0.5); t.setContentSize(w - 36, h); }
+        if (t) { t.setAnchorPoint(0, 0.5); t.setContentSize(w - 36, multi ? h - 20 : h); }
         l.node.setPosition(-(w - 20) / 2 + 8, 0);
     };
     style(eb.textLabel, WHITE);
@@ -186,6 +201,36 @@ export function showAccount(parent: Node, w: number, h: number) {
     };
     const off = Net.on('auth', rebuild);
     rebuild();
+}
+
+/** góp ý gửi qua email cho dev, khách cũng gửi được */
+export function showFeedback(parent: Node, w: number, h: number) {
+    const ov = overlay(parent, 'Feedback', w, h);
+    const P = h > w, MAX = 1000;
+    sheet(mkNode('Frame', ov), Math.min(P ? 480 : 560, w - 24), P, (c) => {
+        let busy = false;
+        head(c, 'GÓP Ý', () => { if (!busy) ov.destroy(); });
+        const boxH = P ? 160 : 200;
+        const text = mkInput(c.n, 0, c.take(boxH), c.iw, boxH, 'Lỗi gặp phải, điều muốn thêm...', false, FS.button, true);
+        text.maxLength = MAX;
+        const count = mkLabel(c.n, '0/' + MAX, FS.note, PAL.textMute, c.iw / 2, c.take(20, 6), { anchorX: 1 });
+        text.node.on(EditBox.EventType.TEXT_CHANGED, () => setText(count, text.string.length + '/' + MAX));
+        const msg = msgLine(c);
+        cta(c, 'Gửi góp ý', () => {
+            const t = text.string.trim();
+            if (busy) return;
+            if (t.length < 5) { say(msg, 'Viết thêm chút nữa'); return; }
+            busy = true;
+            say(msg, 'Đang gửi...', true);
+            Net.feedback(t).then((err) => {
+                busy = false;
+                if (err === 'rate_limited') { say(msg, 'Mỗi giờ gửi được một lần'); return; }
+                if (err) { say(msg, errText(err)); return; }
+                if (text.isValid) { text.string = ''; setText(count, '0/' + MAX); }
+                say(msg, 'Đã gửi, cảm ơn đạo hữu', true);
+            });
+        });
+    });
 }
 
 /** màn đăng nhập sau màn loading khi chưa có tài khoản; đăng nhập xong hoặc chọn chơi khách thì gọi onDone */

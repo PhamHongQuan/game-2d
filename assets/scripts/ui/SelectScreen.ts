@@ -18,7 +18,7 @@ import { getCharacter, isCharacterUnlocked } from '../data/Characters';
 import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
 import { Net } from '../core/Net';
-import { showAccount, showBoard, showConflict, showSocial } from './OnlineScreen';
+import { showAccount, showBoard, showConflict, showSocial, showFeedback } from './OnlineScreen';
 import { today, questDesc, claim, claimable, secsToReset } from '../data/Daily';
 import type { Quest } from '../data/Daily';
 
@@ -420,14 +420,15 @@ export class SelectScreen {
     private showSettings() {
         const w = this.w, h = this.h;
         const ov = mkOverlay('Settings', this.root, w, h);
-        const pw = Math.min(460, w - 40), ph = 320;
+        const pw = Math.min(460, w - 40), ph = 376;
         panel(mkGfx('Panel', ov), -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, PAL.gold, 3);
         mkLabel(ov, 'CÀI ĐẶT', 30, PAL.gold, 0, ph / 2 - 42, { bold: true, outline: true });
         mkClose(ov, pw, ph, () => ov.destroy());
         const ww = Math.min(340, pw - 60);
         mkVolumeRow(ov, ph / 2 - 110, ww, 'Nhạc nền', Save.data.musicVol, (v) => Audio.setMusicVol(v));
         mkVolumeRow(ov, ph / 2 - 190, ww, 'Hiệu ứng', Save.data.sfxVol, (v) => Audio.setSfxVol(v));
-        mkButton(ov, Net.user ? 'Tài khoản: ' + Net.user.name : 'Đăng nhập · Đăng ký', 0, -ph / 2 + 44, Math.min(300, pw - 40), 44, BTN.ok, () => showAccount(this.root, w, h), 16);
+        mkButton(ov, Net.user ? 'Tài khoản: ' + Net.user.name : 'Đăng nhập · Đăng ký', 0, -ph / 2 + 100, Math.min(300, pw - 40), 44, BTN.ok, () => showAccount(this.root, w, h), 16);
+        mkButton(ov, 'Góp ý', 0, -ph / 2 + 44, Math.min(300, pw - 40), 44, BTN.normal, () => showFeedback(this.root, w, h), 16);
     }
 
     /** chế độ dev: chọn cảnh giới và tầng bắt đầu cho nhân vật đang xem (kể cả chưa mở khoá) */

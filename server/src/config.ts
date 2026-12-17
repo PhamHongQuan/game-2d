@@ -24,5 +24,7 @@ export const config = {
     adminToken: process.env.ADMIN_TOKEN || '',
     /** gửi mail qua Resend: bỏ trống thì chỉ in mã ra log, dùng khi chạy thử trên máy */
     resendApiKey: process.env.RESEND_API_KEY || '',
+    /** hộp thư nhận góp ý của người chơi, trống thì chỉ in ra log */
+    feedbackTo: process.env.FEEDBACK_TO || '',
     mailFrom: process.env.MAIL_FROM || 'Tu Tiên <no-reply@example.com>',
 };

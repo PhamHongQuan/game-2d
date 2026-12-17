@@ -141,6 +141,8 @@ export class Net {
         return (await Net.req<unknown>('POST', path, body)).error;
     }
 
+    static feedback(text: string): Promise<string> { return Net.post('/feedback', { text }); }
+
     static forgot(email: string): Promise<string> { return Net.post('/auth/forgot', { email }); }
 
     static resetPassword(email: string, code: string, password: string): Promise<string> {
