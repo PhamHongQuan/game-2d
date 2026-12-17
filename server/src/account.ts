@@ -3,7 +3,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { sql } from './db.ts';
 import { config } from './config.ts';
 import { hashPassword, signToken } from './auth.ts';
-import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str } from './http.ts';
+import { HttpError, send, readJson, clientIp, requireAuth, limiter, str } from './http.ts';
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 type Kind = 'verify' | 'reset';
@@ -14,7 +14,14 @@ const CODE_MIN = 15, MAX_TRIES = 5;
 const mailIpLimit = limiter(10, 3600);
 const mailToLimit = limiter(3, 900);
 const codeLimit = limiter(20, 600);
-const feedbackLimit = limiter(1, 3600);
+// ponytail: nhớ trong bộ nhớ, khởi động lại server là đếm lại; cần chặt hơn thì lưu vào bảng users
+const FEEDBACK_GAP = 3600;
+const feedbackAt = new Map<number, number>();
+/** số giây còn phải chờ mới được gửi góp ý tiếp */
+function feedbackWait(uid: number): number {
+    const t = feedbackAt.get(uid);
+    return t ? Math.max(0, Math.ceil(t / 1000 + FEEDBACK_GAP - Date.now() / 1000)) : 0;
+}
 
 export function email(v: unknown): string {
     const e = str(v, 3, 254, 'bad_email').toLowerCase();
@@ -181,22 +188,27 @@ const reset: Handler = async (req, res) => {
     send(res, 200, { token: signToken(id, rows[0].username), user: { id, name: rows[0].username } });
 };
 
-/** góp ý gửi thẳng vào hộp thư dev, mỗi tài khoản hoặc mỗi IP một lần một giờ. Có email đã xác thực thì bấm trả lời là tới người chơi */
+/** góp ý gửi thẳng vào hộp thư dev, phải đăng nhập, mỗi tài khoản một lần một giờ. Có email đã xác thực thì bấm trả lời là tới người chơi */
 const feedback: Handler = async (req, res) => {
+    const a = await requireAuth(req);
     const b = await readJson(req);
     const text = str(b.text, 5, 1000, 'bad_feedback');
-    const a = await authOf(req);
-    feedbackLimit(a ? 'u:' + a.sub : clientIp(req));
-    let who = 'Khách', reply = '';
-    if (a) {
-        const rows = await sql<{ email: string | null; email_verified: boolean }[]>`select email, email_verified from users where id = ${a.sub}`;
-        who = a.name + (rows[0] && rows[0].email ? ' <' + rows[0].email + '>' : '');
-        if (rows[0] && rows[0].email_verified && rows[0].email) reply = rows[0].email;
-    }
+    const wait = feedbackWait(a.sub);
+    if (wait) { send(res, 429, { error: 'rate_limited', wait }); return; }
+    feedbackAt.set(a.sub, Date.now());
+    const rows = await sql<{ email: string | null; email_verified: boolean }[]>`select email, email_verified from users where id = ${a.sub}`;
+    const u = rows[0];
+    const who = a.name + (u && u.email ? ' <' + u.email + '>' : '');
+    const reply = u && u.email_verified && u.email ? u.email : '';
     const ua = String(req.headers['user-agent'] || '').slice(0, 200);
-    sendMail(config.feedbackTo, 'Góp ý từ ' + (a ? a.name : 'khách'), 'Người gửi: ' + who + '\nThiết bị: ' + ua + '\n\n' + text, '', reply)
+    sendMail(config.feedbackTo, 'Góp ý từ ' + a.name, 'Người gửi: ' + who + '\nThiết bị: ' + ua + '\n\n' + text, '', reply)
         .catch((e) => console.error('mail failed', e));
-    send(res, 200, { ok: true });
+    send(res, 200, { ok: true, wait: FEEDBACK_GAP });
+};
+
+const feedbackState: Handler = async (req, res) => {
+    const a = await requireAuth(req);
+    send(res, 200, { wait: feedbackWait(a.sub) });
 };
 
 /** đăng xuất mọi máy: token cấp trước lúc này hết hiệu lực */
@@ -214,4 +226,5 @@ export const accountRoutes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'POST', path: /^\/auth\/reset$/, fn: reset },
     { method: 'POST', path: /^\/auth\/logout-all$/, fn: logoutAll },
     { method: 'POST', path: /^\/feedback$/, fn: feedback },
+    { method: 'GET', path: /^\/feedback$/, fn: feedbackState },
 ];

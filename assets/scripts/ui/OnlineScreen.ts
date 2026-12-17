@@ -1,4 +1,4 @@
-import { Node, Graphics, Label, EditBox, Color, UITransform, EventTouch } from 'cc';
+import { Node, Graphics, Label, EditBox, Color, UITransform, EventTouch, tween, Tween } from 'cc';
 import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
 import { Audio } from '../core/Audio';
@@ -203,12 +203,12 @@ export function showAccount(parent: Node, w: number, h: number) {
     rebuild();
 }
 
-/** góp ý gửi qua email cho dev, khách cũng gửi được */
+/** góp ý gửi qua email cho dev, chỉ mở khi đã đăng nhập. Nút hiện đếm ngược khi chưa tới lượt gửi */
 export function showFeedback(parent: Node, w: number, h: number) {
     const ov = overlay(parent, 'Feedback', w, h);
     const P = h > w, MAX = 1000;
     sheet(mkNode('Frame', ov), Math.min(P ? 480 : 560, w - 24), P, (c) => {
-        let busy = false;
+        let busy = false, until = 0, btn: Node | null = null, waiting = false;
         head(c, 'GÓP Ý', () => { if (!busy) ov.destroy(); });
         const boxH = P ? 160 : 200;
         const text = mkInput(c.n, 0, c.take(boxH), c.iw, boxH, 'Lỗi gặp phải, điều muốn thêm...', false, FS.button, true);
@@ -216,20 +216,37 @@ export function showFeedback(parent: Node, w: number, h: number) {
         const count = mkLabel(c.n, '0/' + MAX, FS.note, PAL.textMute, c.iw / 2, c.take(20, 6), { anchorX: 1 });
         text.node.on(EditBox.EventType.TEXT_CHANGED, () => setText(count, text.string.length + '/' + MAX));
         const msg = msgLine(c);
-        cta(c, 'Gửi góp ý', () => {
+        const by = c.take(48, 8);
+        const left = () => Math.ceil((until - Date.now()) / 1000);
+        const setWait = (sec: number) => { until = Date.now() + sec * 1000; draw(); };
+        const send = () => {
             const t = text.string.trim();
-            if (busy) return;
+            if (busy || left() > 0) return;
             if (t.length < 5) { say(msg, 'Viết thêm chút nữa'); return; }
             busy = true;
             say(msg, 'Đang gửi...', true);
-            Net.feedback(t).then((err) => {
+            Net.feedback(t).then((r) => {
                 busy = false;
-                if (err === 'rate_limited') { say(msg, 'Mỗi giờ gửi được một lần'); return; }
-                if (err) { say(msg, errText(err)); return; }
+                if (r.wait) setWait(r.wait);
+                if (r.error === 'rate_limited') { say(msg, ''); return; }
+                if (r.error) { say(msg, errText(r.error)); return; }
                 if (text.isValid) { text.string = ''; setText(count, '0/' + MAX); }
                 say(msg, 'Đã gửi, cảm ơn đạo hữu', true);
             });
-        });
+        };
+        // hai trạng thái: chờ thì nút tắt kèm đồng hồ, hết chờ thì dựng lại nút bấm được
+        const draw = () => {
+            if (!c.n.isValid) { Tween.stopAllByTarget(c.n); return; }
+            const s = left();
+            if (btn && s <= 0 && !waiting) return;
+            if (s > 0 && waiting && btn) { const l = btn.getComponentInChildren(Label); if (l) setText(l, 'Gửi lại sau ' + fmtTime(s)); return; }
+            waiting = s > 0;
+            if (btn) btn.destroy();
+            btn = mkButton(c.n, waiting ? 'Gửi lại sau ' + fmtTime(s) : 'Gửi góp ý', 0, by, c.iw, 48, BTN.ok, send, FS.button, !waiting);
+        };
+        draw();
+        tween(c.n).repeatForever(tween().delay(1).call(draw)).start();
+        Net.feedback().then((r) => { if (r.wait) setWait(r.wait); });
     });
 }
 

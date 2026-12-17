@@ -141,7 +141,11 @@ export class Net {
         return (await Net.req<unknown>('POST', path, body)).error;
     }
 
-    static feedback(text: string): Promise<string> { return Net.post('/feedback', { text }); }
+    /** gửi góp ý, hoặc chỉ hỏi còn chờ bao lâu khi không có text. wait là số giây tới lần gửi được tiếp */
+    static async feedback(text?: string): Promise<{ error: string; wait: number }> {
+        const r = await Net.req<{ wait?: number }>(text === undefined ? 'GET' : 'POST', '/feedback', text === undefined ? undefined : { text });
+        return { error: r.error, wait: (r.data && r.data.wait) || 0 };
+    }
 
     static forgot(email: string): Promise<string> { return Net.post('/auth/forgot', { email }); }
 
