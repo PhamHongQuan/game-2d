@@ -80,7 +80,21 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
 #cfg-table td, #cfg-table th { white-space: nowrap; }
 #cfg-table td:first-child { white-space: normal; min-width: 180px; }
 #cfg-table input { width: 92px; padding: 4px 8px; text-align: right; background: var(--page); }
+#cfg-table tr.sec td { padding-top: 18px; color: var(--accent); font-weight: 600; border-bottom: 1px solid var(--axis); }
 #cfg-table input.chg { border-color: var(--accent); color: var(--accent); }
+#cfg-table td.cell { text-align: right; vertical-align: top; }
+.cell .in { display: inline-flex; align-items: center; gap: 4px; }
+.delta { font-size: 11px; min-width: 40px; text-align: left; font-variant-numeric: tabular-nums; }
+.delta.up { color: #6fe39a; } .delta.down { color: #ff8a7a; }
+.undo { font: inherit; font-size: 12px; background: none; border: 0; color: var(--ink-2); cursor: pointer; padding: 0 2px; visibility: hidden; }
+.undo:hover { color: var(--ink); }
+.chgd .undo { visibility: visible; }
+.bar { position: relative; height: 4px; background: var(--grid); border-radius: 2px; margin: 5px 46px 0 0; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--s1); }
+.bar b { position: absolute; top: -2px; width: 2px; height: 8px; background: var(--ink-2); }
+.chgd .bar i { background: var(--accent); }
+#cfg-preview { margin-bottom: 16px; }
+#cfg-preview .chart { height: 200px; }
 #fb h2 { font-size: 16px; color: var(--accent); font-weight: 600; margin: 0 0 10px; }
 .fbi { border-bottom: 1px solid var(--grid); padding: 10px 0; }
 .fbi .t { white-space: pre-wrap; word-break: break-word; margin: 4px 0 6px; }
@@ -134,6 +148,11 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
       <span class="spacer"></span>
       <span class="muted" id="cfg-state"></span>
       <button class="btn" id="cfg-save">Lưu</button>
+    </div>
+    <div class="grid" id="cfg-preview">
+      <div class="card"><h2>Máu quái thường</h2><div class="sub">Gấp mấy lần máu gốc theo thời gian sống</div><div class="legend" id="lg-cfg"></div><div class="chart" id="pv-hp"></div></div>
+      <div class="card"><h2>Sát thương quái thường</h2><div class="sub">Gấp mấy lần sát thương gốc</div><div class="legend"></div><div class="chart" id="pv-dmg"></div></div>
+      <div class="card"><h2>Quái sinh ra mỗi giây</h2><div class="sub">Chưa tính Thú Triều và tinh anh</div><div class="legend"></div><div class="chart" id="pv-spawn"></div></div>
     </div>
     <div class="cfg-wrap"><table id="cfg-table"></table></div>
     <p class="muted">Ô trống là giá trị mặc định trong code. Game nhận số mới ở lần mở tiếp theo.</p>
@@ -234,7 +253,7 @@ function lineChart(id, days, series, opt) {
   const y = (v) => m.t + ih - (v / top) * ih;
   yAxis(svg, m.l, w - m.r, y, top, step, opt.fmtY);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
-  days.forEach((d, i) => { if ((n - 1 - i) % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg, dm(d)); });
+  days.forEach((d, i) => { if ((n - 1 - i) % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg, (opt.fmtX || dm)(d)); });
   for (const s of series) {
     if (opt.area && series.length === 1) {
       let a = '';
@@ -244,7 +263,7 @@ function lineChart(id, days, series, opt) {
     }
     let d = '', pen = false;
     s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ',' + y(v); pen = true; });
-    el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    el('path', { d, fill: 'none', stroke: s.color, 'stroke-dasharray': s.dash || 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
     const li = s.values.length - 1 - [...s.values].reverse().findIndex((v) => v != null);
     el('circle', { cx: x(li), cy: y(s.values[li]), r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2 }, svg);
   }
@@ -463,6 +482,45 @@ const FIELD = { v: 'Giá trị', hp: 'Máu', speed: 'Tốc độ', dmg: 'Sát th
   price: 'Giá vàng', maxHp: 'Sinh lực', armor: 'Giáp', dmgMult: 'Hệ số sát thương', cdMult: 'Hệ số hồi chiêu', areaMult: 'Hệ số phạm vi',
   xpMult: 'Hệ số tu vi', regen: 'Hồi máu mỗi giây', pickup: 'Tầm hút', crit: 'Bạo kích', projBonus: 'Đạn thêm',
   cd: 'Hồi chiêu giây', r: 'Bán kính nổ', n: 'Số mục tiêu', range: 'Tầm đánh', cost: 'Giá cấp đầu', max: 'Cấp tối đa' };
+/** tab Chung: nhóm, tên, gợi ý. Thông số mới chưa có ở đây thì hiện ở nhóm Khác với chú thích trong code */
+const BAL = {
+  iframe: ['Người chơi', 'Bất tử sau khi trúng đòn', 'Giây'],
+  contactCd: ['Người chơi', 'Một con quái cắn lại sau', 'Giây'],
+  realmHp: ['Người chơi', 'Sinh lực thêm mỗi cảnh giới', '0,1 là +10%'],
+  realmDmg: ['Người chơi', 'Sát thương thêm mỗi cảnh giới', '0,1 là +10%'],
+  lifePrice: ['Người chơi', 'Giá Hồi Sinh Đan', 'Vàng, mua trước ván để có thêm 1 mạng'],
+  hpPerMin: ['Quái mạnh dần', 'Máu quái tăng mỗi phút', '0,22 là +22% máu gốc mỗi phút'],
+  hpQuadDiv: ['Quái mạnh dần', 'Mốc máu quái tăng vọt', 'Giây. Số nhỏ thì quái trâu lên sớm hơn'],
+  hpQuadMul: ['Quái mạnh dần', 'Độ mạnh của đợt tăng vọt', '1 là bình thường, 0 là tắt'],
+  dmgPer150s: ['Quái mạnh dần', 'Sát thương quái tăng mỗi 150 giây', '0,3 là +30%'],
+  foeQuality: ['Quái mạnh dần', 'Chất lượng quái thường', 'Nhân máu, tu vi và tỉ lệ rơi đồ. Yêu Vương không đổi'],
+  foeDmg: ['Quái mạnh dần', 'Hệ số sát thương quái thường', 'Áp cho quái thường và tinh anh'],
+  spawnStart: ['Sinh quái', 'Nhịp sinh quái lúc đầu', 'Giây giữa hai đợt'],
+  spawnMin: ['Sinh quái', 'Nhịp sinh quái nhanh nhất', 'Giây giữa hai đợt'],
+  spawnRamp: ['Sinh quái', 'Đạt nhịp nhanh nhất sau', 'Giây'],
+  spawnMul: ['Sinh quái', 'Mật độ quái', 'Số lớn thì quái đông hơn. Áp cho cả Thú Triều'],
+  groupEvery: ['Sinh quái', 'Mỗi đợt thêm 1 con sau mỗi', 'Giây'],
+  eliteEvery: ['Sinh quái', 'Tinh anh xuất hiện mỗi', 'Giây'],
+  tideEvery: ['Sinh quái', 'Thú Triều mỗi', 'Giây'],
+  bossEvery: ['Yêu Vương', 'Cách nhau ít nhất', 'Giây'],
+  bossHpMult: ['Yêu Vương', 'Hệ số máu', 'Nhân vào máu gốc ở tab Quái'],
+  bossKillHp: ['Yêu Vương', 'Máu thêm sau mỗi con đã trảm', '0,7 là con sau thêm 70% máu gốc'],
+  bossDash: ['Yêu Vương', 'Tốc độ lao', 'Gấp mấy lần tốc độ đi'],
+  bossDashCd: ['Yêu Vương', 'Hồi chiêu lao', 'Giây'],
+  bossShootCd: ['Yêu Vương', 'Hồi chiêu bắn', 'Giây'],
+  bossOrbs: ['Yêu Vương', 'Số đạn mỗi vòng', 'Thêm 2 sau mỗi con đã trảm'],
+  bossOrbDmg: ['Yêu Vương', 'Sát thương mỗi viên đạn', 'So với cú cắn, 0,42 là 42%'],
+  rangedCd: ['Âm Hồn', 'Bắn mỗi', 'Giây'],
+  rangedSpeed: ['Âm Hồn', 'Tốc độ đạn', ''],
+  rangedDmg: ['Âm Hồn', 'Sát thương đạn', 'So với cú cắn, 0,7 là 70%'],
+  finalBossHp: ['Thiên Kiếp', 'Hệ số máu Tâm Ma', 'Nhân vào máu gốc ở tab Quái'],
+  finalBossInvuln: ['Thiên Kiếp', 'Tâm Ma bất tử khi đổi giai đoạn', 'Giây'],
+  tribulationAt: ['Thiên Kiếp', 'Quái mạnh vọt từ giây', 'Để ván nào cũng có hồi kết'],
+  tribulationRamp: ['Thiên Kiếp', 'Tốc độ mạnh vọt', 'Số nhỏ thì quái mạnh nhanh hơn'],
+  coinChance: ['Vàng và tu vi', 'Tỉ lệ rơi vàng lúc đầu', '0,035 là 3,5% mỗi con'],
+  coinDecayKills: ['Vàng và tu vi', 'Tỉ lệ rơi vàng còn một nửa sau', 'Số quái đã diệt'],
+  xpTimeScale: ['Vàng và tu vi', 'Tu vi mỗi con gấp đôi sau', 'Giây'],
+};
 let cfg = null, cfgGroup = 'balance', cfgDirty = false;
 async function loadCfg() {
   const r = await fetch('/admin/config', { headers: { authorization: 'Bearer ' + localStorage.getItem(K) } });
@@ -470,6 +528,53 @@ async function loadCfg() {
   cfg = await r.json(); cfgDirty = false; renderCfg();
 }
 function cfgCount() { let n = 0; for (const g in cfg.overrides) for (const id in cfg.overrides[g]) n += Object.keys(cfg.overrides[g][id]).length; return n; }
+const ovOf = (g, id, f) => { const o = cfg.overrides[g]; return o && o[id] && o[id][f] != null ? o[id][f] : null; };
+const valOf = (g, id, f) => { const v = ovOf(g, id, f); return v != null ? v : cfg.defaults[g][id][f]; };
+const num = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+
+/** cùng công thức với GameEnemy.ts: spawnEnemy và updateSpawner */
+function curves(B) {
+  const ts = [], hp = [], dmg = [], spawn = [];
+  for (let t = 0; t <= 1500; t += 30) {
+    const trib = t > B.tribulationAt ? 1 + Math.pow((t - B.tribulationAt) / B.tribulationRamp, 2) : 1;
+    ts.push(t);
+    hp.push((1 + t / 60 * B.hpPerMin + Math.pow(t / B.hpQuadDiv, 2) * B.hpQuadMul) * trib * B.foeQuality);
+    dmg.push((1 + t / 150 * B.dmgPer150s) * trib * B.foeDmg);
+    const gap = Math.max(B.spawnMin, B.spawnStart - (B.spawnStart - B.spawnMin) * t / B.spawnRamp) / B.spawnMul;
+    spawn.push((1 + Math.floor(t / B.groupEvery)) / gap);
+  }
+  return { ts, hp, dmg, spawn };
+}
+let pvRaf = 0;
+function renderPreview() {
+  pvRaf = 0;
+  if (cfgGroup !== 'balance' || $('cfg').hidden) return;
+  const D = {}, N = {};
+  for (const k in cfg.defaults.balance) { D[k] = cfg.defaults.balance[k].v; N[k] = valOf('balance', k, 'v'); }
+  const a = curves(D), b = curves(N), changed = cfgCount() > 0 && JSON.stringify(a) !== JSON.stringify(b);
+  const lg = $('lg-cfg');
+  lg.textContent = '';
+  for (const [c, name] of [[css('--ink-2'), 'Mặc định'], ...(changed ? [[css('--accent'), 'Sau khi chỉnh']] : [])]) {
+    const sp = h('span'); const i = h('i'); i.style.background = c; sp.append(i, name); lg.appendChild(sp);
+  }
+  const x = (v) => 'x' + (Math.round(v * 10) / 10).toLocaleString('vi-VN');
+  for (const [id, key, f] of [['pv-hp', 'hp', x], ['pv-dmg', 'dmg', x], ['pv-spawn', 'spawn', (v) => (Math.round(v * 10) / 10).toLocaleString('vi-VN')]]) {
+    const series = [{ name: 'Mặc định', color: css('--ink-2'), values: a[key], dash: changed ? '5 4' : '' }];
+    if (changed) series.push({ name: 'Sau khi chỉnh', color: css('--accent'), values: b[key] });
+    lineChart(id, a.ts, series, { fmtX: mmss, fmtY: f, fmtTip: f });
+  }
+}
+const schedulePreview = () => { if (!pvRaf) pvRaf = requestAnimationFrame(renderPreview); };
+
+function setOv(g, id, f, v) {
+  const o = cfg.overrides, d = cfg.defaults[g][id][f];
+  if (v == null || v === d || !isFinite(v)) {
+    if (o[g] && o[g][id]) { delete o[g][id][f]; if (!Object.keys(o[g][id]).length) delete o[g][id]; if (!Object.keys(o[g]).length) delete o[g]; }
+  } else ((o[g] ??= {})[id] ??= {})[f] = v;
+  cfgDirty = true;
+  $('cfg-state').textContent = 'Chưa lưu · ' + cfgCount() + ' ô đã chỉnh';
+}
+
 function renderCfg() {
   const gs = $('cfg-groups');
   gs.textContent = '';
@@ -480,50 +585,104 @@ function renderCfg() {
     gs.appendChild(b);
   }
   $('cfg-state').textContent = (cfgDirty ? 'Chưa lưu · ' : '') + cfgCount() + ' ô đã chỉnh';
-  const defs = cfg.defaults[cfgGroup], ov = cfg.overrides[cfgGroup] || {};
+  const g = cfgGroup, defs = cfg.defaults[g], isBal = g === 'balance';
+  $('cfg-preview').hidden = !isBal;
   const cols = [];
   for (const id in defs) for (const f in defs[id]) if (typeof defs[id][f] === 'number' && !cols.includes(f)) cols.push(f);
   const t = $('cfg-table');
   t.textContent = '';
-  const hr = h('tr');
-  hr.appendChild(h('th', '', cfgGroup === 'balance' ? 'Thông số' : 'Tên'));
-  for (const f of cols) hr.appendChild(h('th', '', FIELD[f] || f));
-  t.appendChild(hr);
-  for (const id in defs) {
-    const d = defs[id], tr = h('tr'), td = h('td');
-    if (cfgGroup === 'balance') { td.appendChild(h('div', '', id)); if (d.name) td.appendChild(h('div', 'muted', d.name)); }
-    else td.textContent = d.name || id;
-    tr.appendChild(td);
-    for (const f of cols) {
-      const c = h('td');
-      if (typeof d[f] === 'number') {
-        const inp = h('input');
-        inp.type = 'number'; inp.step = 'any'; inp.min = '0';
-        inp.placeholder = String(d[f]);
-        const cur = ov[id] && ov[id][f];
-        if (cur != null) { inp.value = String(cur); inp.classList.add('chg'); }
-        inp.oninput = () => {
-          const v = inp.value === '' ? null : Number(inp.value);
-          const o = cfg.overrides;
-          if (v == null || v === d[f] || !isFinite(v)) {
-            if (o[cfgGroup] && o[cfgGroup][id]) { delete o[cfgGroup][id][f]; if (!Object.keys(o[cfgGroup][id]).length) delete o[cfgGroup][id]; }
-            inp.classList.remove('chg');
-          } else {
-            ((o[cfgGroup] ??= {})[id] ??= {})[f] = v;
-            inp.classList.add('chg');
-          }
-          cfgDirty = true;
-          $('cfg-state').textContent = 'Chưa lưu · ' + cfgCount() + ' ô đã chỉnh';
-        };
-        c.appendChild(inp);
-      }
-      tr.appendChild(c);
+  let ids = Object.keys(defs), sec = '';
+  if (isBal) ids = [...Object.keys(BAL).filter((k) => defs[k]), ...ids.filter((k) => !BAL[k])];
+  // thanh so sánh: dài theo giá trị lớn nhất cùng trường trong nhóm, vạch xám là mặc định
+  const cells = [];
+  const paintBars = (f, sec) => {
+    const mine = cells.filter((c) => c.f === f && c.sec === sec);
+    const max = Math.max(...mine.map((c) => Math.max(valOf(g, c.id, f), c.d))) || 1;
+    for (const c of mine) {
+      if (!c.bar) continue;
+      c.bar.firstChild.style.width = (100 * valOf(g, c.id, f) / max) + '%';
+      c.bar.lastChild.style.left = (100 * c.d / max) + '%';
     }
-    t.appendChild(tr);
+  };
+  const makeCell = (id, f, sec) => {
+    const c = h('td', 'cell'), d = defs[id];
+    if (typeof d[f] !== 'number') return c;
+    const wrap = h('div', 'in'), inp = h('input'), delta = h('span', 'delta'), undo = h('button', 'undo', '↺');
+    inp.type = 'number'; inp.step = 'any'; inp.min = '0';
+    inp.placeholder = String(d[f]);
+    undo.title = 'Về mặc định ' + num(d[f]);
+    const cell = { id, f, d: d[f], bar: null, sec };
+    const paint = () => {
+      const v = ovOf(g, id, f);
+      c.classList.toggle('chgd', v != null);
+      inp.classList.toggle('chg', v != null);
+      if (v == null) { delta.textContent = ''; delta.className = 'delta'; delta.title = ''; return; }
+      const pct = d[f] ? Math.round((v / d[f] - 1) * 100) : null;
+      delta.textContent = pct == null ? 'mới' : (pct > 0 ? '+' : '') + pct + '%';
+      delta.className = 'delta ' + (v > d[f] ? 'up' : 'down');
+      delta.title = 'Mặc định ' + num(d[f]);
+    };
+    const cur = ovOf(g, id, f);
+    if (cur != null) inp.value = String(cur);
+    inp.oninput = () => {
+      setOv(g, id, f, inp.value === '' ? null : Number(inp.value));
+      paint(); paintBars(f, sec); schedulePreview();
+    };
+    undo.onclick = () => { inp.value = ''; inp.oninput(); };
+    wrap.append(inp, delta, undo);
+    c.appendChild(wrap);
+    if (!isBal) { cell.bar = h('div', 'bar'); cell.bar.append(h('i'), h('b')); c.appendChild(cell.bar); }
+    cells.push(cell);
+    paint();
+    return c;
+  };
+  const hr = h('tr');
+  if (g === 'chars') {
+    // ít nhân vật, nhiều chỉ số: mỗi dòng một chỉ số để so các nhân vật theo hàng ngang
+    hr.appendChild(h('th', '', 'Chỉ số'));
+    for (const id of ids) hr.appendChild(h('th', '', defs[id].name || id));
+    t.appendChild(hr);
+    for (const f of cols) {
+      const tr = h('tr');
+      tr.appendChild(h('td', '', FIELD[f] || f));
+      for (const id of ids) tr.appendChild(makeCell(id, f, ''));
+      t.appendChild(tr);
+    }
+  } else {
+    hr.appendChild(h('th', '', isBal ? 'Thông số' : 'Tên'));
+    for (const f of cols) hr.appendChild(h('th', '', FIELD[f] || f));
+    t.appendChild(hr);
+    for (const id of ids) {
+      const d = defs[id], tr = h('tr'), td = h('td');
+      // Yêu Vương không có tỉ lệ sinh; tách nhóm để thanh so sánh không bị máu Yêu Vương đè bẹp
+      const s = isBal ? (BAL[id] || ['Khác'])[0] : g === 'enemies' ? ('weight' in d ? 'Quái thường' : 'Yêu Vương') : '';
+      if (s !== sec) { sec = s; const r = h('tr', 'sec'), c = h('td', '', s); c.colSpan = cols.length + 1; r.appendChild(c); t.appendChild(r); }
+      if (isBal) {
+        const [, name, hint] = BAL[id] || ['', id, d.name];
+        td.appendChild(h('div', '', name));
+        if (hint) td.appendChild(h('div', 'muted', hint));
+      } else td.textContent = d.name || id;
+      tr.appendChild(td);
+      for (const f of cols) tr.appendChild(makeCell(id, f, s));
+      t.appendChild(tr);
+    }
   }
+  for (const f of cols) for (const sc of new Set(cells.map((c) => c.sec))) paintBars(f, sc);
+  schedulePreview();
+}
+
+/** danh sách thay đổi so với mặc định, cho hộp xác nhận lưu */
+function cfgChanges() {
+  const out = [];
+  for (const g in cfg.overrides) for (const id in cfg.overrides[g]) for (const f in cfg.overrides[g][id]) {
+    const d = cfg.defaults[g][id], name = g === 'balance' ? (BAL[id] ? BAL[id][1] : id) : d.name + ' · ' + (FIELD[f] || f);
+    out.push(name + ': ' + num(d[f]) + ' → ' + num(cfg.overrides[g][id][f]));
+  }
+  return out;
 }
 $('cfg-save').onclick = async () => {
-  if (!confirm('Lưu ' + cfgCount() + ' ô đã chỉnh? Người chơi nhận số mới khi mở lại game.')) return;
+  const list = cfgChanges();
+  if (!confirm((list.length ? 'Khác mặc định:\n' + list.join('\n') : 'Trả mọi số về mặc định.') + '\n\nLưu? Người chơi nhận số mới khi mở lại game.')) return;
   const r = await fetch('/admin/config', { method: 'PUT', headers: { authorization: 'Bearer ' + localStorage.getItem(K), 'content-type': 'application/json' }, body: JSON.stringify(cfg.overrides) });
   if (!r.ok) { const e = await r.json().catch(() => ({})); alert('Lỗi ' + r.status + ' ' + (e.error || '')); return; }
   cfg.overrides = (await r.json()).overrides; cfgDirty = false; renderCfg();
@@ -541,7 +700,7 @@ function showView(v) {
   if ($('out').hidden) return;
   if (v === 'stats') render();
   if (v === 'fb') loadFb();
-  if (v === 'cfg' && !cfg) loadCfg();
+  if (v === 'cfg') { if (cfg) schedulePreview(); else loadCfg(); }
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showView(b.dataset.v); });
 
@@ -557,7 +716,7 @@ $('range').addEventListener('click', (e) => {
 $('go').onclick = () => { localStorage.setItem(K, $('tok').value.trim()); load().then(() => showView(view)); };
 $('tok').onkeydown = (e) => { if (e.key === 'Enter') $('go').onclick(); };
 let rt = 0;
-new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 120); }).observe(document.body);
+new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { render(); if (cfg) schedulePreview(); }, 120); }).observe(document.body);
 markRange();
 load().then(() => showView(view));
 setInterval(load, 60000);

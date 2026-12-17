@@ -24,7 +24,8 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => typeof o[k] === 
 const labels = {};
 for (const m of readFileSync(new URL('data/Balance.ts', scripts), 'utf8').matchAll(/^\s*(\w+):\s*[-\d.]+,\s*\/\/\s*(.+)$/gm)) labels[m[1]] = m[2].trim();
 const balance = {};
-for (const [k, v] of Object.entries(BALANCE)) if (typeof v === 'number') balance[k] = { name: labels[k] || '', v };
+// viewZoom chỉ đổi hình hiển thị, không phải cân bằng
+for (const [k, v] of Object.entries(BALANCE)) if (typeof v === 'number' && k !== 'viewZoom') balance[k] = { name: labels[k] || '', v };
 
 const enemies = {};
 for (const d of ENEMIES) enemies[d.id] = { name: d.name, ...pick(d, ['hp', 'speed', 'dmg', 'xp', 'weight', 'minTime']) };
