@@ -66,7 +66,7 @@ function mailHtml(name: string, title: string, code: string, foot: string): stri
         + `</td></tr></table></body></html>`;
 }
 
-async function sendMail(to: string, subject: string, text: string, html = '', replyTo = ''): Promise<void> {
+export async function sendMail(to: string, subject: string, text: string, html = '', replyTo = ''): Promise<void> {
     if (!config.resendApiKey || !to) { console.log('[mail]', to, subject, '\n' + text); return; }
     const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -201,6 +201,7 @@ const feedback: Handler = async (req, res) => {
     const who = a.name + (u && u.email ? ' <' + u.email + '>' : '');
     const reply = u && u.email_verified && u.email ? u.email : '';
     const ua = String(req.headers['user-agent'] || '').slice(0, 200);
+    await sql`insert into feedback (user_id, text, ua) values (${a.sub}, ${text}, ${ua})`;
     sendMail(config.feedbackTo, 'Góp ý từ ' + a.name, 'Người gửi: ' + who + '\nThiết bị: ' + ua + '\n\n' + text, '', reply)
         .catch((e) => console.error('mail failed', e));
     send(res, 200, { ok: true, wait: FEEDBACK_GAP });

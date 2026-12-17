@@ -30,5 +30,8 @@ export function isCharacterUnlocked(c: Character): boolean {
 /** instance mới cho một ván chơi, trạng thái riêng của nhân vật bắt đầu từ đầu */
 export function createCharacter(id: string): Character {
     const i = CHARACTERS.indexOf(getCharacter(id));
-    return new CLASSES[i]();
+    const c = new CLASSES[i]();
+    // chỉ số gốc có thể đã được chỉnh từ admin trên bản mẫu
+    Object.assign(c.base, CHARACTERS[i].base);
+    return c;
 }

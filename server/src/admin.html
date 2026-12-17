@@ -74,13 +74,32 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
 .btn { background: #2f5a48; cursor: pointer; }
 #err { color: #ff8a7a; }
 #out.loading { opacity: 0.55; transition: opacity 0.2s; }
+#fb { margin-top: 0; }
+.cfg-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.cfg-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 8px 12px; }
+#cfg-table td, #cfg-table th { white-space: nowrap; }
+#cfg-table td:first-child { white-space: normal; min-width: 180px; }
+#cfg-table input { width: 92px; padding: 4px 8px; text-align: right; background: var(--page); }
+#cfg-table input.chg { border-color: var(--accent); color: var(--accent); }
+#fb h2 { font-size: 16px; color: var(--accent); font-weight: 600; margin: 0 0 10px; }
+.fbi { border-bottom: 1px solid var(--grid); padding: 10px 0; }
+.fbi .t { white-space: pre-wrap; word-break: break-word; margin: 4px 0 6px; }
+.fbi select, .tk textarea, .tk input { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #2a3350; background: var(--page); color: var(--ink); }
+.tk { margin-top: 10px; }
+.tk summary { color: var(--ink); }
+.tk textarea { width: 100%; min-height: 110px; margin: 6px 0; }
+.tk input { width: 100%; margin-top: 10px; }
+.ok { color: #6fe39a; }
 @media (max-width: 1100px) { .card, .card.w6 { grid-column: span 6; } .card.w8 { grid-column: span 12; } }
 @media (max-width: 720px) { .card, .card.w8, .card.w6 { grid-column: span 12; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Thống kê Tu Tiên</h1>
+  <h1>Tu Tiên</h1>
+  <div class="seg" id="tabs" role="group" aria-label="Mục">
+    <button data-v="stats">Thống kê</button><button data-v="fb">Góp ý</button><button data-v="cfg">Cấu hình game</button>
+  </div>
   <div class="seg" id="range" role="group" aria-label="Khoảng thời gian">
     <button data-d="7">7 ngày</button><button data-d="14">14 ngày</button><button data-d="30">30 ngày</button><button data-d="90">90 ngày</button>
   </div>
@@ -90,6 +109,7 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
 <div id="login"><input id="tok" type="password" placeholder="ADMIN_TOKEN" size="40"><button class="btn" id="go">Xem</button></div>
 <p id="err"></p>
 <div id="out" hidden>
+  <div id="v-stats">
   <section class="tiles" id="tiles"></section>
   <section class="grid">
     <div class="card w8"><h2>Hoạt động mỗi ngày</h2><div class="sub">Số người chơi, ván bắt đầu và ván kết thúc</div><div class="legend" id="lg-act"></div><div class="chart tall" id="c-act"></div></div>
@@ -101,6 +121,23 @@ input, .btn { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px 
     <div class="card w6"><h2>Tin chat</h2><div class="sub">Mỗi ngày</div><div class="chart" id="c-chat"></div></div>
   </section>
   <details><summary>Bảng số liệu</summary><div id="tables"></div></details>
+  </div>
+  <section id="fb" hidden>
+    <div class="grid">
+      <div class="card w6"><h2>Góp ý chưa xếp</h2><div id="fb-inbox"></div></div>
+      <div class="card w6"><h2>Chủ đề</h2><div id="fb-tickets"></div></div>
+    </div>
+  </section>
+  <section id="cfg" hidden>
+    <div class="cfg-bar">
+      <div class="seg" id="cfg-groups" role="group" aria-label="Nhóm"></div>
+      <span class="spacer"></span>
+      <span class="muted" id="cfg-state"></span>
+      <button class="btn" id="cfg-save">Lưu</button>
+    </div>
+    <div class="cfg-wrap"><table id="cfg-table"></table></div>
+    <p class="muted">Ô trống là giá trị mặc định trong code. Game nhận số mới ở lần mở tiếp theo.</p>
+  </section>
 </div>
 <div id="tip"></div>
 <script>
@@ -314,7 +351,7 @@ function tables(d) {
 }
 
 function render() {
-  if (!data) return;
+  if (!data || $('v-stats').hidden) return;
   const d = data, days = d.daily.map((x) => x.day);
   tiles(d);
   const S = [
@@ -356,6 +393,158 @@ async function load() {
   render();
 }
 
+// góp ý: không tự làm mới theo phút để khỏi xoá thư đang soạn
+let fb = null;
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { authorization: 'Bearer ' + localStorage.getItem(K), 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) { alert('Lỗi ' + r.status); throw new Error(String(r.status)); }
+  return r.json();
+}
+async function loadFb() { fb = await api('/admin/feedback'); renderFb(); }
+const when = (at) => new Date(at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function fbItem(f, withMove) {
+  const d = h('div', 'fbi');
+  d.appendChild(h('div', 'muted', f.name + ' · ' + when(f.at) + (f.mailable ? '' : ' · không có email') + (f.notified ? ' · đã báo tin' : '')));
+  d.appendChild(h('div', 't', f.text));
+  const sel = h('select');
+  sel.appendChild(new Option(withMove ? 'Xếp vào chủ đề' : 'Chuyển chủ đề', ''));
+  sel.appendChild(new Option('Chủ đề mới', 'new'));
+  if (!withMove) sel.appendChild(new Option('Bỏ xếp', 'none'));
+  for (const t of fb.tickets) if (t.id !== f.ticket_id) sel.appendChild(new Option(t.title, String(t.id)));
+  sel.onchange = async () => {
+    let body;
+    if (sel.value === 'new') {
+      const title = prompt('Tên chủ đề');
+      if (!title) { sel.value = ''; return; }
+      body = { title };
+    } else body = { ticket: sel.value === 'none' ? null : Number(sel.value) };
+    await api('/admin/feedback/' + f.id + '/ticket', body);
+    loadFb();
+  };
+  d.appendChild(sel);
+  return d;
+}
+function renderFb() {
+  const inbox = $('fb-inbox'), list = $('fb-tickets');
+  inbox.textContent = ''; list.textContent = '';
+  const loose = fb.items.filter((f) => f.ticket_id == null);
+  if (!loose.length) inbox.appendChild(h('div', 'muted', 'Không còn góp ý nào'));
+  for (const f of loose) inbox.appendChild(fbItem(f, true));
+  if (!fb.tickets.length) list.appendChild(h('div', 'muted', 'Chưa có chủ đề'));
+  for (const t of fb.tickets) {
+    const its = fb.items.filter((f) => f.ticket_id === t.id);
+    const wait = new Set(its.filter((f) => f.mailable && !f.notified).map((f) => f.name)).size;
+    const box = h('details', 'tk');
+    box.appendChild(h('summary', '', t.title + ' · ' + its.length + ' góp ý · ' + wait + ' người chờ báo tin'));
+    for (const f of its) box.appendChild(fbItem(f, false));
+    const subj = h('input'); subj.placeholder = 'Tiêu đề thư'; subj.value = 'Đã sửa: ' + t.title;
+    const txt = h('textarea'); txt.placeholder = 'Nội dung, thư tự thêm lời chào và góp ý gốc của từng người';
+    const btn = h('button', 'btn', 'Gửi cho ' + wait + ' người');
+    btn.disabled = !wait;
+    btn.onclick = async () => {
+      if (!confirm('Gửi thư cho ' + wait + ' người?')) return;
+      btn.disabled = true;
+      const r = await api('/admin/tickets/' + t.id + '/notify', { subject: subj.value, body: txt.value });
+      box.appendChild(h('div', 'ok', 'Đang gửi ' + r.sent + ' thư'));
+      setTimeout(loadFb, 1500);
+    };
+    box.append(subj, txt, btn);
+    list.appendChild(box);
+  }
+}
+
+// cấu hình game: chỉ gửi những ô khác mặc định
+const GROUPS = [['balance', 'Chung'], ['enemies', 'Quái'], ['chars', 'Nhân vật'], ['beasts', 'Linh thú'], ['tongMon', 'Tông Môn']];
+const FIELD = { v: 'Giá trị', hp: 'Máu', speed: 'Tốc độ', dmg: 'Sát thương', xp: 'Tu vi', weight: 'Tỉ lệ sinh', minTime: 'Xuất hiện từ giây',
+  price: 'Giá vàng', maxHp: 'Sinh lực', armor: 'Giáp', dmgMult: 'Hệ số sát thương', cdMult: 'Hệ số hồi chiêu', areaMult: 'Hệ số phạm vi',
+  xpMult: 'Hệ số tu vi', regen: 'Hồi máu mỗi giây', pickup: 'Tầm hút', crit: 'Bạo kích', projBonus: 'Đạn thêm',
+  cd: 'Hồi chiêu giây', r: 'Bán kính nổ', n: 'Số mục tiêu', range: 'Tầm đánh', cost: 'Giá cấp đầu', max: 'Cấp tối đa' };
+let cfg = null, cfgGroup = 'balance', cfgDirty = false;
+async function loadCfg() {
+  const r = await fetch('/admin/config', { headers: { authorization: 'Bearer ' + localStorage.getItem(K) } });
+  if (!r.ok) { $('cfg-state').textContent = 'Lỗi ' + r.status; return; }
+  cfg = await r.json(); cfgDirty = false; renderCfg();
+}
+function cfgCount() { let n = 0; for (const g in cfg.overrides) for (const id in cfg.overrides[g]) n += Object.keys(cfg.overrides[g][id]).length; return n; }
+function renderCfg() {
+  const gs = $('cfg-groups');
+  gs.textContent = '';
+  for (const [g, name] of GROUPS) {
+    const b = h('button', '', name);
+    b.setAttribute('aria-pressed', String(g === cfgGroup));
+    b.onclick = () => { cfgGroup = g; renderCfg(); };
+    gs.appendChild(b);
+  }
+  $('cfg-state').textContent = (cfgDirty ? 'Chưa lưu · ' : '') + cfgCount() + ' ô đã chỉnh';
+  const defs = cfg.defaults[cfgGroup], ov = cfg.overrides[cfgGroup] || {};
+  const cols = [];
+  for (const id in defs) for (const f in defs[id]) if (typeof defs[id][f] === 'number' && !cols.includes(f)) cols.push(f);
+  const t = $('cfg-table');
+  t.textContent = '';
+  const hr = h('tr');
+  hr.appendChild(h('th', '', cfgGroup === 'balance' ? 'Thông số' : 'Tên'));
+  for (const f of cols) hr.appendChild(h('th', '', FIELD[f] || f));
+  t.appendChild(hr);
+  for (const id in defs) {
+    const d = defs[id], tr = h('tr'), td = h('td');
+    if (cfgGroup === 'balance') { td.appendChild(h('div', '', id)); if (d.name) td.appendChild(h('div', 'muted', d.name)); }
+    else td.textContent = d.name || id;
+    tr.appendChild(td);
+    for (const f of cols) {
+      const c = h('td');
+      if (typeof d[f] === 'number') {
+        const inp = h('input');
+        inp.type = 'number'; inp.step = 'any'; inp.min = '0';
+        inp.placeholder = String(d[f]);
+        const cur = ov[id] && ov[id][f];
+        if (cur != null) { inp.value = String(cur); inp.classList.add('chg'); }
+        inp.oninput = () => {
+          const v = inp.value === '' ? null : Number(inp.value);
+          const o = cfg.overrides;
+          if (v == null || v === d[f] || !isFinite(v)) {
+            if (o[cfgGroup] && o[cfgGroup][id]) { delete o[cfgGroup][id][f]; if (!Object.keys(o[cfgGroup][id]).length) delete o[cfgGroup][id]; }
+            inp.classList.remove('chg');
+          } else {
+            ((o[cfgGroup] ??= {})[id] ??= {})[f] = v;
+            inp.classList.add('chg');
+          }
+          cfgDirty = true;
+          $('cfg-state').textContent = 'Chưa lưu · ' + cfgCount() + ' ô đã chỉnh';
+        };
+        c.appendChild(inp);
+      }
+      tr.appendChild(c);
+    }
+    t.appendChild(tr);
+  }
+}
+$('cfg-save').onclick = async () => {
+  if (!confirm('Lưu ' + cfgCount() + ' ô đã chỉnh? Người chơi nhận số mới khi mở lại game.')) return;
+  const r = await fetch('/admin/config', { method: 'PUT', headers: { authorization: 'Bearer ' + localStorage.getItem(K), 'content-type': 'application/json' }, body: JSON.stringify(cfg.overrides) });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); alert('Lỗi ' + r.status + ' ' + (e.error || '')); return; }
+  cfg.overrides = (await r.json()).overrides; cfgDirty = false; renderCfg();
+  $('cfg-state').textContent = 'Đã lưu · ' + cfgCount() + ' ô đã chỉnh';
+};
+window.addEventListener('beforeunload', (e) => { if (cfgDirty) e.preventDefault(); });
+
+let view = localStorage.getItem('tutien_admin_view') || 'stats';
+function showView(v) {
+  view = v;
+  localStorage.setItem('tutien_admin_view', v);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+  $('v-stats').hidden = v !== 'stats'; $('range').hidden = v !== 'stats'; $('stamp').hidden = v !== 'stats';
+  $('fb').hidden = v !== 'fb'; $('cfg').hidden = v !== 'cfg';
+  if ($('out').hidden) return;
+  if (v === 'stats') render();
+  if (v === 'fb') loadFb();
+  if (v === 'cfg' && !cfg) loadCfg();
+}
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showView(b.dataset.v); });
+
 function markRange() { for (const b of $('range').children) b.setAttribute('aria-pressed', String(Number(b.dataset.d) === days)); }
 $('range').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -365,12 +554,12 @@ $('range').addEventListener('click', (e) => {
   markRange();
   load();
 });
-$('go').onclick = () => { localStorage.setItem(K, $('tok').value.trim()); load(); };
+$('go').onclick = () => { localStorage.setItem(K, $('tok').value.trim()); load().then(() => showView(view)); };
 $('tok').onkeydown = (e) => { if (e.key === 'Enter') $('go').onclick(); };
 let rt = 0;
 new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(render, 120); }).observe(document.body);
 markRange();
-load();
+load().then(() => showView(view));
 setInterval(load, 60000);
 </script>
 </body>

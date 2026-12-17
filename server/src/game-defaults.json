@@ -1,0 +1,444 @@
+{
+ "balance": {
+  "iframe": {
+   "name": "giây bất tử sau khi trúng đòn",
+   "v": 0.5
+  },
+  "contactCd": {
+   "name": "mỗi con quái chỉ cắn lại sau ngần này giây",
+   "v": 0.8
+  },
+  "realmHp": {
+   "name": "+10% sinh lực mỗi cảnh giới",
+   "v": 0.1
+  },
+  "realmDmg": {
+   "name": "+10% sát thương mỗi cảnh giới",
+   "v": 0.1
+  },
+  "hpPerMin": {
+   "name": "máu quái tăng tuyến tính theo phút",
+   "v": 0.22
+  },
+  "hpQuadDiv": {
+   "name": "+ (t / hpQuadDiv)^2 * hpQuadMul",
+   "v": 420
+  },
+  "hpQuadMul": {
+   "name": "",
+   "v": 1
+  },
+  "dmgPer150s": {
+   "name": "sát thương quái tăng mỗi 150 giây",
+   "v": 0.3
+  },
+  "spawnStart": {
+   "name": "giây giữa các đợt sinh quái lúc đầu",
+   "v": 1.1
+  },
+  "spawnMin": {
+   "name": "",
+   "v": 0.2
+  },
+  "lifePrice": {
+   "name": "giá Hồi Sinh Đan (thêm 1 mạng) mua trước mỗi ván",
+   "v": 150
+  },
+  "spawnMul": {
+   "name": "hệ số mật độ quái (sinh thường + thú triều); 0.57 = 2/3 của mức 0.85 cũ",
+   "v": 0.57
+  },
+  "foeQuality": {
+   "name": "",
+   "v": 1.5
+  },
+  "foeDmg": {
+   "name": "sát thương quái thường và tinh anh",
+   "v": 1.2
+  },
+  "spawnRamp": {
+   "name": "sau ngần này giây thì nhịp sinh quái đạt tối đa",
+   "v": 300
+  },
+  "groupEvery": {
+   "name": "cứ mỗi ngần này giây, mỗi đợt thêm 1 con",
+   "v": 100
+  },
+  "eliteEvery": {
+   "name": "",
+   "v": 50
+  },
+  "tideEvery": {
+   "name": "",
+   "v": 120
+  },
+  "bossEvery": {
+   "name": "khoảng cách tối thiểu giữa hai Yêu Vương",
+   "v": 45
+  },
+  "bossHpMult": {
+   "name": "máu Yêu Vương theo cảnh giới (nhân thêm vào máu gốc)",
+   "v": 2.7
+  },
+  "bossKillHp": {
+   "name": "mỗi Yêu Vương đã trảm, con sau thêm ngần này lần máu gốc",
+   "v": 0.7
+  },
+  "bossDash": {
+   "name": "tốc độ lao (x tốc độ thường)",
+   "v": 3
+  },
+  "bossDashCd": {
+   "name": "",
+   "v": 6
+  },
+  "bossShootCd": {
+   "name": "",
+   "v": 4.5
+  },
+  "bossOrbs": {
+   "name": "số đạn mỗi vòng (+2 sau mỗi Yêu Vương bị trảm)",
+   "v": 10
+  },
+  "bossOrbDmg": {
+   "name": "",
+   "v": 0.42
+  },
+  "rangedCd": {
+   "name": "Âm Hồn bắn mỗi ngần này giây",
+   "v": 3.4
+  },
+  "rangedSpeed": {
+   "name": "",
+   "v": 165
+  },
+  "rangedDmg": {
+   "name": "hệ số sát thương đạn so với cắn",
+   "v": 0.7
+  },
+  "finalBossHp": {
+   "name": "máu Tâm Ma = máu gốc (FINAL_BOSS.hp) x hệ số này, rồi tăng theo thời gian / số Yêu Vương đã trảm",
+   "v": 10
+  },
+  "finalBossInvuln": {
+   "name": "giây bất tử khi Tâm Ma chuyển giai đoạn",
+   "v": 2
+  },
+  "tribulationAt": {
+   "name": "từ giây này quái mạnh lên rất nhanh để ván nào cũng có hồi kết",
+   "v": 1200
+  },
+  "tribulationRamp": {
+   "name": "hệ số nhân = 1 + ((t - tribulationAt) / tribulationRamp)^2",
+   "v": 240
+  },
+  "coinChance": {
+   "name": "tỉ lệ rơi xu lúc đầu",
+   "v": 0.035
+  },
+  "coinDecayKills": {
+   "name": "tỉ lệ rơi giảm dần theo số quái đã diệt",
+   "v": 1333
+  },
+  "viewZoom": {
+   "name": "phóng to thế giới (1.5 = pixel gốc x3, 2 = x4). Chỉ đổi hình, không đổi luật chơi",
+   "v": 1
+  },
+  "xpTimeScale": {
+   "name": "tu vi mỗi con quái tăng (1 + t / xpTimeScale)",
+   "v": 900
+  }
+ },
+ "enemies": {
+  "lang": {
+   "name": "Yêu Lang",
+   "hp": 14,
+   "speed": 92,
+   "dmg": 7,
+   "xp": 1,
+   "weight": 10,
+   "minTime": 0
+  },
+  "doi": {
+   "name": "Huyết Bức",
+   "hp": 7,
+   "speed": 135,
+   "dmg": 5,
+   "xp": 1,
+   "weight": 6,
+   "minTime": 25
+  },
+  "thi": {
+   "name": "Cương Thi",
+   "hp": 38,
+   "speed": 52,
+   "dmg": 12,
+   "xp": 3,
+   "weight": 5,
+   "minTime": 60
+  },
+  "hon": {
+   "name": "Âm Hồn",
+   "hp": 24,
+   "speed": 70,
+   "dmg": 9,
+   "xp": 2,
+   "weight": 3,
+   "minTime": 100
+  },
+  "thach": {
+   "name": "Thạch Yêu",
+   "hp": 140,
+   "speed": 40,
+   "dmg": 18,
+   "xp": 8,
+   "weight": 1.5,
+   "minTime": 270
+  },
+  "lang2": {
+   "name": "Huyết Xà",
+   "hp": 40,
+   "speed": 120,
+   "dmg": 14,
+   "xp": 4,
+   "weight": 6,
+   "minTime": 360
+  },
+  "boss": {
+   "name": "Xích Diện Ma Vương",
+   "hp": 900,
+   "speed": 78,
+   "dmg": 18,
+   "xp": 80
+  },
+  "boss2": {
+   "name": "Hồng Long Ma Vương",
+   "hp": 1500,
+   "speed": 92,
+   "dmg": 22,
+   "xp": 140
+  },
+  "boss_kim": {
+   "name": "Hắc Ám Tử Thần",
+   "hp": 2200,
+   "speed": 80,
+   "dmg": 24,
+   "xp": 180
+  },
+  "boss_tuho": {
+   "name": "Bạch Cốt Ma Tôn",
+   "hp": 2800,
+   "speed": 90,
+   "dmg": 26,
+   "xp": 220
+  },
+  "boss_lan": {
+   "name": "Ngưu Ma Vương",
+   "hp": 3500,
+   "speed": 84,
+   "dmg": 30,
+   "xp": 280
+  },
+  "boss_bang": {
+   "name": "Vạn Xà Ma Vương",
+   "hp": 4300,
+   "speed": 96,
+   "dmg": 34,
+   "xp": 340
+  },
+  "boss_long": {
+   "name": "Song Đầu Thanh Giao",
+   "hp": 5300,
+   "speed": 88,
+   "dmg": 38,
+   "xp": 420
+  },
+  "boss_phuong": {
+   "name": "Cốt Long Đại Thừa",
+   "hp": 6500,
+   "speed": 100,
+   "dmg": 44,
+   "xp": 500
+  },
+  "boss_thien_loi": {
+   "name": "Lôi Hống Ma Tôn",
+   "hp": 7800,
+   "speed": 96,
+   "dmg": 48,
+   "xp": 600
+  },
+  "tam_ma": {
+   "name": "Kiếp Ma Thiên Tôn",
+   "hp": 9000,
+   "speed": 86,
+   "dmg": 30,
+   "xp": 0
+  }
+ },
+ "chars": {
+  "kiem_tu": {
+   "name": "Lý Kiếm Phong",
+   "price": 0,
+   "maxHp": 110,
+   "speed": 190,
+   "armor": 1,
+   "dmgMult": 0.92,
+   "cdMult": 1,
+   "areaMult": 1,
+   "xpMult": 1,
+   "regen": 0.2,
+   "pickup": 70,
+   "crit": 0.05,
+   "projBonus": 0
+  },
+  "ma_tu": {
+   "name": "Trần Huyết Vô",
+   "price": 0,
+   "maxHp": 125,
+   "speed": 185,
+   "armor": 2,
+   "dmgMult": 0.95,
+   "cdMult": 1,
+   "areaMult": 1,
+   "xpMult": 1,
+   "regen": 0.3,
+   "pickup": 70,
+   "crit": 0.05,
+   "projBonus": 0
+  },
+  "phat_tu": {
+   "name": "Giác Minh",
+   "price": 0,
+   "maxHp": 145,
+   "speed": 180,
+   "armor": 3,
+   "dmgMult": 0.92,
+   "cdMult": 1,
+   "areaMult": 1,
+   "xpMult": 1,
+   "regen": 0.2,
+   "pickup": 70,
+   "crit": 0.05,
+   "projBonus": 0
+  },
+  "phu_tu": {
+   "name": "Tô Linh Nhi",
+   "price": 0,
+   "maxHp": 95,
+   "speed": 195,
+   "armor": 1,
+   "dmgMult": 1.05,
+   "cdMult": 1,
+   "areaMult": 1.05,
+   "xpMult": 1,
+   "regen": 0.3,
+   "pickup": 80,
+   "crit": 0.05,
+   "projBonus": 0
+  },
+  "thi_tu": {
+   "name": "Âm Cửu U",
+   "price": 0,
+   "maxHp": 100,
+   "speed": 178,
+   "armor": 1,
+   "dmgMult": 1,
+   "cdMult": 1,
+   "areaMult": 1,
+   "xpMult": 1,
+   "regen": 0.2,
+   "pickup": 70,
+   "crit": 0.05,
+   "projBonus": 0
+  }
+ },
+ "beasts": {
+  "thanh_long": {
+   "name": "Thanh Long",
+   "price": 0,
+   "cd": 1.6,
+   "dmg": 8,
+   "r": 0,
+   "n": 3,
+   "range": 420
+  },
+  "bach_ho": {
+   "name": "Bạch Hổ",
+   "price": 0,
+   "cd": 1.4,
+   "dmg": 16,
+   "r": 55,
+   "n": 1,
+   "range": 260
+  },
+  "chu_tuoc": {
+   "name": "Chu Tước",
+   "price": 0,
+   "cd": 1.8,
+   "dmg": 9,
+   "r": 80,
+   "n": 1,
+   "range": 460
+  },
+  "huyen_vu": {
+   "name": "Huyền Vũ",
+   "price": 0,
+   "cd": 2.2,
+   "dmg": 12,
+   "r": 85,
+   "n": 1,
+   "range": 220
+  },
+  "ky_lan": {
+   "name": "Kỳ Lân",
+   "price": 0,
+   "cd": 1.5,
+   "dmg": 11,
+   "r": 55,
+   "n": 1,
+   "range": 400
+  }
+ },
+ "tongMon": {
+  "luyen_the": {
+   "name": "Luyện Thể",
+   "cost": 60,
+   "max": 10
+  },
+  "sat_phat": {
+   "name": "Sát Phạt",
+   "cost": 60,
+   "max": 10
+  },
+  "ho_the": {
+   "name": "Hộ Thể",
+   "cost": 80,
+   "max": 5
+  },
+  "hoi_xuan": {
+   "name": "Hồi Xuân",
+   "cost": 60,
+   "max": 5
+  },
+  "than_phap": {
+   "name": "Thân Pháp",
+   "cost": 60,
+   "max": 5
+  },
+  "than_thuc": {
+   "name": "Thần Thức",
+   "cost": 40,
+   "max": 5
+  },
+  "ngo_tinh": {
+   "name": "Ngộ Tính",
+   "cost": 80,
+   "max": 5
+  },
+  "tu_tai": {
+   "name": "Tụ Tài",
+   "cost": 100,
+   "max": 5
+  }
+ }
+}

@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword, signToken } from './auth.ts';
 import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str, num } from './http.ts';
 import { broadcast } from './ws.ts';
 import { googleStart, googleCallback, googleRedeem } from './google.ts';
-import { adminPage, adminStats } from './admin.ts';
+import { adminPage, adminStats, adminFeedback, adminFeedbackTicket, adminTicketNotify, adminConfig, adminConfigSave, publicConfig } from './admin.ts';
 import { accountRoutes, email as readEmail, issueCode } from './account.ts';
 
 type Handler = (req: IncomingMessage, res: ServerResponse, params: string[]) => Promise<void>;
@@ -293,6 +293,12 @@ const routes: { method: string; path: RegExp; fn: Handler }[] = [
     { method: 'GET', path: /^\/leaderboard$/, fn: leaderboard },
     { method: 'GET', path: /^\/admin\/?$/, fn: adminPage },
     { method: 'GET', path: /^\/admin\/stats$/, fn: adminStats },
+    { method: 'GET', path: /^\/config$/, fn: publicConfig },
+    { method: 'GET', path: /^\/admin\/config$/, fn: adminConfig },
+    { method: 'PUT', path: /^\/admin\/config$/, fn: adminConfigSave },
+    { method: 'GET', path: /^\/admin\/feedback$/, fn: adminFeedback },
+    { method: 'POST', path: /^\/admin\/feedback\/(\d+)\/ticket$/, fn: adminFeedbackTicket },
+    { method: 'POST', path: /^\/admin\/tickets\/(\d+)\/notify$/, fn: adminTicketNotify },
 ];
 
 export async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {

@@ -9,6 +9,7 @@ import { measureHz } from './game/Fx';
 import { Audio } from './core/Audio';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { createCharacter } from './data/Characters';
+import { loadTuning } from './data/Tuning';
 import { setUiPortrait } from './core/UI';
 import { showLoginGate } from './ui/OnlineScreen';
 
@@ -58,6 +59,7 @@ export class GameRoot extends Component {
         setUiPortrait(this.h > this.w);
         Save.load();
         Net.init();
+        loadTuning();
         Audio.init(this.node);
         // nạp font pixel TRƯỚC để màn loading cũng dùng đúng font, rồi mới nạp atlas + âm thanh có thanh tiến trình
         Sprites.loadFont().then(() => {
