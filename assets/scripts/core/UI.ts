@@ -1,5 +1,6 @@
-import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3, _decorator, view } from 'cc';
+import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3, view } from 'cc';
 import { Audio } from './Audio';
+import { PxGraphics } from './PxGraphics';
 
 export const TAU = Math.PI * 2;
 
@@ -110,124 +111,6 @@ export function gfxLayer(n: Node): number {
         if (b !== undefined) return b || UI_LAYER;
     }
     return UI_LAYER;
-}
-
-/** cạnh 1 pixel của hình UI vẽ bằng code: đường cong thành bậc thang cho khớp sprite pixel */
-export const UI_PX = 3;
-const pxSnap = (v: number) => Math.round(v / UI_PX) * UI_PX;
-
-/** Graphics cho UI: tròn, elip, cung, góc bo vẽ thành bậc thang theo lưới UI_PX. Thế giới không dùng, đã có game/Pixel.ts */
-@_decorator.ccclass('PxGraphics')
-export class PxGraphics extends Graphics {
-    private lx = 0;
-    private ly = 0;
-    private open = false;
-
-    private step(x: number, y: number) {
-        x = pxSnap(x);
-        y = pxSnap(y);
-        if (!this.open) {
-            super.moveTo(x, y);
-            this.open = true;
-        } else {
-            if (x === this.lx && y === this.ly) return;
-            if (x !== this.lx && y !== this.ly) super.lineTo(x, this.ly);
-            super.lineTo(x, y);
-        }
-        this.lx = x;
-        this.ly = y;
-    }
-
-    private curve(cx: number, cy: number, rx: number, ry: number, a0: number, da: number) {
-        const n = Math.max(2, Math.ceil(Math.abs(da) * Math.max(rx, ry) / UI_PX));
-        for (let i = 0; i <= n; i++) {
-            const a = a0 + da * i / n;
-            this.step(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
-        }
-    }
-
-    clear() {
-        super.clear();
-        this.open = false;
-    }
-
-    moveTo(x: number, y: number) {
-        super.moveTo(x, y);
-        this.lx = x;
-        this.ly = y;
-        this.open = true;
-    }
-
-    /** đường ngang dọc giữ nguyên, đường chéo thành bậc thang; điểm đầu cuối giữ đúng toạ độ */
-    lineTo(x: number, y: number) {
-        if (!this.open) { this.moveTo(x, y); return; }
-        const x0 = this.lx, y0 = this.ly;
-        if (x !== x0 && y !== y0) {
-            const n = Math.ceil(Math.max(Math.abs(x - x0), Math.abs(y - y0)) / UI_PX);
-            for (let i = 1; i < n; i++) this.corner(pxSnap(x0 + (x - x0) * i / n), pxSnap(y0 + (y - y0) * i / n));
-            this.corner(x, y);
-        } else this.corner(x, y);
-    }
-
-    bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number) {
-        const x0 = this.lx, y0 = this.ly;
-        const n = Math.max(2, Math.ceil((Math.abs(x - x0) + Math.abs(y - y0) + Math.abs(c1x - x0) + Math.abs(c2y - y)) / UI_PX));
-        for (let i = 1; i <= n; i++) {
-            const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-            this.lineTo(a * x0 + b * c1x + c * c2x + d * x, a * y0 + b * c1y + c * c2y + d * y);
-        }
-    }
-
-    quadraticCurveTo(cx: number, cy: number, x: number, y: number) {
-        const x0 = this.lx, y0 = this.ly;
-        this.bezierCurveTo(x0 + (cx - x0) * 2 / 3, y0 + (cy - y0) * 2 / 3, x + (cx - x) * 2 / 3, y + (cy - y) * 2 / 3, x, y);
-    }
-
-    /** bước ngang rồi dọc tới (x, y) */
-    private corner(x: number, y: number) {
-        const px = this.lx, py = this.ly;
-        if (x === px && y === py) return;
-        if (x !== px && y !== py) super.lineTo(x, py);
-        super.lineTo(x, y);
-        this.lx = x;
-        this.ly = y;
-    }
-
-    ellipse(cx: number, cy: number, rx: number, ry: number) {
-        // nhỏ hơn 1 ô: bậc thang co về một điểm, vẽ thành 1 ô vuông
-        if (rx < UI_PX && ry < UI_PX) { super.rect(pxSnap(cx) - UI_PX / 2, pxSnap(cy) - UI_PX / 2, UI_PX, UI_PX); return; }
-        this.open = false;
-        this.curve(cx, cy, rx, ry, 0, TAU);
-        super.close();
-    }
-
-    circle(cx: number, cy: number, r: number) {
-        this.ellipse(cx, cy, r, r);
-    }
-
-    /** chiều quét giống engine: counterclockwise thì góc tăng, không thì góc giảm */
-    arc(cx: number, cy: number, r: number, a0: number, a1: number, counterclockwise: boolean) {
-        let da = a1 - a0;
-        if (counterclockwise) {
-            if (Math.abs(da) >= TAU) da = TAU;
-            else while (da < 0) da += TAU;
-        } else if (Math.abs(da) >= TAU) da = -TAU;
-        else while (da > 0) da -= TAU;
-        this.open = false;
-        this.curve(cx, cy, r, r, a0, da);
-    }
-
-    roundRect(x: number, y: number, w: number, h: number, r: number) {
-        r = Math.min(Math.abs(r), Math.abs(w) / 2, Math.abs(h) / 2);
-        if (r < UI_PX) { super.rect(x, y, w, h); return; }
-        const Q = Math.PI / 2;
-        this.open = false;
-        this.curve(x + w - r, y + r, r, r, -Q, Q);
-        this.curve(x + w - r, y + h - r, r, r, 0, Q);
-        this.curve(x + r, y + h - r, r, r, Q, Q);
-        this.curve(x + r, y + r, r, r, Math.PI, Q);
-        super.close();
-    }
 }
 
 /** thêm Graphics vào node đã có cha: trong thế giới thì vào lớp pixel, ngoài thì dùng PxGraphics */
