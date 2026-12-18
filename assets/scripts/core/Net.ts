@@ -354,7 +354,11 @@ export class Net {
             const t = m.t || '';
             if (t === 'g' || t === 'invite' || t.indexOf('room') === 0) { if (Net.roomHook) Net.roomHook(m as { [k: string]: unknown }); return; }
             if (m.t === 'hello' || m.t === 'online') { Net.online = (m.t === 'hello' ? m.online : m.n) || 0; Net.emit('online'); }
-            if (m.t === 'hello') { Net.wsReady = true; if (Net.myStatus) Net.wsSend({ t: 'status', ...Net.myStatus }); }
+            if (m.t === 'hello') {
+                Net.wsReady = true;
+                if (Net.myStatus) Net.wsSend({ t: 'status', ...Net.myStatus });
+                if (Net.roomHook) Net.roomHook({ t: 'ws_ready' }); // nối lại giữa trận Đấu Đội thì xin vào lại phòng
+            }
             else if (m.t === 'chat_hist') { Net.chatLog = (m.items || []).slice(-50); Net.emit('chat'); }
             else if (m.t === 'chat') Net.addChat({ name: m.name || '', text: m.text || '', at: m.at || Date.now() });
             else if (m.t === 'chat_err') Net.addChat({ name: '', text: CHAT_ERRORS[m.code || ''] || 'Không gửi được tin', at: Date.now(), sys: true });
@@ -365,7 +369,7 @@ export class Net {
             if (Net.ws !== ws) return;
             Net.ws = null;
             Net.wsReady = false;
-            if (Net.roomHook) Net.roomHook({ t: 'room_left' }); // máy chủ đã bỏ ta khỏi phòng
+            if (Net.roomHook) Net.roomHook({ t: 'room_left', lost: true }); // máy chủ đã bỏ ta khỏi phòng
             // mất kết nối: thử lại, chờ lâu dần tới tối đa 60 giây
             setTimeout(() => { if (!Net.ws) Net.connectWs(); }, Net.wsRetry * 1000);
             Net.wsRetry = Math.min(60, Net.wsRetry * 2);

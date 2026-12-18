@@ -434,9 +434,16 @@ export class Game implements GameApi, CharHost {
         if (this.storyPrev) this.storyPrev.update(realDt);
         if (this.coop) this.coopTick(realDt);
         // Đấu Đội: tạm nghỉ chỉ mở bảng, trận vẫn chạy cho cả đội
-        if (this.state !== 'play' && !(this.coop && this.state === 'pause')) return;
-        if (this.resumeT > 0) { this.updateResume(realDt); return; }
-        if (this.coopHeld()) return;
+        if (this.state !== 'play' && !(this.coop && this.state === 'pause')) {
+            // Đấu Đội: một người mở bảng không làm trận của người khác đứng lại
+            if (this.coop && this.coop.host) this.coopWorld(realDt);
+            return;
+        }
+        if (this.resumeT > 0) {
+            this.updateResume(realDt);
+            if (this.coop && this.coop.host) this.coopWorld(realDt); // nhịp đứng hình sau khi đóng bảng chỉ của riêng máy này
+            return;
+        }
 
         this.time += dt;
         if (this.time >= this.cpNext && !this.dev) {
@@ -476,7 +483,8 @@ export class Game implements GameApi, CharHost {
         this.updateHud(dt);
         this.char.update(dt);
         this.drawBossBar();
-        this.ambient.setLowHp(this.hp / this.stats.maxHp, dt);
+        // Đấu Đội ngã chờ cứu: không bật viền đỏ máu thấp, viền 96 lớp đập liên tục rất nặng mà lại kéo dài
+        this.ambient.setLowHp(this.coopDowned ? 1 : this.hp / this.stats.maxHp, dt);
         this.ambient.updateMotes(dt, this.camX, this.camY, this.zoom);
         if (this.arc === 1 && this.state === 'play') this.updateKiep(dt);
         if (this.dying) this.updateDeath(realDt);

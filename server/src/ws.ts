@@ -87,7 +87,7 @@ function who(): { list: ({ name: string } & Status)[]; guests: number } {
     return { list: list.slice(0, WHO_MAX), guests };
 }
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 32768 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 });
 const conns = new Set<Conn>();
 
 export function broadcast(msg: object): void {

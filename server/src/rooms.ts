@@ -7,7 +7,7 @@ import { cleanChat } from './ws.ts';
 /**
  * Phòng Đấu Đội của Thí Luyện Tuần, tối đa 5 người đã đăng nhập.
  * Máy chủ chỉ giữ danh sách phòng và chuyển tin trong trận: máy chủ phòng chạy quái, máy khác chạy nhân vật của mình.
- * Client -> server: room_new {char}, room_join {code, char}, room_leave, room_set {char, ready}, room_invite {name},
+ * Client -> server: room_new {char}, room_join {code, char}, room_rejoin {code}, room_leave, room_set {char, ready}, room_invite {name},
  *   room_start, room_chat {text}, room_over {time, level, kills}, g {d, to?}.
  * Server -> client: room {code, host, started, members}, room_err {code}, invite {from, code}, room_go {week},
  *   room_chat {name, text}, g {f, d}, room_left.
@@ -123,6 +123,16 @@ export function handleRoom(c: RoomConn, m: Record<string, unknown>, conns: Itera
         else if (nr.started) out(c, { t: 'room_err', code: 'started' });
         else if (nr.members.length >= MAX_MEMBERS) out(c, { t: 'room_err', code: 'full' });
         else join(c, nr, charOf(m.char));
+    } else if (t === 'room_rejoin') {
+        // rớt mạng giữa trận: người trong đội lúc bắt đầu được vào lại phòng đang chơi
+        const code = typeof m.code === 'string' ? m.code : '';
+        const nr = rooms.get(code);
+        const was = nr && nr.started && !nr.over ? nr.team.find((o) => o.id === c.userId) : undefined;
+        if (!nr || !was || nr.members.length >= MAX_MEMBERS) { out(c, { t: 'room_err', code: 'gone' }); return true; }
+        if (nr.members.some((o) => o.id === c.userId)) return true;
+        nr.members.push({ c, id: was.id, name: was.name, char: was.char, ready: true });
+        roomOf.set(c, nr);
+        toAll(nr, state(nr));
     } else if (t === 'room_leave') leaveRoom(c);
     else if (!r) out(c, { t: 'room_err', code: 'none' });
     else if (t === 'room_set') {

@@ -3,7 +3,7 @@ import { Net } from './Net';
 export interface RoomMember { id: number; name: string; char: string; ready: boolean }
 /** một tin trong trận Đấu Đội; k là loại tin, xem game/GameCoop.ts */
 export interface GMsg { k: string; [f: string]: unknown }
-type RoomEvent = 'room' | 'err' | 'invite' | 'go' | 'chat' | 'left';
+type RoomEvent = 'room' | 'err' | 'invite' | 'go' | 'chat' | 'left' | 'lost';
 
 const ERRORS: { [code: string]: string } = {
     none: 'Không tìm thấy phòng',
@@ -13,6 +13,7 @@ const ERRORS: { [code: string]: string } = {
     notready: 'Còn người chưa sẵn sàng',
     login: 'Đăng nhập để đấu đội',
     dup: 'Tài khoản này đã ở trong phòng',
+    gone: 'Trận đội đã kết thúc',
 };
 
 /**
@@ -29,6 +30,8 @@ export class Room {
     static chatLog: { name: string; text: string }[] = [];
     /** tin trong trận chờ Game đọc ở khung hình kế */
     static inbox: { f: number; d: GMsg }[] = [];
+    /** rớt mạng giữa trận: mã phòng chờ vào lại khi nối lại */
+    static rejoin = '';
     private static ls: { ev: RoomEvent; fn: () => void }[] = [];
 
     static init() {
@@ -58,9 +61,19 @@ export class Room {
             Room.host = Number(m.host) || 0;
             Room.started = m.started === true;
             Room.members = Array.isArray(m.members) ? m.members as RoomMember[] : [];
+            Room.rejoin = '';
             Room.err = '';
             Room.emit('room');
+        } else if (t === 'ws_ready') {
+            if (Room.rejoin) Net.wsSend({ t: 'room_rejoin', code: Room.rejoin });
         } else if (t === 'room_err') {
+            if (Room.rejoin) {
+                // không vào lại được: chơi tiếp một mình
+                Room.rejoin = '';
+                Room.reset();
+                Room.emit('left');
+                return;
+            }
             Room.err = ERRORS[String(m.code)] || 'Không vào được phòng';
             Room.emit('err');
         } else if (t === 'invite') {
@@ -76,6 +89,12 @@ export class Room {
             Room.emit('chat');
         } else if (t === 'room_left') {
             if (!Room.code) return;
+            // máy chủ bỏ ta vì rớt mạng giữa trận: giữ mã để vào lại, trận vẫn chạy
+            if (m.lost === true && Room.started) {
+                Room.rejoin = Room.code;
+                Room.emit('lost');
+                return;
+            }
             Room.reset();
             Room.emit('left');
         }
@@ -96,6 +115,7 @@ export class Room {
     static create(char: string) { Room.send({ t: 'room_new', char }); }
     static join(code: string, char: string) { Room.send({ t: 'room_join', code, char }); }
     static leave() {
+        Room.rejoin = '';
         if (!Room.code) return;
         Net.wsSend({ t: 'room_leave' });
         Room.reset();

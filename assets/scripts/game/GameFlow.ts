@@ -139,14 +139,22 @@ export const FlowMethods = {
         tn.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
             if (!this.joyActive || e.getID() !== this.joyId) return;
             const p = e.getUILocation();
-            const max = 60, dead = 8;
-            const dx = p.x - this.joyOX, dy = p.y - this.joyOY;
-            const d = Math.sqrt(dx * dx + dy * dy);
-            // tâm đứng yên chỗ chạm đầu; kéo quá vòng thì nút dừng ở mép, ngón rung nhẹ không làm nhân vật nhích
+            // R: bán kính vòng vẽ; dead: ngón rung nhẹ không làm nhân vật nhích; full: kéo chừng này đã chạy hết tốc,
+            // không phải kéo tới mép mới nhanh
+            const R = 60, dead = 6, full = 24;
+            let dx = p.x - this.joyOX, dy = p.y - this.joyOY;
+            let d = Math.sqrt(dx * dx + dy * dy);
+            // kéo quá vòng: tâm trượt theo ngón, đổi hướng ngược lại chỉ cần lùi ngón một đoạn ngắn
+            if (d > R) {
+                this.joyOX = p.x - dx / d * R;
+                this.joyOY = p.y - dy / d * R;
+                dx = p.x - this.joyOX; dy = p.y - this.joyOY;
+                d = R;
+            }
             if (d < dead) { this.joyX = 0; this.joyY = 0; return; }
-            const k = Math.min(d, max) / d / max;
-            this.joyX = dx * k;
-            this.joyY = dy * k;
+            const mag = Math.min(1, (d - dead) / (full - dead));
+            this.joyX = dx / d * mag;
+            this.joyY = dy / d * mag;
         }, this);
         const end = (e: EventTouch) => {
             if (e.getID() !== this.joyId) return;
