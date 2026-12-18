@@ -2,7 +2,6 @@ import { Color, Graphics, Node, Sprite } from 'cc';
 import { hex, mkGfx, mkNode } from '../core/UI';
 import { Audio } from '../core/Audio';
 import { Sprites } from './Sprites';
-import { FX_PX } from './Pixel';
 import { inDeepWater } from './World';
 import type { Enemy, GameApi } from './Types';
 import { Skill, TAU, SMOKE, CIRCLE, RUNEBURST, NO_BANG, PHEP_BANG } from './SkillBase';
@@ -423,9 +422,9 @@ function drawBar(b: ThiBody, wob: number) {
     gr.node.setScale(b.face, 1 / wob, 1);
     gr.clear();
     gr.fillColor = BAR_BG;
-    gr.rect(-w / 2 - FX_PX, -FX_PX * 1.5, w + 2 * FX_PX, 3 * FX_PX); gr.fill();
+    gr.rect(-w / 2 - 1, -2, w + 2, 4); gr.fill();
     gr.fillColor = b.gold ? PAPER : THI_GREEN;
-    gr.rect(-w / 2, -FX_PX / 2, w * k, FX_PX); gr.fill();
+    gr.rect(-w / 2, -1, w * k, 2); gr.fill();
 }
 
 function thiDrop(g: GameApi, i: number) {

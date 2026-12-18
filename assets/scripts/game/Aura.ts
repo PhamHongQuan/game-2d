@@ -1,5 +1,5 @@
 import { Graphics, Color, Node, Sprite } from 'cc';
-import { TAU, mkNode, hex, addGfx } from '../core/UI';
+import { TAU, mkNode, hex } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import type { Realm, AuraStyle } from '../data/Realms';
 import { Sprites } from './Sprites';
@@ -66,9 +66,9 @@ export class Aura {
     constructor(parent: Node, realms: Realm[] = REALMS, style: AuraStyle = 'kiem') {
         this.style = style;
         this.node = mkNode('Aura', parent);
-        this.g = addGfx(this.node);
+        this.g = this.node.addComponent(Graphics);
         this.front = mkNode('AuraFront', parent);
-        this.fg = addGfx(this.front);
+        this.fg = this.front.addComponent(Graphics);
         this.groundNode = mkNode('AuraGround', this.node, 0, FOOT);
         this.groundNode.setScale(1, 0.42, 1);
         for (const r of realms) {

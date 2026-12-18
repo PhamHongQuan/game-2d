@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, UITransform } from 'cc';
-import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, labelWidth, mkVolumeRow, WHITE, PAL, BTN, FS, RAD, addGfx } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, setText, labelHeight, labelWidth, mkVolumeRow, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Save, tierOf, weekIndex, TIER_HP, ascendPct } from '../core/Save';
 import { CHARACTERS } from '../data/Characters';
 import type { Character } from '../data/Characters';
@@ -227,7 +227,7 @@ export class SelectScreen {
     private pip(parent: Node, w: number, h: number, text: string, col: Color): Node {
         const pw = Math.max(24, text.length * 9 + 12);
         const n = mkNode('Pip', parent, w / 2 - 6 - pw / 2, h / 2 - 18);
-        panel(addGfx(n), -pw / 2, -12, pw, 24, 12, col, rgba(10, 10, 18, 255), 2);
+        panel(n.addComponent(Graphics), -pw / 2, -12, pw, 24, 12, col, rgba(10, 10, 18, 255), 2);
         mkLabel(n, text, 16, WHITE, 0, 1, { bold: true, outline: true });
         return n;
     }
@@ -339,7 +339,7 @@ export class SelectScreen {
             const pal = unlocked
                 ? makePalette(ch.robe, ch.robe2, ch.hair, ch.accent, ch.weapon)
                 : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', ch.weapon);
-            Art.cultivator(addGfx(art), pal);
+            Art.cultivator(art.addComponent(Graphics), pal);
         }
         const tx = sx + sz / 2 + 12;
         mkLabel(ov, ch.name, FS.body, unlocked ? WHITE : PAL.textMute, tx, hy + 11, { anchorX: 0, bold: true });
@@ -600,7 +600,7 @@ export class SelectScreen {
     private buildCard(c: Character, x: number, y: number, cw: number, ch: number, onStart: (id: string) => void): Node {
         const unlocked = isCharacterUnlocked(c);
         const card = mkNode('Card_' + c.id, this.root, x, y, cw, ch);
-        const g = addGfx(card);
+        const g = card.addComponent(Graphics);
         const border = unlocked ? hex(c.robe2) : rgba(90, 90, 100);
         panel(g, -cw / 2, -ch / 2, cw, ch, 16, rgba(18, 22, 36, 235), border, 3);
         g.fillColor = rgba(255, 255, 255, 10);
@@ -633,7 +633,7 @@ export class SelectScreen {
             const pal = unlocked
                 ? makePalette(c.robe, c.robe2, c.hair, c.accent, c.weapon)
                 : makePalette('#3a3a44', '#2a2a33', '#1a1a20', '#4a4a55', c.weapon);
-            Art.cultivator(addGfx(art), pal);
+            Art.cultivator(art.addComponent(Graphics), pal);
         }
         // ô linh thú góc trên phải khung xem trước: tên con đang mang, bấm để mở Vạn Thú Các
         if (unlocked) {

@@ -1,6 +1,6 @@
 import { resources, ImageAsset, Texture2D, SpriteFrame, Rect, Size, Vec2, Sprite, Node, UITransform, Color, TTFFont } from 'cc';
 import { ATLAS_FRAMES } from '../data/AtlasData';
-import { mkNode, setUiFont, gfxLayer } from '../core/UI';
+import { mkNode, setUiFont } from '../core/UI';
 
 /**
  * Nạp atlas pixel art (assets/resources/sprites/atlas.png) và tạo SpriteFrame.
@@ -13,9 +13,6 @@ import { mkNode, setUiFont, gfxLayer } from '../core/UI';
  */
 const BOSS_SHEETS = ['boss_balrog', 'boss_red_dragon', 'boss_black_death', 'boss_high_lich', 'boss_mino_king', 'boss_king_cobra', 'boss_twin_head_dragon', 'boss_bone_dragon', 'boss_loi_hong', 'mon_tamma'];
 const SHEET_STEP = [0, 1, 2, 1];
-
-/** tên ảnh hiệu ứng, chiêu, đạn */
-const FX_ART = /^(skill_|proj_|fx_)/;
 
 /** lệch tối đa khi làm nét cỡ sprite (20%) */
 const SNAP_TOL = 0.2;
@@ -242,8 +239,6 @@ export class Sprites {
     static make(parent: Node, name: string, w: number, h: number, x = 0, y = 0): Sprite {
         [w, h] = Sprites.snapSize(name, w, h);
         const n = mkNode(name, parent, x, y, w, h);
-        // ảnh hiệu ứng gốc là tranh hi-res thu nhỏ: trong thế giới cho qua lớp pixel như hình vẽ code
-        if (FX_ART.test(name)) n.layer = gfxLayer(n);
         const sp = n.addComponent(Sprite);
         sp.sizeMode = Sprite.SizeMode.CUSTOM;
         sp.trim = false;

@@ -1,6 +1,5 @@
-import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3, view } from 'cc';
+import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3 } from 'cc';
 import { Audio } from './Audio';
-import { PxGraphics } from './PxGraphics';
 
 export const TAU = Math.PI * 2;
 
@@ -99,30 +98,14 @@ export function mkNode(name: string, parent: Node | null, x = 0, y = 0, w = 0, h
 }
 
 export function mkGfx(name: string, parent: Node, x = 0, y = 0): Graphics {
-    return addGfx(mkNode(name, parent, x, y));
-}
-
-/** gốc nhánh -> lớp cho Graphics bên trong, 0 là giữ UI_2D. game/Pixel.ts đăng ký để hiệu ứng ra nét pixel */
-export const GFX_BAND = new Map<Node, number>();
-
-export function gfxLayer(n: Node): number {
-    for (let p: Node | null = n; p; p = p.parent) {
-        const b = GFX_BAND.get(p);
-        if (b !== undefined) return b || UI_LAYER;
-    }
-    return UI_LAYER;
-}
-
-/** thêm Graphics vào node đã có cha: trong thế giới thì vào lớp pixel, ngoài thì dùng PxGraphics */
-export function addGfx(n: Node): Graphics {
-    n.layer = gfxLayer(n);
-    return n.layer === UI_LAYER ? n.addComponent(PxGraphics) : n.addComponent(Graphics);
+    const n = mkNode(name, parent, x, y);
+    return n.addComponent(Graphics);
 }
 
 /** lớp phủ toàn màn: nền tối, nuốt chạm để không lọt xuống dưới */
 export function mkOverlay(name: string, parent: Node, w: number, h: number, fill: Color = PAL.dim): Node {
     const ov = mkNode(name, parent, 0, 0, w, h);
-    const dim = addGfx(ov);
+    const dim = ov.addComponent(Graphics);
     dim.fillColor = fill;
     dim.rect(-w / 2, -h / 2, w, h);
     dim.fill();
@@ -143,8 +126,6 @@ interface LabelOpts {
 let UI_FONT: TTFFont | null = null;
 /** VT323 hiển thị nhỏ hơn font thường ở cùng cỡ chữ -> phóng to */
 const PIXEL_FONT_SCALE = 1.3;
-/** lệch cỡ chữ tối đa khi làm tròn theo lưới pixel font */
-const FONT_SNAP = 0.2;
 
 export function setUiFont(f: TTFFont | null) {
     UI_FONT = f;
@@ -180,12 +161,7 @@ export const RAD = { big: 14, small: 8 };
 
 /** cỡ chữ thực tế sau khi tính hệ số font */
 export function fontPx(size: number): number {
-    if (!UI_FONT) return size;
-    const px = Math.round(size * PIXEL_FONT_SCALE);
-    // VT323 vẽ trên lưới 1/25 em, chữ được vẽ ở độ phân giải màn hình: làm tròn cỡ để 1 pixel font
-    // bằng số nguyên pixel màn hình thì nét sắc. Chỉ làm nhỏ đi để chữ không tràn nút, nhỏ quá 20% thì giữ cỡ cũ
-    const k = view.getScaleX() / 25, n = Math.floor(px * k);
-    return n >= 1 && px - n / k <= px * FONT_SNAP ? n / k : px;
+    return UI_FONT ? Math.round(size * PIXEL_FONT_SCALE) : size;
 }
 
 export function applyFontSize(l: Label, size: number) {
@@ -223,7 +199,7 @@ export function mkLabel(parent: Node, text: string, size: number, color: Color, 
         if ('enableOutline' in la) {
             la.enableOutline = true;
             la.outlineColor = new Color(10, 10, 18, 255);
-            la.outlineWidth = Math.max(1, Math.round(2 * view.getScaleX())) / view.getScaleX(); // viền tròn pixel màn hình
+            la.outlineWidth = 2;
         }
     }
     return l;
@@ -264,7 +240,7 @@ export const dragGuard = { active: false };
 export function mkButton(parent: Node, text: string, x: number, y: number, w: number, h: number,
     bgHex: string, onClick: () => void, fontSize = 22, enabled = true): Node {
     const n = mkNode('Button', parent, x, y, w, h);
-    const g = addGfx(n);
+    const g = n.addComponent(Graphics);
     const base = hex(bgHex);
     const draw = (hover: boolean) => {
         g.clear();
@@ -302,9 +278,9 @@ export function mkClose(parent: Node, pw: number, ph: number, onClick: () => voi
 function mkSlider(parent: Node, x: number, y: number, w: number, value: number,
     onChange: (v: number) => void, opts: { fill?: string; track?: string; knob?: string } = {}): Node {
     const n = mkNode('Slider', parent, x, y, w, 34);
-    const g = addGfx(n);
+    const g = n.addComponent(Graphics);
     const knob = mkNode('Knob', n);
-    const kg = addGfx(knob);
+    const kg = knob.addComponent(Graphics);
     const ui = n.getComponent(UITransform)!;
     const pad = 12, inner = Math.max(1, w - pad * 2), trackH = 10;
     let val = Math.max(0, Math.min(1, value));

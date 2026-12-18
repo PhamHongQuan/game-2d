@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, UITransform } from 'cc';
-import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD, addGfx } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, applyFontSize, mkButton, hex, rgba, panel, setText, fmtTime, lighten, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { STAGES, stageOfLevel } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Save } from '../core/Save';
@@ -77,7 +77,7 @@ export const HudMethods = {
         const pauseBtn = P
             ? mkButton(this.hud, '', w / 2 - 58, -h / 2 + 40, 84, 40, BTN.back, () => this.togglePause(), 20)
             : mkButton(this.hud, '', w / 2 - 36, -h / 2 + 36, 50, 50, BTN.back, () => this.togglePause(), 20);
-        const pg = addGfx(mkNode('PauseIcon', pauseBtn));
+        const pg = mkNode('PauseIcon', pauseBtn).addComponent(Graphics);
         pg.fillColor = WHITE;
         const bw = P ? 8 : 6, bh = P ? 22 : 22, bx = P ? 5 : 3;
         pg.roundRect(-bx - bw, -bh / 2, bw, bh, 2); pg.fill();
@@ -318,7 +318,7 @@ export const HudMethods = {
             const s = c.s;
             if (!s) {
                 const e = mkNode('EmptySlot', this.skillBar, c.cx, c.cy, size, size);
-                const eg = addGfx(e);
+                const eg = e.addComponent(Graphics);
                 panel(eg, -size / 2, -size / 2, size, size, RAD.small, rgba(15, 20, 32, 120), rgba(255, 255, 255, 60), 1);
                 continue;
             }
@@ -328,7 +328,7 @@ export const HudMethods = {
             if (Sprites.has(icon)) {
                 Sprites.make(n, icon, size, size); // 24px gốc x2
             } else {
-                const g = addGfx(n);
+                const g = n.addComponent(Graphics);
                 panel(g, -size / 2, -size / 2, size, size, RAD.small, rgba(15, 20, 32, 220), col, 2);
                 if (this.portrait) skillGlyph(n, s.def.id, col, size * 0.36);
                 else mkLabel(n, s.def.short, 17, lighten(col, 0.4), 0, 5, { bold: true });
@@ -347,7 +347,7 @@ export const HudMethods = {
         for (const c of caps) mkLabel(this.skillBar, c.text, this.fs(13), hex(c.color), c.x, c.y, { anchorX: 0, bold: true, outline: true });
         // vạch ngăn giữa chủ động và bị động (màn hình ngang)
         if (divX > -999) {
-            const div = addGfx(mkNode('Divider', this.skillBar, divX, size / 2));
+            const div = mkNode('Divider', this.skillBar, divX, size / 2).addComponent(Graphics);
             div.strokeColor = rgba(255, 255, 255, 70);
             div.lineWidth = 2;
             div.moveTo(0, -size / 2 - 4); div.lineTo(0, size / 2 + 4); div.stroke();

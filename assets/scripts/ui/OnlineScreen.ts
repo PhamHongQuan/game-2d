@@ -1,5 +1,5 @@
 import { Node, Graphics, Label, EditBox, Color, UITransform, EventTouch, tween, Tween } from 'cc';
-import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD, addGfx } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
 import { Audio } from '../core/Audio';
 import type { Board, AccountInfo } from '../core/Net';
@@ -49,7 +49,7 @@ function styleScrollbar() {
 
 function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number, multi = false): EditBox {
     const holder = mkNode('Input', parent, x, y, w, h);
-    panel(addGfx(holder), -w / 2, -h / 2, w, h, RAD.small, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
+    panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, RAD.small, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
     const n = mkNode('EditBox', holder, 0, 0, w - 20, h);
     // EditBox chọn thẻ input hay textarea lúc node bật: cấu hình khi node còn tắt để ra ô một dòng
     n.active = false;

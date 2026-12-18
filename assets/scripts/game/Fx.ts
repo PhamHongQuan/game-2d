@@ -1,5 +1,5 @@
 import { Graphics, Color, Node, Sprite, UITransform, gfx } from 'cc';
-import { mkGfx, mkNode, gfxLayer } from '../core/UI';
+import { mkGfx, mkNode } from '../core/UI';
 import { Sprites } from './Sprites';
 
 /** tuỳ chọn cho hiệu ứng sprite pixel */
@@ -201,7 +201,6 @@ export class Fx {
             sp.node.getComponent(UITransform)!.setContentSize(size, size);
         }
         if (sp.node.parent !== layer) sp.node.setParent(layer);
-        sp.node.layer = gfxLayer(sp.node); // ảnh hiệu ứng cũng ra lưới pixel như hình vẽ code
         const c = o && o.tint;
         this.sprs.push({
             ground, sp, frames: fr, x, y, size, t: 0, life,

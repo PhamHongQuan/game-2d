@@ -1,6 +1,5 @@
 import { Node, Graphics, Color, Label, Sprite, tween, input, Input, KeyCode, game as ccGame, Game as CCGame } from 'cc';
-import { PixelView } from './Pixel';
-import { mkNode, mkGfx, hex, rgba, WHITE, PAL, addGfx } from '../core/UI';
+import { mkNode, mkGfx, hex, rgba, WHITE, PAL } from '../core/UI';
 import { Save, tierOf, weekIndex, weekSeed, ASCEND_BONUS } from '../core/Save';
 import { SpatialGrid } from '../core/SpatialGrid';
 import { REALMS, STAGES, LEVELS_PER_REALM, realmOfLevel, stageOfLevel, xpForLevel, realmPower, auraStyleOf } from '../data/Realms';
@@ -64,7 +63,6 @@ export class Game implements GameApi, CharHost {
     onExit: (a: ExitAction) => void;
 
     world: Node;
-    pixel: PixelView;
     groundG: Graphics;
     auraLayer: Node;
     pickupLayer: Node;
@@ -333,14 +331,13 @@ export class Game implements GameApi, CharHost {
         if (this.beast) Sprites.loadBeasts(['beast_' + this.beast.id]);
         this.playerNode = mkNode('Player', this.playerLayer);
         this.aura.front.parent = this.playerLayer; // mây kiếp, sét, nửa trước vòng lửa: thêm SAU nhân vật để đè lên
-        this.pixel = new PixelView(this.world, this.zoom, [this.underLayer, this.auraLayer, this.groundG.node], this.textLayer, []);
         this.avatar = Avatar.create(this.playerNode, char.id, char.weapon, char.realms);
         if (this.avatar) {
             this.playerBody = this.avatar.body;
             this.playerSprite = this.avatar.sprite;
         } else {
             this.playerBody = mkNode('Body', this.playerNode);
-            Art.cultivator(addGfx(this.playerBody), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
+            Art.cultivator(this.playerBody.addComponent(Graphics), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
         }
         const hg = mkGfx('Hurt', this.playerNode);
         hg.fillColor = rgba(255, 40, 40, 110);
@@ -1132,7 +1129,7 @@ export class Game implements GameApi, CharHost {
                 const sz = PROJ_SIZE[s.kind] || 40;
                 Sprites.make(node, 'proj_' + s.kind, sz, sz);
             } else {
-                Art.projectile(addGfx(node), s.kind);
+                Art.projectile(node.addComponent(Graphics), s.kind);
             }
         }
         node.active = true;
@@ -1211,7 +1208,7 @@ export class Game implements GameApi, CharHost {
                 const sz = PICKUP_SIZE[kind] || 40;
                 Sprites.make(node, 'item_' + kind, sz, sz);
             } else {
-                Art.pickup(addGfx(node), kind);
+                Art.pickup(node.addComponent(Graphics), kind);
             }
         }
         node.active = true;

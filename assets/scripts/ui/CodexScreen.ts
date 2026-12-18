@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, EventTouch, EventMouse, Mask } from 'cc';
-import { mkNode, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN, FS, RAD, addGfx } from '../core/UI';
+import { mkNode, mkGfx, statBar, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, fmtTime, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS, BOSS_SKILLS, BOSS_SKILL_NAME, realmBossIndex } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { REALMS } from '../data/Realms';
@@ -239,7 +239,7 @@ export class CodexScreen {
             const cx = pad + cw / 2 + (i % cols) * (cw + pad);
             const cy = -pad - ch / 2 - Math.floor(i / cols) * (ch + pad);
             const cell = mkNode('Cell', this.grid, cx, cy, cw, ch);
-            const g = addGfx(cell);
+            const g = cell.addComponent(Graphics);
             const col = hex(e.color);
             panel(g, -cw / 2, -ch / 2, cw, ch, 10, rgba(28, 34, 52, 245), new Color(col.r, col.g, col.b, 160), 2);
             if (P) {
@@ -265,7 +265,7 @@ export class CodexScreen {
         } else if (e.shape) {
             // hình vẽ bằng code: thu về vừa ô (thân chiếm khoảng ±1.8r)
             const n = mkNode('Shape', parent, x, y);
-            Art.enemy(addGfx(n), e.shape, hex(e.color), hex(e.c2 || e.color), size * 0.26);
+            Art.enemy(n.addComponent(Graphics), e.shape, hex(e.color), hex(e.c2 || e.color), size * 0.26);
         }
     }
 
