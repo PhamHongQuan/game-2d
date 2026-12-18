@@ -197,9 +197,9 @@ export class MateKit {
             if (ch.casting) ch.updateUlt(dt);
             if (!m.down) for (const s of this.skills) s.update(dt, this.host);
         });
-        // aura vẽ lại cả khối mỗi lần, đồng đội chỉ cần 30 lần một giây
+        // aura vẽ lại cả khối mỗi lần, đồng đội chỉ cần 20 lần một giây
         this.auraT += dt;
-        if (this.auraT < 1 / 30) return;
+        if (this.auraT < 1 / 20) return;
         const big = m.node.scale.x;
         this.aura.setPosition(m.x, m.y + 20 * (big - 1) + (ch.casting && m.avatar ? m.avatar.lift * big : 0));
         this.aura.setScale(big);

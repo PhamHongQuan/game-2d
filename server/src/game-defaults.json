@@ -57,12 +57,16 @@
    "v": 1.2
   },
   "coopHp": {
-   "name": "Đấu Đội: mỗi người thêm vào, máu quái tăng ngần này lần",
-   "v": 0.6
+   "name": "Đấu Đội: mỗi người còn đứng thêm vào, máu quái tăng ngần này lần",
+   "v": 0.8
   },
   "coopCount": {
-   "name": "Đấu Đội: mỗi người thêm vào, số quái mỗi đợt tăng ngần này lần",
-   "v": 0.35
+   "name": "Đấu Đội: mỗi người còn đứng thêm vào, số quái mỗi đợt tăng ngần này lần. Tăng máu rẻ hơn tăng số con về FPS",
+   "v": 0.2
+  },
+  "coopCap": {
+   "name": "Đấu Đội: tối đa quái thường cho mỗi người còn đứng",
+   "v": 150
   },
   "spawnRamp": {
    "name": "sau ngần này giây thì nhịp sinh quái đạt tối đa",

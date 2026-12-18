@@ -564,7 +564,7 @@ export class Game implements GameApi, CharHost {
         s.cdMult = Math.max(0.35, s.cdMult);
         const old = this.stats ? this.stats.maxHp : 0;
         this.stats = s;
-        if (old > 0 && s.maxHp > old) this.hp += s.maxHp - old;
+        if (old > 0 && s.maxHp > old && !this.coopDowned) this.hp += s.maxHp - old;
         this.hp = Math.min(this.hp, s.maxHp);
     }
 
@@ -911,7 +911,7 @@ export class Game implements GameApi, CharHost {
             this.avatar.lookFlash = 0.9;
         }
         this.recalcStats();
-        this.hp = this.stats.maxHp;
+        if (!this.coopDowned) this.hp = this.stats.maxHp;
         const R = this.realms[this.realm];
         const c = this.realmCols[this.realm];
         this.showBanner('ĐỘT PHÁ ' + R.name.toUpperCase(), R.desc, c);
@@ -961,18 +961,22 @@ export class Game implements GameApi, CharHost {
         e.node.active = false;
         this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
         this.kills++;
-        Audio.play('kill');
+        // Đấu Đội: quái chết ngoài màn hình máy này thì bỏ hiệu ứng, tiếng. Đồng đội hạ thì không khựng, không rung máy này
+        const show = !this.coop || this.visible(e), mine = !this.coop || !this.coop.remote;
+        if (show) Audio.play('kill');
         // hạ Lôi Hống Ma Tôn canh cửa Độ Kiếp -> mở Cửu Trọng Thiên Kiếp
         if (this.kiepPending && e.def.id === REALM_BOSSES[REALM_BOSSES.length - 1].id) {
             this.kiepPending = false;
             this.storyPending = 'dokiep';
         }
-        this.fx.burst(e.x, e.y, hex(e.def.c1), e.boss ? 40 : 7, e.boss ? 300 : 140, e.boss ? 5 : 3, 0.5);
-        if (e.boss || e.elite) {
-            this.fx.spr(ROCK, e.x, e.y, e.boss ? 256 : 128, e.boss ? 0.8 : 0.5);
-            this.fx.spr(CIRCLE, e.x, e.y, e.boss ? 192 : 96, 0.4, { s1: 2 });
-        } else {
-            this.fx.spr(SMOKE, e.x, e.y + 4, 64, 0.45, { vy: 25 });
+        if (show) {
+            this.fx.burst(e.x, e.y, hex(e.def.c1), e.boss ? 40 : 7, e.boss ? 300 : 140, e.boss ? 5 : 3, 0.5);
+            if (e.boss || e.elite) {
+                this.fx.spr(ROCK, e.x, e.y, e.boss ? 256 : 128, e.boss ? 0.8 : 0.5);
+                this.fx.spr(CIRCLE, e.x, e.y, e.boss ? 192 : 96, 0.4, { s1: 2 });
+            } else {
+                this.fx.spr(SMOKE, e.x, e.y + 4, 64, 0.45, { vy: 25 });
+            }
         }
 
         if (e.noLoot || this.arena) return; // trận Tâm Ma (đấu trường) không rơi vật phẩm
@@ -988,12 +992,10 @@ export class Game implements GameApi, CharHost {
             this.spawnPickup('heal', 0, e.x + 30, e.y);
             this.spawnPickup('magnet', 0, e.x - 30, e.y);
             this.showBanner('ĐÃ TRẢM YÊU VƯƠNG', '+40 vàng thưởng cuối trận', PAL.gold);
-            this.hitStop(0.18);
-            this.shake(12);
+            if (mine) { this.hitStop(0.18); this.shake(12); }
         } else if (e.elite) {
-            Audio.play('elitedie');
-            this.hitStop(0.09);
-            this.shake(6);
+            if (show) Audio.play('elitedie');
+            if (mine && show) { this.hitStop(0.09); this.shake(6); }
             for (let i = 0; i < 3; i++) this.spawnPickup('gold', coin, e.x + (Math.random() - 0.5) * 40, e.y + (Math.random() - 0.5) * 40);
             if (Math.random() < 0.3) this.spawnPickup('heal', 0, e.x + 20, e.y);
             if (Math.random() < 0.15) this.spawnPickup('magnet', 0, e.x - 20, e.y);
@@ -1093,6 +1095,7 @@ export class Game implements GameApi, CharHost {
     }
 
     heal(v: number, silent = false) {
+        if (this.coopDowned) return;
         this.hp = Math.min(this.stats.maxHp, this.hp + v);
         if (!silent) this.floatText(this.px, this.py + 30, '+' + Math.round(v), PAL.jade, 16);
     }
@@ -1277,7 +1280,7 @@ export class Game implements GameApi, CharHost {
                 this.pickupPool[p.kind].push(p.node);
                 continue;
             }
-            if (!p.magnet && d2 < r2) p.magnet = true;
+            if (!p.magnet && d2 < r2 && !this.coopDowned) p.magnet = true; // đang ngã không hút vật phẩm, để đồng đội nhặt
             if (p.magnet) {
                 p.spd += 1100 * dt;
                 const d = Math.sqrt(d2) || 1;

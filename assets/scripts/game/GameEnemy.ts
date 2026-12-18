@@ -120,7 +120,7 @@ export const EnemyMethods = {
     },
 
     spawnEnemy(this: Game, def: EnemyDef, elite: boolean, boss: boolean, x?: number, y?: number): Enemy | null {
-        if (!boss && !elite && this.enemies.length >= MAX_ENEMIES) return null;
+        if (!boss && !elite && this.enemies.length >= (this.coop ? this.coopCap() : MAX_ENEMIES)) return null;
         if (this.coop && !this.coop.host && !this.coop.netSpawn) return null; // Đấu Đội: chỉ máy chủ phòng sinh quái
         const pool = this.enemyPool[def.id] || (this.enemyPool[def.id] = []);
         const parts = pool.pop() || this.makeEnemyParts(def);

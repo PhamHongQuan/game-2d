@@ -196,10 +196,12 @@ const DECOR_BAMBOO = ['decor_bamboo', 'decor_bamboo', 'decor_bamboo', 'decor_bus
 const DECOR_GREEN = ['decor_tree2', 'decor_tree2', 'decor_tree2', 'decor_stump', 'decor_bush1', 'decor_bush2', 'decor_column'];
 const DECOR_CHERRY = ['decor_tree1', 'decor_tree1', 'decor_plant', 'decor_flower', 'decor_lotus'];
 const DECOR_AUTUMN = ['decor_autumn', 'decor_autumn', 'decor_tree2', 'decor_bush2', 'decor_stump'];
+// decor_brock, decor_brock_s, decor_grock, decor_pebble_b, decor_pebble_g trong atlas chỉ là nửa tảng đá, bị cắt thẳng một cạnh:
+// tạm dùng đá còn nguyên tới khi có hình mới
 const DECOR_DESERT = ['decor_palm', 'decor_palm', 'decor_tumble', 'decor_drybush', 'decor_drybig', 'decor_bone1', 'decor_bone2',
-    'decor_bone3', 'decor_brock', 'decor_brock_s', 'decor_pebble_b', 'decor_drybush'];
-const DECOR_ROCKY = ['decor_grock', 'decor_grock', 'decor_grock_m', 'decor_grock_s', 'decor_pines', 'decor_pine', 'decor_dead',
-    'decor_pebble_g', 'decor_column', 'decor_pebble_g'];
+    'decor_bone3', 'decor_grock_m', 'decor_grock_s', 'decor_bone2', 'decor_drybush'];
+const DECOR_ROCKY = ['decor_grock_m', 'decor_grock_m', 'decor_grock_m', 'decor_grock_s', 'decor_pines', 'decor_pine', 'decor_dead',
+    'decor_grock_s', 'decor_column', 'decor_grock_s'];
 const DECOR_SNOW = ['decor_snowpine', 'decor_snowpine', 'decor_snowpine2', 'decor_snowtree', 'decor_snowrock', 'decor_grock_s'];
 
 const LANDMARK_CELL = 1100;

@@ -64,7 +64,7 @@ export const CardMethods = {
         // Tụ Linh Đan: 10 sinh lực gốc được nhân theo cảnh giới và bị động, nên hiện đúng lượng máu tăng thêm
         const hpAdd = Math.max(1, Math.round(10 * this.stats.maxHp / (this.char.base.maxHp + this.bonusHp)));
         const items: Choice[] = [
-            { key: 'item:0', title: 'Hồi Nguyên Đan', tag: 'Đan dược', desc: 'Hồi 40% sinh lực.', color: '#ff7a5a', kind: 'item', icon: 'icon_item_heal', apply: () => { this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.4); } },
+            { key: 'item:0', title: 'Hồi Nguyên Đan', tag: 'Đan dược', desc: 'Hồi 40% sinh lực.', color: '#ff7a5a', kind: 'item', icon: 'icon_item_heal', apply: () => { this.heal(this.stats.maxHp * 0.4, true); } },
             { key: 'item:1', title: 'Túi Linh Thạch', tag: 'Tài nguyên', desc: '+15 vàng.', color: '#ffd34d', kind: 'item', icon: 'icon_item_gold', apply: () => { this.goldRun += 15; } },
             { key: 'item:2', title: 'Tụ Linh Đan', tag: 'Đan dược', desc: '+' + hpAdd + ' sinh lực tối đa đến hết ván.', color: '#6fe39a', kind: 'item', icon: 'icon_item_hp', apply: () => { this.bonusHp += 10; this.recalcStats(); } },
         ];

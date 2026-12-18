@@ -16,7 +16,7 @@ import { beastView } from './BeastView';
 import type { BeastView } from './BeastView';
 import { BEASTS } from '../data/Beasts';
 import type { Enemy, ProjectileSpec } from './Types';
-import { PLAYER_R, PLAYER_FOOT, WALK_FPS, ELITE_TINT, NORMAL_TINT, SMOKE } from './GameShared';
+import { PLAYER_R, PLAYER_FOOT, WALK_FPS, ELITE_TINT, NORMAL_TINT, SMOKE, MAX_ENEMIES } from './GameShared';
 import type { Pickup } from './GameShared';
 import { mkInput } from '../ui/OnlineScreen';
 import type { Game } from './Game';
@@ -95,6 +95,9 @@ declare module './Game' {
         coopTarget(e: Enemy): void;
         coopCenter(): void;
         coopCountMul(): number;
+        coopAlive(): number;
+        coopCap(): number;
+        coopTrim(): void;
         coopHpMul(): number;
         coopMirror(dt: number): void;
         coopVanish(e: Enemy): void;
@@ -113,6 +116,7 @@ declare module './Game' {
         coopMatePet(m: Mate, near: boolean, dt: number): void;
         coopNear(x: number, y: number, pad: number): boolean;
         coopGhostKill(e: Enemy): void;
+        coopLose(): void;
         coopOver(kind: string): void;
         coopChat(): void;
         coopToggleChat(): void;
@@ -272,7 +276,12 @@ export const CoopMethods = {
     coopTick(this: Game, dt: number): void {
         const c = this.coop!;
         const inbox = Room.inbox.splice(0, Room.inbox.length);
-        for (const it of inbox) this.coopRead(it.f, it.d);
+        // hết ván: bỏ tin còn tới, không để tin máy chủ phòng cộng cấp, đột phá trên bảng kết quả
+        if (this.state === 'over') return;
+        // coopLose có thể kết thúc ván giữa vòng: dừng đọc ngay
+        for (const it of inbox) { if ((this.state as string) === 'over') return; this.coopRead(it.f, it.d); }
+        // đang ngã: đột phá, thẻ hồi máu, tăng sinh lực tối đa đều không làm sống lại, chỉ đồng đội cứu được
+        if (c.down) this.hp = 0;
         if (this.char.casting && !c.casting) c.ultN++;
         c.casting = this.char.casting;
         c.sendT -= dt;
@@ -294,14 +303,23 @@ export const CoopMethods = {
         c.cullT -= dt;
         if (c.cullT <= 0) { c.cullT = CULL_EVERY; this.coopCull(); }
         if (c.chatT > 0) { c.chatT -= dt; if (c.chatT <= 0) setText(c.chatL, ''); }
-        // cả đội cùng ngã: hết ván
-        if (c.down && this.state === 'play' && c.mates.every((m) => m.down)) this.finish('dead');
+        // cả đội cùng ngã: hết ván, kể cả lúc đang mở bảng chọn thẻ
+        if (c.down && c.mates.every((m) => m.down)) this.coopLose();
     },
 
     coopRead(this: Game, f: number, d: GMsg): void {
         const c = this.coop!;
         if (d.k === 'w') { if (!c.host && f === Room.host) this.coopSnapshot(d); return; }
         if (d.k === 'p') this.coopFromMate(f, d);
+        // người ngã cuối cùng báo hết ván: máy đó dừng ngay nên không kịp gửi tin ngã thường
+        else if (d.k === 'end' && c.down) this.coopLose();
+    },
+
+    coopLose(this: Game): void {
+        if (this.state === 'over') return;
+        if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
+        this.resumeT = 0;
+        this.finish('dead');
     },
 
     coopFromMate(this: Game, f: number, d: GMsg): void {
@@ -540,12 +558,49 @@ export const CoopMethods = {
         c.tx = p.x; c.ty = p.y;
     },
 
+    /** số người còn đứng, người ngã không đánh được nên không tính vào số quái và máu quái */
+    coopAlive(this: Game): number {
+        const c = this.coop;
+        if (!c) return 1;
+        let n = c.down ? 0 : 1;
+        for (const m of c.mates) if (!m.down) n++;
+        return Math.max(1, n);
+    },
+
     coopCountMul(this: Game): number {
-        return this.coop ? 1 + BALANCE.coopCount * this.coop.mates.length : 1;
+        return this.coop ? 1 + BALANCE.coopCount * (this.coopAlive() - 1) : 1;
+    },
+
+    coopCap(this: Game): number {
+        return Math.min(MAX_ENEMIES, BALANCE.coopCap * this.coopAlive());
+    },
+
+    /**
+     * Có người ngã thì quái của người đó kéo hết về người còn đứng, dồn kín màn hình làm tụt khung hình.
+     * Máy chủ phòng bỏ bớt quái thường ở xa mọi người còn đứng cho về trần
+     */
+    coopTrim(this: Game): void {
+        const c = this.coop!;
+        let over = this.enemies.length - this.coopCap();
+        if (over <= 0) return;
+        const pts: { x: number; y: number }[] = c.down ? [] : [{ x: this.px, y: this.py }];
+        for (const m of c.mates) if (!m.down && m.seen) pts.push(m);
+        const keep = this.spawnDist() * 1.2, keep2 = keep * keep;
+        for (const e of this.enemies) {
+            if (over <= 0) break;
+            if (!e.alive || e.boss || e.elite) continue;
+            let near = false;
+            for (const p of pts) if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < keep2) { near = true; break; }
+            if (near) continue;
+            e.alive = false;
+            e.node.active = false;
+            this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
+            over--;
+        }
     },
 
     coopHpMul(this: Game): number {
-        return this.coop ? 1 + BALANCE.coopHp * this.coop.mates.length : 1;
+        return this.coop ? 1 + BALANCE.coopHp * (this.coopAlive() - 1) : 1;
     },
 
     /** máy không giữ quái: quái trượt về vị trí máy chủ phòng gửi, cắn người của máy này khi chạm */
@@ -690,6 +745,7 @@ export const CoopMethods = {
             const on = Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh;
             if (e.node.active !== on) e.node.active = on;
         }
+        if (c.host) this.coopTrim();
         const far = this.spawnDist() * 2.5, far2 = far * far;
         for (const p of this.pickups) {
             if (!p.alive) continue;
@@ -778,7 +834,8 @@ export const CoopMethods = {
             m.arrow.node.angle = Math.atan2(sy, sx) * 180 / Math.PI;
             if (m.markAv) m.markAv.update(dt, this.time, false, 0, 0);
             const dist = Math.round(Math.hypot(m.x - this.px, m.y - this.py) / PX_PER_M);
-            setText(m.markL, m.name + ' · ' + dist + 'm');
+            // xa thì làm tròn 5m: chữ đổi ít, đỡ dựng lại ảnh chữ liên tục khi đang chạy
+            setText(m.markL, m.name + ' · ' + (dist > 30 ? Math.round(dist / 5) * 5 : dist) + 'm');
             if (m.markDown !== m.down) { m.markDown = m.down; m.markL.color = m.down ? PAL.soft : WHITE; }
         }
     },
@@ -824,6 +881,7 @@ export const CoopMethods = {
     /** máy chủ phòng báo hết ván để máy chủ ghi Thiên Bảng đội */
     coopOver(this: Game, kind: string): void {
         const c = this.coop!;
+        if (kind === 'dead') Room.g({ k: 'end' });
         if (c.host && kind === 'dead') Room.over(Math.round(this.time * 10) / 10, this.level, this.kills);
         if (c.chatPanel) { c.chatPanel.destroy(); c.chatPanel = null; }
         c.chatBtn.active = false;
