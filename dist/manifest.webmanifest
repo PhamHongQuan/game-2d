@@ -1,0 +1,15 @@
+{
+  "name": "Tu Tiên: Vạn Yêu Sinh Tồn",
+  "short_name": "Tu Tiên",
+  "description": "Game sinh tồn tu tiên chơi ngay trên trình duyệt.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b0f1c",
+  "theme_color": "#0b0f1c",
+  "lang": "vi",
+  "icons": [
+    { "src": "/app-icon.png", "sizes": "160x160", "type": "image/png", "purpose": "any" }
+  ]
+}
