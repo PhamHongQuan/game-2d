@@ -175,8 +175,15 @@ export class SelectScreen {
         const bx = -w / 2 + pad + r;
         this.badge(b, bx, 0, r, iconPic('icon_week'));
         const left = bx + r + (P ? 12 : 18), tw = w / 2 - pad - left - (P ? 20 : 30);
-        mkLabel(b, 'THÍ LUYỆN TUẦN', P ? 20 : 30, PAL.cream, left, P ? 4 : 6, { anchorX: 0, anchorY: 0, bold: true, outline: true, width: tw });
-        const sub = mkLabel(b, '', FS.body, PAL.gold, left, -2, { anchorX: 0, anchorY: 1, width: tw });
+        const title = mkLabel(b, 'THÍ LUYỆN TUẦN', P ? 20 : 30, PAL.cream, left, P ? 0 : 6, { anchorX: 0, anchorY: 0, bold: true, outline: true, width: tw });
+        const sub = mkLabel(b, '', FS.body, PAL.gold, left, P ? -4 : -2, { anchorX: 0, anchorY: 1, width: tw });
+        if (P) {
+            // màn dọc hẹp: chữ xuống dòng sẽ tràn khỏi ô, giữ mỗi dòng một hàng và tự thu nhỏ cho vừa
+            for (const [l, lh] of [[title, 26], [sub, 22]] as [Label, number][]) {
+                l.overflow = Label.Overflow.SHRINK;
+                l.node.getComponent(UITransform)!.setContentSize(tw, lh);
+            }
+        }
         const upd = () => { if (sub.isValid) setText(sub, !Net.user ? 'Đăng nhập để chơi' : best ? 'Kỷ lục ' + best : 'Chưa có kỷ lục'); };
         upd();
         this.netOff.push(Net.on('auth', upd));
