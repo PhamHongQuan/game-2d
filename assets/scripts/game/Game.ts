@@ -955,7 +955,7 @@ export class Game implements GameApi, CharHost {
     killEnemy(e: Enemy) {
         this.dexKills[e.def.id] = (this.dexKills[e.def.id] || 0) + 1;
         if (!this.coop || !this.coop.remote) this.char.onEnemyKilled(e); // quái đồng đội hạ không nạp Tuyệt Kỹ cho máy chủ phòng
-        if (this.coop) this.coopKilled(e);
+        if (this.coop) { this.coopKilled(e); this.coopGhostKill(e); }
         if (e.boss && e.def.bossKind === 'heart') { this.kills++; this.startDeath(e); return; }
         e.alive = false;
         e.node.active = false;

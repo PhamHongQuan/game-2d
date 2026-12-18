@@ -398,6 +398,8 @@ export abstract class Character {
     // ---- Luyện Công Trường: diễn Tuyệt Kỹ thật trên sân tập ----
     /** đặt tầng ảnh hưởng tới Tuyệt Kỹ, 0..5 */
     setPreviewTier(t: number): void { this.tier = t; }
+    /** Đấu Đội: gửi tầng cho đồng đội vẽ đúng hình */
+    get tierNow(): number { return this.tier; }
     /** thi triển ngay, không cần thanh nộ đầy */
     previewCast(): void {
         this.ult = 1;

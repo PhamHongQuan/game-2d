@@ -5,9 +5,8 @@ import type { GMsg } from '../core/Room';
 import { ENEMIES, REALM_BOSSES, FINAL_BOSS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
 import { BALANCE } from '../data/Balance';
-import { getCharacter, createCharacter } from '../data/Characters';
-import type { Character } from './characters/Character';
-import { MateHost } from './CoopHost';
+import { getCharacter } from '../data/Characters';
+import { MateKit } from './CoopHost';
 import { realmOfLevel, xpForLevel } from '../data/Realms';
 import { Audio } from '../core/Audio';
 import { Avatar } from './Avatar';
@@ -50,8 +49,8 @@ export interface Mate {
     x: number; y: number; tx: number; ty: number; seen: boolean;
     hp: number; mhp: number; dir: number; moving: boolean; down: boolean; rv: number; realm: number;
     walkT: number; face: number;
-    /** Tuyệt Kỹ của đồng đội diễn lại trên máy này; ultN đếm số lần đã thi triển */
-    ch: Character | null; host: MateHost | null; ultN: number;
+    /** aura, nhân vật, chiêu thật của đồng đội diễn lại trên máy này; ultN đếm số lần đã thi triển Tuyệt Kỹ */
+    kit: MateKit | null; ultN: number;
     barK: number; markDown: boolean; // đã vẽ thanh máu / màu tên ở giá trị này, khỏi vẽ lại mỗi khung hình
     /** linh thú của đồng đội: chỉ bay theo cho đẹp, đòn cắn tính ở máy người đó */
     beast: string; pet: BeastView | null; petNode: Node; petX: number; petY: number; petFace: number; petT: number;
@@ -71,6 +70,8 @@ export interface CoopState {
     pickId: number; netPick: number; netSpawn: boolean; replay: boolean; remote: boolean;
     tx: number; ty: number; tself: boolean;
     ringKey: string; cullT: number; infoDown: boolean; casting: boolean; ultN: number;
+    /** chiêu, tầng gửi lần trước, gửi lại khi đổi hoặc mỗi 2 giây cho người mới vào */
+    skKey: string; skT: number;
     ringG: Graphics; infoL: Label; chatL: Label; chatT: number; chatPanel: Node | null; chatBtn: Node;
     offs: (() => void)[];
 }
@@ -111,7 +112,7 @@ declare module './Game' {
         coopCull(): void;
         coopMatePet(m: Mate, near: boolean, dt: number): void;
         coopNear(x: number, y: number, pad: number): boolean;
-        coopMateUlt(m: Mate): void;
+        coopGhostKill(e: Enemy): void;
         coopOver(kind: string): void;
         coopChat(): void;
         coopToggleChat(): void;
@@ -121,6 +122,7 @@ declare module './Game' {
 function n(v: unknown): number { return typeof v === 'number' && isFinite(v) ? v : 0; }
 function arr(v: unknown): (number | string)[] { return Array.isArray(v) ? v as (number | string)[] : []; }
 function r1(v: number): number { return Math.round(v * 10) / 10; }
+function r2(v: number): number { return Math.round(v * 100) / 100; }
 function nidOf(e: Enemy): number { return e.nid !== undefined ? e.nid : e.id; }
 
 /** Game: Đấu Đội. Gắn vào Game.prototype trong Game.ts */
@@ -140,7 +142,7 @@ export const CoopMethods = {
             dmg: new Map(), claims: [], xp: 0, shots: [], hshots: [], pu: [], pk: [], grants: [],
             pickId: 1, netPick: 0, netSpawn: false, replay: false, remote: false,
             tx: 0, ty: 0, tself: true,
-            ringKey: '', cullT: 0, infoDown: false, casting: false, ultN: 0,
+            ringKey: '', cullT: 0, infoDown: false, casting: false, ultN: 0, skKey: '', skT: 0,
             ringG, infoL, chatL, chatT: 0, chatPanel: null, chatBtn,
             offs: [],
         };
@@ -187,20 +189,21 @@ export const CoopMethods = {
         const markAv = Avatar.create(face, ch.id, ch.weapon, ch.realms);
         const markL = mkLabel(mark, name, FS.note, WHITE, 0, -42, { bold: true, outline: true });
         mark.active = false;
-        return {
+        const m: Mate = {
             id, name, char, x: this.px, y: this.py, tx: this.px, ty: this.py, seen: false,
-            hp: 1, mhp: 1, dir: 0, moving: false, down: false, rv: 0, realm: 0, walkT: 0, face: 1, barK: -1, markDown: false, ch: null, host: null, ultN: -1,
+            hp: 1, mhp: 1, dir: 0, moving: false, down: false, rv: 0, realm: 0, walkT: 0, face: 1, barK: -1, markDown: false, kit: null, ultN: -1,
             beast: '', pet: null, petNode, petX: this.px, petY: this.py, petFace: 1, petT: 0,
             node, avatar, bar, mark, arrow, markL, markAv,
         };
+        m.kit = new MateKit(this, m, char, null);
+        return m;
     },
 
     coopDropMate(this: Game, m: Mate): void {
         const c = this.coop!;
         const i = c.mates.indexOf(m);
         if (i >= 0) c.mates.splice(i, 1);
-        if (m.ch) m.ch.stopUlt(); // dọn node Tuyệt Kỹ trước khi xoá nhân vật
-        if (m.host && m.host.hud.isValid) m.host.hud.destroy();
+        if (m.kit) m.kit.destroy(); // dọn aura, node chiêu, Tuyệt Kỹ trước khi xoá nhân vật
         if (m.node.isValid) m.node.destroy();
         if (m.petNode.isValid) m.petNode.destroy();
         if (m.mark.isValid) m.mark.destroy();
@@ -319,19 +322,34 @@ export const CoopMethods = {
             m.petNode.destroyAllChildren();
             m.pet = null;
             if (bt) Sprites.loadBeasts(['beast_' + bt]);
+            if (m.kit) m.kit.host.beast = BEASTS.find((b) => b.id === bt) || null;
         }
+        if (m.kit && typeof d.sk === 'string') m.kit.sync(n(d.tr), d.sk, arr(d.ss).map((v) => +v || 0));
         // số lần thi triển tăng: diễn Tuyệt Kỹ của đồng đội. Tin đầu tiên chỉ ghi nhận, không diễn lại chiêu cũ
         const u = n(d.u);
         if (m.ultN < 0) m.ultN = u;
-        else if (u > m.ultN) { m.ultN = u; if (m.seen && this.coopNear(m.x, m.y, 200)) this.coopMateUlt(m); }
+        else if (u > m.ultN) { m.ultN = u; if (m.kit && m.seen && this.coopNear(m.x, m.y, 200)) m.kit.ult(); }
         const realm = n(d.r);
-        if (realm !== m.realm) { m.realm = realm; if (m.avatar) m.avatar.setRealm(realm); }
+        if (realm !== m.realm) {
+            // đột phá: chớp sáng và vòng sóng tại chỗ đồng đội, như của mình nhưng không rung màn hình
+            if (realm > m.realm && m.seen && this.coopNear(m.x, m.y, 200)) {
+                const col = this.realmCols[realm] || WHITE;
+                if (m.avatar) m.avatar.lookFlash = 0.9;
+                this.fx.ring(m.x, m.y, 16, 240 + realm * 24, col, 0.7, 10);
+                this.fx.ring(m.x, m.y, 10, 170 + realm * 18, WHITE, 0.55, 5);
+                this.fx.burst(m.x, m.y, col, 40, 380, 4, 1.0);
+            }
+            m.realm = realm;
+            if (m.avatar) m.avatar.setRealm(realm);
+        }
         // đạn của đồng đội: chỉ để nhìn, không gây sát thương. Đồng đội ở xa thì bỏ, khỏi vẽ đạn ngoài màn hình
         const s = this.coopNear(m.tx, m.ty, 400) ? arr(d.s) : [];
         c.replay = true;
         for (let i = 0; i + 5 < s.length; i += 6) {
             this.spawnProjectile({ kind: String(s[i]), x: +s[i + 1], y: +s[i + 2], angle: +s[i + 3], speed: +s[i + 4], life: +s[i + 5], dmg: 0, pierce: 0, radius: 1, child: true });
             this.projectiles[this.projectiles.length - 1].ghost = true;
+            // đòn kiếm thường: vung tay như nhân vật của mình
+            if (s[i] === 'sword' && m.avatar && !m.avatar.acting && !(m.kit && m.kit.ch.casting)) m.avatar.act('atk', 0.14);
         }
         c.replay = false;
         if (!c.host) return;
@@ -450,6 +468,16 @@ export const CoopMethods = {
             d: this.playerDir, m: this.moving && !c.down ? 1 : 0, dn: c.down ? 1 : 0, rv: r1(c.reviveT / REVIVE_TIME), r: this.realm,
             bt: this.beast ? this.beast.id : '', u: c.ultN,
         };
+        const sk = this.char.tierNow + '|' + this.actives.map((a) => a.def.id + ':' + a.level).join(',');
+        c.skT -= SEND_EVERY;
+        if (sk !== c.skKey || c.skT <= 0) {
+            const st = this.stats;
+            c.skKey = sk;
+            c.skT = 2;
+            p.tr = this.char.tierNow;
+            p.sk = sk.slice(sk.indexOf('|') + 1);
+            p.ss = [r2(st.areaMult), r2(st.cdMult), st.projBonus, r2(st.dmgMult), st.bellCut || 0, r2(st.thiGuard || 0)];
+        }
         if (c.shots.length) { p.s = c.shots; c.shots = []; }
         if (!c.host) {
             if (c.dmg.size) {
@@ -555,6 +583,7 @@ export const CoopMethods = {
         e.node.active = false;
         this.enemyPool[e.def.id].push({ node: e.node, body: e.body, flash: e.flash, ring: e.ring, bar: e.bar, sprite: e.sprite });
         if (this.visible(e)) this.fx.spr(SMOKE, e.x, e.y + 4, 64, 0.45, { vy: 25 });
+        this.coopGhostKill(e);
         if (e.boss) {
             Audio.play('bossdie');
             if (!this.tribulation && !this.enemies.some((o) => o.alive && o.boss)) Audio.playMusic('battle');
@@ -601,7 +630,8 @@ export const CoopMethods = {
 
     coopShot(this: Game, s: ProjectileSpec): void {
         const c = this.coop!;
-        if (c.replay) return;
+        // chiêu và Tuyệt Kỹ đã chạy thật trên máy đồng đội, chỉ gửi đòn thường, linh thú, đạn địch
+        if (c.replay || (!s.hostile && this.dmgSrc && this.dmgSrc !== 'beast')) return;
         const ang = Math.round(s.angle * 100) / 100;
         if (s.hostile) {
             if (c.host && c.hshots.length < 8 * 60) c.hshots.push(s.kind, Math.round(s.x), Math.round(s.y), ang, Math.round(s.speed), Math.round(s.dmg), r1(s.life), s.radius);
@@ -721,7 +751,7 @@ export const CoopMethods = {
             const near = m.seen && this.coopNear(m.x, m.y, 200);
             if (m.node.active !== near) m.node.active = near;
             this.coopMatePet(m, near, dt);
-            if (m.ch && m.ch.casting) m.ch.updateUlt(dt);
+            if (m.kit) m.kit.update(dt, near);
             if (m.moving) m.walkT += dt;
             if (near && m.avatar) m.avatar.update(dt, this.time, m.moving, m.dir, m.moving ? Math.floor(m.walkT * WALK_FPS) % 4 : 0);
             const bk = Math.round(Math.max(0, Math.min(1, m.hp / m.mhp)) * 40);
@@ -753,16 +783,11 @@ export const CoopMethods = {
         }
     },
 
-    coopMateUlt(this: Game, m: Mate): void {
-        if (!m.ch) {
-            const ch = createCharacter(m.char);
-            if (!ch.hasUlt) return;
-            m.host = new MateHost(this, m, ch.base, BEASTS.find((b) => b.id === m.beast) || null);
-            ch.attach(m.host);
-            m.ch = ch;
+    /** quái chết gần đồng đội: báo cho nhân vật đồng đội trên máy này, vd. Thi Tu dựng xác */
+    coopGhostKill(this: Game, e: Enemy): void {
+        for (const m of this.coop!.mates) {
+            if (m.kit && !m.down && Math.abs(e.x - m.x) < 500 && Math.abs(e.y - m.y) < 500 && this.coopNear(m.x, m.y, 200)) m.kit.kill(e);
         }
-        if (m.ch.casting) m.ch.stopUlt();
-        m.ch.previewCast();
     },
 
     /** linh thú đồng đội bay sau lưng chủ, giống updatePet nhưng không lao cắn */

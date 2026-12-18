@@ -203,7 +203,8 @@ export const THI = {
 };
 
 export const thiBodies: ThiBody[] = [];
-const corpses: Corpse[] = [];
+/** export cho Đấu Đội: chiêu đồng đội diễn trên máy này dùng kho xác riêng */
+export const corpses: Corpse[] = [];
 
 const DECAY = 0.02;
 const BITE_CD = 1.2;
