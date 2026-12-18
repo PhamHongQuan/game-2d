@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Sprite } from 'cc';
-import { mkNode, hex, rgba } from '../core/UI';
+import { mkNode, hex, rgba, addGfx } from '../core/UI';
 import { Art } from './Art';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
@@ -103,12 +103,12 @@ export class HoThe extends Skill {
         const n = Math.min(9, 1 + lv + g.stats.projBonus);
         if (!this.gfx) {
             const gn = mkNode('HoTheTrail', g.underLayer);
-            this.gfx = gn.addComponent(Graphics);
+            this.gfx = addGfx(gn);
         }
         while (this.nodes.length < n) {
             const node = mkNode('OrbitSword', g.projLayer);
             if (Sprites.has('proj_sword')) Sprites.make(node, 'proj_sword', 92, 92);
-            else Art.projectile(node.addComponent(Graphics), 'orbit');
+            else Art.projectile(addGfx(node), 'orbit');
             this.nodes.push(node);
             this.slots.push({ st: 0, t: 0, x: 0, y: 0, tgt: null, tx: 0, ty: 0 });
         }
@@ -499,9 +499,9 @@ export class KiemVuc extends Skill {
     update(dt: number, g: GameApi) {
         if (!this.node) {
             this.node = mkNode('KiemVuc', g.underLayer);
-            this.gfx = this.node.addComponent(Graphics);
+            this.gfx = addGfx(this.node);
             this.top = mkNode('KiemVucSlash', g.projLayer);
-            this.topG = this.top.addComponent(Graphics);
+            this.topG = addGfx(this.top);
             if (Sprites.has('skill_kiem_vuc')) this.dom = Sprites.make(this.node, 'skill_kiem_vuc', 100, 100);
         }
         const lv = this.level;

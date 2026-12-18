@@ -1,4 +1,4 @@
-import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3 } from 'cc';
+import { Node, UITransform, Graphics, Label, Color, Layers, EventTouch, TTFFont, Vec3, _decorator, view } from 'cc';
 import { Audio } from './Audio';
 
 export const TAU = Math.PI * 2;
@@ -98,14 +98,148 @@ export function mkNode(name: string, parent: Node | null, x = 0, y = 0, w = 0, h
 }
 
 export function mkGfx(name: string, parent: Node, x = 0, y = 0): Graphics {
-    const n = mkNode(name, parent, x, y);
-    return n.addComponent(Graphics);
+    return addGfx(mkNode(name, parent, x, y));
+}
+
+/** gốc nhánh -> lớp cho Graphics bên trong, 0 là giữ UI_2D. game/Pixel.ts đăng ký để hiệu ứng ra nét pixel */
+export const GFX_BAND = new Map<Node, number>();
+
+export function gfxLayer(n: Node): number {
+    for (let p: Node | null = n; p; p = p.parent) {
+        const b = GFX_BAND.get(p);
+        if (b !== undefined) return b || UI_LAYER;
+    }
+    return UI_LAYER;
+}
+
+/** cạnh 1 pixel của hình UI vẽ bằng code: đường cong thành bậc thang cho khớp sprite pixel */
+export const UI_PX = 3;
+const pxSnap = (v: number) => Math.round(v / UI_PX) * UI_PX;
+
+/** Graphics cho UI: tròn, elip, cung, góc bo vẽ thành bậc thang theo lưới UI_PX. Thế giới không dùng, đã có game/Pixel.ts */
+@_decorator.ccclass('PxGraphics')
+export class PxGraphics extends Graphics {
+    private lx = 0;
+    private ly = 0;
+    private open = false;
+
+    private step(x: number, y: number) {
+        x = pxSnap(x);
+        y = pxSnap(y);
+        if (!this.open) {
+            super.moveTo(x, y);
+            this.open = true;
+        } else {
+            if (x === this.lx && y === this.ly) return;
+            if (x !== this.lx && y !== this.ly) super.lineTo(x, this.ly);
+            super.lineTo(x, y);
+        }
+        this.lx = x;
+        this.ly = y;
+    }
+
+    private curve(cx: number, cy: number, rx: number, ry: number, a0: number, da: number) {
+        const n = Math.max(2, Math.ceil(Math.abs(da) * Math.max(rx, ry) / UI_PX));
+        for (let i = 0; i <= n; i++) {
+            const a = a0 + da * i / n;
+            this.step(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
+        }
+    }
+
+    clear() {
+        super.clear();
+        this.open = false;
+    }
+
+    moveTo(x: number, y: number) {
+        super.moveTo(x, y);
+        this.lx = x;
+        this.ly = y;
+        this.open = true;
+    }
+
+    /** đường ngang dọc giữ nguyên, đường chéo thành bậc thang; điểm đầu cuối giữ đúng toạ độ */
+    lineTo(x: number, y: number) {
+        if (!this.open) { this.moveTo(x, y); return; }
+        const x0 = this.lx, y0 = this.ly;
+        if (x !== x0 && y !== y0) {
+            const n = Math.ceil(Math.max(Math.abs(x - x0), Math.abs(y - y0)) / UI_PX);
+            for (let i = 1; i < n; i++) this.corner(pxSnap(x0 + (x - x0) * i / n), pxSnap(y0 + (y - y0) * i / n));
+            this.corner(x, y);
+        } else this.corner(x, y);
+    }
+
+    bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number) {
+        const x0 = this.lx, y0 = this.ly;
+        const n = Math.max(2, Math.ceil((Math.abs(x - x0) + Math.abs(y - y0) + Math.abs(c1x - x0) + Math.abs(c2y - y)) / UI_PX));
+        for (let i = 1; i <= n; i++) {
+            const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            this.lineTo(a * x0 + b * c1x + c * c2x + d * x, a * y0 + b * c1y + c * c2y + d * y);
+        }
+    }
+
+    quadraticCurveTo(cx: number, cy: number, x: number, y: number) {
+        const x0 = this.lx, y0 = this.ly;
+        this.bezierCurveTo(x0 + (cx - x0) * 2 / 3, y0 + (cy - y0) * 2 / 3, x + (cx - x) * 2 / 3, y + (cy - y) * 2 / 3, x, y);
+    }
+
+    /** bước ngang rồi dọc tới (x, y) */
+    private corner(x: number, y: number) {
+        const px = this.lx, py = this.ly;
+        if (x === px && y === py) return;
+        if (x !== px && y !== py) super.lineTo(x, py);
+        super.lineTo(x, y);
+        this.lx = x;
+        this.ly = y;
+    }
+
+    ellipse(cx: number, cy: number, rx: number, ry: number) {
+        // nhỏ hơn 1 ô: bậc thang co về một điểm, vẽ thành 1 ô vuông
+        if (rx < UI_PX && ry < UI_PX) { super.rect(pxSnap(cx) - UI_PX / 2, pxSnap(cy) - UI_PX / 2, UI_PX, UI_PX); return; }
+        this.open = false;
+        this.curve(cx, cy, rx, ry, 0, TAU);
+        super.close();
+    }
+
+    circle(cx: number, cy: number, r: number) {
+        this.ellipse(cx, cy, r, r);
+    }
+
+    /** chiều quét giống engine: counterclockwise thì góc tăng, không thì góc giảm */
+    arc(cx: number, cy: number, r: number, a0: number, a1: number, counterclockwise: boolean) {
+        let da = a1 - a0;
+        if (counterclockwise) {
+            if (Math.abs(da) >= TAU) da = TAU;
+            else while (da < 0) da += TAU;
+        } else if (Math.abs(da) >= TAU) da = -TAU;
+        else while (da > 0) da -= TAU;
+        this.open = false;
+        this.curve(cx, cy, r, r, a0, da);
+    }
+
+    roundRect(x: number, y: number, w: number, h: number, r: number) {
+        r = Math.min(Math.abs(r), Math.abs(w) / 2, Math.abs(h) / 2);
+        if (r < UI_PX) { super.rect(x, y, w, h); return; }
+        const Q = Math.PI / 2;
+        this.open = false;
+        this.curve(x + w - r, y + r, r, r, -Q, Q);
+        this.curve(x + w - r, y + h - r, r, r, 0, Q);
+        this.curve(x + r, y + h - r, r, r, Q, Q);
+        this.curve(x + r, y + r, r, r, Math.PI, Q);
+        super.close();
+    }
+}
+
+/** thêm Graphics vào node đã có cha: trong thế giới thì vào lớp pixel, ngoài thì dùng PxGraphics */
+export function addGfx(n: Node): Graphics {
+    n.layer = gfxLayer(n);
+    return n.layer === UI_LAYER ? n.addComponent(PxGraphics) : n.addComponent(Graphics);
 }
 
 /** lớp phủ toàn màn: nền tối, nuốt chạm để không lọt xuống dưới */
 export function mkOverlay(name: string, parent: Node, w: number, h: number, fill: Color = PAL.dim): Node {
     const ov = mkNode(name, parent, 0, 0, w, h);
-    const dim = ov.addComponent(Graphics);
+    const dim = addGfx(ov);
     dim.fillColor = fill;
     dim.rect(-w / 2, -h / 2, w, h);
     dim.fill();
@@ -126,6 +260,8 @@ interface LabelOpts {
 let UI_FONT: TTFFont | null = null;
 /** VT323 hiển thị nhỏ hơn font thường ở cùng cỡ chữ -> phóng to */
 const PIXEL_FONT_SCALE = 1.3;
+/** lệch cỡ chữ tối đa khi làm tròn theo lưới pixel font */
+const FONT_SNAP = 0.2;
 
 export function setUiFont(f: TTFFont | null) {
     UI_FONT = f;
@@ -161,7 +297,12 @@ export const RAD = { big: 14, small: 8 };
 
 /** cỡ chữ thực tế sau khi tính hệ số font */
 export function fontPx(size: number): number {
-    return UI_FONT ? Math.round(size * PIXEL_FONT_SCALE) : size;
+    if (!UI_FONT) return size;
+    const px = Math.round(size * PIXEL_FONT_SCALE);
+    // VT323 vẽ trên lưới 1/25 em, chữ được vẽ ở độ phân giải màn hình: làm tròn cỡ để 1 pixel font
+    // bằng số nguyên pixel màn hình thì nét sắc. Chỉ làm nhỏ đi để chữ không tràn nút, nhỏ quá 20% thì giữ cỡ cũ
+    const k = view.getScaleX() / 25, n = Math.floor(px * k);
+    return n >= 1 && px - n / k <= px * FONT_SNAP ? n / k : px;
 }
 
 export function applyFontSize(l: Label, size: number) {
@@ -199,7 +340,7 @@ export function mkLabel(parent: Node, text: string, size: number, color: Color, 
         if ('enableOutline' in la) {
             la.enableOutline = true;
             la.outlineColor = new Color(10, 10, 18, 255);
-            la.outlineWidth = 2;
+            la.outlineWidth = Math.max(1, Math.round(2 * view.getScaleX())) / view.getScaleX(); // viền tròn pixel màn hình
         }
     }
     return l;
@@ -240,7 +381,7 @@ export const dragGuard = { active: false };
 export function mkButton(parent: Node, text: string, x: number, y: number, w: number, h: number,
     bgHex: string, onClick: () => void, fontSize = 22, enabled = true): Node {
     const n = mkNode('Button', parent, x, y, w, h);
-    const g = n.addComponent(Graphics);
+    const g = addGfx(n);
     const base = hex(bgHex);
     const draw = (hover: boolean) => {
         g.clear();
@@ -278,9 +419,9 @@ export function mkClose(parent: Node, pw: number, ph: number, onClick: () => voi
 function mkSlider(parent: Node, x: number, y: number, w: number, value: number,
     onChange: (v: number) => void, opts: { fill?: string; track?: string; knob?: string } = {}): Node {
     const n = mkNode('Slider', parent, x, y, w, 34);
-    const g = n.addComponent(Graphics);
+    const g = addGfx(n);
     const knob = mkNode('Knob', n);
-    const kg = knob.addComponent(Graphics);
+    const kg = addGfx(knob);
     const ui = n.getComponent(UITransform)!;
     const pad = 12, inner = Math.max(1, w - pad * 2), trackH = 10;
     let val = Math.max(0, Math.min(1, value));

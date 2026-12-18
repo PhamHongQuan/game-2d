@@ -1,5 +1,5 @@
 import { Graphics, Node, Sprite, Color } from 'cc';
-import { mkNode } from '../core/UI';
+import { mkNode, addGfx } from '../core/UI';
 import { REALMS } from '../data/Realms';
 import { Sprites } from './Sprites';
 import { Fx } from './Fx';
@@ -38,7 +38,7 @@ export class Breakthrough {
 
     constructor(parent: Node, fx: Fx) {
         this.node = mkNode('Breakthrough', parent);
-        this.fg = this.node.addComponent(Graphics);
+        this.fg = addGfx(this.node);
         this.fx = fx;
     }
 

@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, Mask, UITransform, EventTouch, EventMouse } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE, PAL, BTN, RAD, FS } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, setText, labelHeight, dragGuard, WHITE, PAL, BTN, RAD, FS, addGfx } from '../core/UI';
 import { createCharacter } from '../data/Characters';
 import type { Character } from '../data/Characters';
 import { ULT_GOLD } from '../game/characters/Character';
@@ -10,6 +10,7 @@ import { Aura } from '../game/Aura';
 import { Avatar } from '../game/Avatar';
 import { Art, makePalette } from '../game/Art';
 import { Fx, FX_SPARK as SPARK } from '../game/Fx';
+import { PixelView } from '../game/Pixel';
 import { Sprites } from '../game/Sprites';
 import { Audio } from '../core/Audio';
 import { realmSfx } from '../game/Breakthrough';
@@ -57,6 +58,7 @@ export class PreviewScreen implements GameApi {
     root: Node;
     char: Character;
     world: Node;
+    pixel: PixelView;
     aura: Aura;
     avatar: Avatar | null;
     dummies: Dummy[] = [];
@@ -184,8 +186,9 @@ export class PreviewScreen implements GameApi {
         this.playerNode = mkNode('Player', this.playerLayer);
         this.avatar = Avatar.create(this.playerNode, char.id, char.weapon, char.realms);
         // nhân vật chưa có sprite trong atlas: vẽ bằng code như trong trận
-        if (!this.avatar) Art.cultivator(mkNode('Art', this.playerNode).addComponent(Graphics), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
+        if (!this.avatar) Art.cultivator(addGfx(mkNode('Art', this.playerNode)), makePalette(char.robe, char.robe2, char.hair, char.accent, char.weapon));
         this.aura.front.parent = this.projLayer; // lớp trước nhân vật (mây kiếp, sét...)
+        this.pixel = new PixelView(this.world, this.zm, [this.underLayer, auraLayer], this.textLayer, [], clip);
         // tên + mô tả cảnh giới đang xem ở góc trên sân, Tuyệt Kỹ diễn thì lớp hud phủ lên
         this.realmL = mkLabel(clip, '', FS.body, WHITE, -this.aW / 2 + 12, this.aH / 2 - (P ? 14 : 18), { anchorX: 0, bold: true, outline: true });
         this.realmDescL = mkLabel(clip, '', FS.note, PAL.text, -this.aW / 2 + 12, this.aH / 2 - (P ? 28 : 36), { anchorX: 0, anchorY: 1, outline: true, width: this.aW - 24 });
@@ -644,7 +647,7 @@ export class PreviewScreen implements GameApi {
             node = mkNode('P_' + s.kind, this.projLayer);
             const sz = PROJ_SIZE[s.kind] || 40;
             if (Sprites.has('proj_' + s.kind)) Sprites.make(node, 'proj_' + s.kind, sz, sz);
-            else Art.projectile(node.addComponent(Graphics), s.kind);
+            else Art.projectile(addGfx(node), s.kind);
         }
         node.active = true;
         node.angle = s.angle * 180 / Math.PI + (PROJ_ANGLE[s.kind] || 0);
@@ -737,6 +740,7 @@ export class PreviewScreen implements GameApi {
         this.updateProjectiles(dt);
         this.updateDummies(dt);
         this.fx.update(dt);
+        this.pixel.sync();
         for (let i = this.texts.length - 1; i >= 0; i--) {
             const tx = this.texts[i];
             tx.t += dt;

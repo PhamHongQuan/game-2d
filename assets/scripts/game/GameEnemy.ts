@@ -1,5 +1,6 @@
 import { Graphics } from 'cc';
-import { mkNode, mkGfx, hex, rgba, PAL } from '../core/UI';
+import { mkNode, mkGfx, hex, rgba, PAL, addGfx } from '../core/UI';
+import { PX_UNDER, PX_OVER, FX_PX } from './Pixel';
 import { TIER_HP } from '../core/Save';
 import { ENEMIES, BOSS_SKILLS } from '../data/Enemies';
 import type { EnemyDef } from '../data/Enemies';
@@ -95,6 +96,7 @@ export const EnemyMethods = {
     makeEnemyParts(this: Game, def: EnemyDef): EnemyParts {
         const node = mkNode('E_' + def.id, this.enemyLayer);
         const rg = mkGfx('Ring', node);
+        rg.node.layer = PX_UNDER; // vòng dưới chân nằm dưới thân quái
         const rr = def.radius * 1.25;
         rg.fillColor = rgba(255, 200, 60, 45);
         rg.circle(0, 0, rr); rg.fill();
@@ -110,8 +112,9 @@ export const EnemyMethods = {
             return { node, body, flash, ring: rg.node, bar, sprite: sp };
         }
         const body = mkNode('Body', node);
-        Art.enemy(body.addComponent(Graphics), def.shape, hex(def.c1), hex(def.c2), def.radius);
+        Art.enemy(addGfx(body), def.shape, hex(def.c1), hex(def.c2), def.radius);
         const fl = mkGfx('Flash', node);
+        fl.node.layer = PX_OVER;
         fl.fillColor = rgba(255, 255, 255, 150);
         fl.circle(0, 0, def.radius * 0.9);
         fl.fill();
@@ -178,10 +181,11 @@ export const EnemyMethods = {
         const r = e.def.radius;
         const w = Math.max(30, r * 2), y = r + (e.boss ? 30 : 12);
         g.fillColor = rgba(0, 0, 0, 180);
-        g.rect(-w / 2 - 1, y - 1, w + 2, 6);
+        // cỡ theo lưới pixel hiệu ứng: viền 1 ô, ruột 1 ô
+        g.rect(-w / 2 - FX_PX, y - FX_PX, w + 2 * FX_PX, 3 * FX_PX);
         g.fill();
         g.fillColor = e.boss ? PAL.hot : PAL.gold;
-        g.rect(-w / 2, y, w * Math.max(0, e.hp / e.maxHp), 4);
+        g.rect(-w / 2, y, w * Math.max(0, e.hp / e.maxHp), FX_PX);
         g.fill();
     },
 

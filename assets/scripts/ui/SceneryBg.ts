@@ -1,5 +1,5 @@
 import { Node, Graphics, Color } from 'cc';
-import { TAU, mkNode, rgba } from '../core/UI';
+import { TAU, mkNode, rgba, addGfx } from '../core/UI';
 import { Sprites } from '../game/Sprites';
 
 interface Star { x: number; y: number; s: number; ph: number; }
@@ -44,19 +44,19 @@ export class SceneryBg {
         if (Sprites.has(img)) {
             // ảnh lớn hơn khung một chút để có thể trôi nhẹ mà không lộ mép
             this.imgNode = Sprites.make(this.node, img, w * 1.05, h * 1.05, 0, 0).node;
-            const dim = mkNode('Dim', this.node).addComponent(Graphics);
+            const dim = addGfx(mkNode('Dim', this.node));
             dim.fillColor = rgba(3, 5, 12, 55);
             dim.rect(-w / 2, -h / 2, w, h);
             dim.fill();
             this.imageMode = true;
         } else {
-            const bg = mkNode('Bg', this.node).addComponent(Graphics);
+            const bg = addGfx(mkNode('Bg', this.node));
             bg.fillColor = rgba(10, 12, 28);
             bg.rect(-w / 2, -h / 2, w, h);
             bg.fill();
         }
-        this.skyAnim = mkNode('SkyAnim', this.node).addComponent(Graphics);
-        this.frontAnim = mkNode('FrontAnim', this.node).addComponent(Graphics);
+        this.skyAnim = addGfx(mkNode('SkyAnim', this.node));
+        this.frontAnim = addGfx(mkNode('FrontAnim', this.node));
         this.initMotion();
     }
 

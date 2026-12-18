@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, Label, UITransform, tween, Vec3 } from 'cc';
-import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
+import { mkNode, mkGfx, mkLabel, mkButton, hex, rgba, panel, lighten, labelHeight, WHITE, PAL, BTN, FS, RAD, addGfx } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import { SKILLS, Skill, SkillDef, getSkillDef, skillGlyph } from './Skills';
@@ -167,7 +167,7 @@ export const CardMethods = {
         if (this.panelNode) { this.panelNode.destroy(); this.panelNode = null; }
         const w = this.w, h = this.h;
         const ov = mkNode('LevelUp', this.overlay, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
+        const dim = addGfx(ov);
         dim.fillColor = PAL.dim;
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
@@ -214,7 +214,7 @@ export const CardMethods = {
             const x = (i - (n - 1) / 2) * (cw + gap);
             const y = P ? cardsBottom + ch / 2 : -40;
             const card = mkNode('Card', ov, x, y, cw, ch);
-            const g = card.addComponent(Graphics);
+            const g = addGfx(card);
             const col = hex(c.color);
             const draw = (hover: boolean) => {
                 g.clear();
@@ -295,7 +295,7 @@ export const CardMethods = {
         const P = this.portrait, bw = (P ? 46 : 64) + (text.length > 3 ? (P ? 10 : 14) : 0), bh = P ? 22 : 28;
         const n = mkNode('CardBadge', card, cw / 2 - bw / 2 + (P ? 6 : 10), ch / 2 - bh / 2 + (P ? 6 : 10), bw, bh);
         n.angle = -12;
-        const g = n.addComponent(Graphics);
+        const g = addGfx(n);
         g.fillColor = glow;
         g.roundRect(-bw / 2 - 4, -bh / 2 - 4, bw + 8, bh + 8, bh / 2 + 4);
         g.fill();

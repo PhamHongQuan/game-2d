@@ -45,6 +45,7 @@ export const WorldMethods = {
         }
         this.world.setScale(z, z, 1);
         this.world.setPosition(-fx * z + (Math.random() - 0.5) * s * 2, -fy * z + (Math.random() - 0.5) * s * 2);
+        this.pixel.sync();
     },
 
     /**

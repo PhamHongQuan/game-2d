@@ -1,5 +1,5 @@
 import { Node, Graphics, Color, EventTouch, EventKeyboard, KeyCode, input, Input, game as ccGame, Game as CCGame } from 'cc';
-import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN, FS } from '../core/UI';
+import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, hex, rgba, panel, fmtTime, mkVolumeRow, WHITE, PAL, BTN, FS, addGfx } from '../core/UI';
 import { Save, weekIndex, MAX_TIER } from '../core/Save';
 import { Audio } from '../core/Audio';
 import { Net } from '../core/Net';
@@ -248,7 +248,7 @@ export const FlowMethods = {
             this.joyG.clear();
             const w = this.w, h = this.h;
             const ov = mkNode('Pause', this.overlay, 0, 0, w, h);
-            const dim = ov.addComponent(Graphics);
+            const dim = addGfx(ov);
             dim.fillColor = rgba(5, 8, 15, 190);
             dim.rect(-w / 2, -h / 2, w, h);
             dim.fill();
@@ -355,7 +355,7 @@ export const FlowMethods = {
 
         const w = this.w, h = this.h;
         const ov = mkNode('GameOver', this.overlay, 0, 0, w, h);
-        const dim = ov.addComponent(Graphics);
+        const dim = addGfx(ov);
         dim.fillColor = rgba(8, 4, 6, 205);
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();

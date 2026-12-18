@@ -1,5 +1,5 @@
 import { Node, Sprite, Color, Graphics } from 'cc';
-import { hex, mkNode } from '../core/UI';
+import { hex, mkNode, addGfx } from '../core/UI';
 import { Sprites } from './Sprites';
 import { Audio } from '../core/Audio';
 import type { GameApi, Enemy } from './Types';
@@ -366,7 +366,7 @@ export class DocPhu extends Skill {
     /** dây leo pixel quấn xoắn quanh thân nạn nhân: nửa sau tối, nửa trước sáng, có lá nhú */
     private drawVines(g: GameApi) {
         if (!this.gfx) {
-            this.gfx = mkNode('MocVines', g.projLayer).addComponent(Graphics);
+            this.gfx = addGfx(mkNode('MocVines', g.projLayer));
         }
         const gr = this.gfx;
         gr.clear();
