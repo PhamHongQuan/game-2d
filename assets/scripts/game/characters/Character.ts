@@ -45,6 +45,8 @@ export interface CharHost extends GameApi {
     state: string;
     /** khác null khi đang diễn cảnh Tâm Ma chết */
     dying: object | null;
+    /** Đấu Đội: đang ngã chờ đồng đội cứu, không dùng được Tuyệt Kỹ */
+    readonly coopDowned?: boolean;
     /** linh thú đang mang: hiện thân trong màn chen hình Tuyệt Kỹ */
     beast: BeastDef | null;
     screenFlash(t: number, r: number, g: number, b: number): void;
@@ -647,7 +649,7 @@ export abstract class Character {
 
     castUlt() {
         const g = this.g;
-        if (!this.hasUlt || g.state !== 'play' || g.dying || this.casting) return;
+        if (!this.hasUlt || g.state !== 'play' || g.dying || g.coopDowned || this.casting) return;
         if (this.ult < 1) {
             g.floatText(g.px, g.py + 60, 'Tuyệt Kỹ chưa đầy, ' + Math.floor(this.ult * 100) + '%', rgba(200, 210, 225), 16);
             return;

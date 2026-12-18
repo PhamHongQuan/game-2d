@@ -62,6 +62,9 @@ export interface Enemy {
     phuT?: number; // thời điểm hết hạn Phù Ấn
     curseT?: number; // Ma Tu: nguyền rủa còn lại (giây), đánh vào hồi máu cho Ma Tu
     curseMul?: number; // hệ số hồi máu khi đánh quái bị nguyền
+    nid?: number; // Đấu Đội: id quái trên máy chủ phòng
+    nx?: number; // Đấu Đội: vị trí máy chủ phòng gửi, quái trượt dần tới
+    ny?: number;
 }
 
 /** đạn đang bay trong ván */
@@ -73,6 +76,7 @@ export interface Projectile {
     trailT?: number; // Phi Kiếm: hẹn giờ thả bóng vệt sáng
     child?: boolean; // kiếm ảnh tách ra, không tách tiếp
     src?: string; // kỹ năng bắn ra, để thống kê sát thương
+    ghost?: boolean; // Đấu Đội: đạn của đồng đội, chỉ để nhìn
 }
 
 export interface ProjectileSpec {

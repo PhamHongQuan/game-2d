@@ -17,6 +17,7 @@ export interface Pickup {
     x: number; y: number; value: number;
     magnet: boolean; spd: number; alive: boolean;
     born: number; // < 0: đã nảy xong
+    id: number; // Đấu Đội: id chung cả phòng, 0 khi chơi đơn
 }
 
 export interface FloatText { node: Node; label: Label; color: Color; life: number; x: number; y: number; }

@@ -4,13 +4,14 @@ import type { Duplex } from 'node:stream';
 import { verifyToken, tokenValid } from './auth.ts';
 import { originAllowed } from './http.ts';
 import { sql } from './db.ts';
+import { handleRoom, leaveRoom } from './rooms.ts';
 
 /**
  * Khung WebSocket: client mở /ws rồi gửi {t:'auth', token} trong 5 giây (token null = khách).
  * Client -> server: auth, ping, chat {text}, status {char, realm, playing}, who.
  * Server -> client: hello, online (số người đang mở game), lb (vừa có kỷ lục mới), pong,
  * chat {name, text, at}, chat_hist {items}, chat_err {code}, who {list, guests}.
- * Thêm loại tin mới ở onMessage khi làm tính năng online.
+ * Thêm loại tin mới ở onMessage khi làm tính năng online. Tin phòng Đấu Đội và trong trận: rooms.ts.
  */
 interface Status { char: string; realm: number; playing: boolean }
 interface Conn {
@@ -86,7 +87,7 @@ function who(): { list: ({ name: string } & Status)[]; guests: number } {
     return { list: list.slice(0, WHO_MAX), guests };
 }
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 32768 });
 const conns = new Set<Conn>();
 
 export function broadcast(msg: object): void {
@@ -130,6 +131,7 @@ function onMessage(c: Conn, raw: string): void {
         return;
     }
     if (!c.authed) return;
+    if (handleRoom(c, m as Record<string, unknown>, conns)) return;
     if (m.t === 'ping') c.ws.send('{"t":"pong"}');
     else if (m.t === 'chat') chat(c, m.text).catch((e) => { console.error('chat', e); send(c, { t: 'chat_err', code: 'server' }); });
     else if (m.t === 'status') setStatus(c, m);
@@ -145,12 +147,16 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
         const authTimer = setTimeout(() => { if (!c.authed) ws.close(4000, 'auth_timeout'); }, 5000);
         ws.on('pong', () => { c.alive = true; });
         ws.on('message', (data) => {
-            if (++c.msgs > 30) { ws.close(4008, 'rate_limited'); return; }
-            onMessage(c, data.toString());
+            const s = data.toString();
+            // tin trong trận Đấu Đội gửi nhiều lần mỗi giây, rooms.ts tự chặn theo giây; tin khác vẫn chỉ 4 KB
+            const g = s.startsWith('{"t":"g"');
+            if ((!g && s.length > 4096) || (!g && ++c.msgs > 30)) { ws.close(4008, 'rate_limited'); return; }
+            onMessage(c, s);
         });
         ws.on('close', () => {
             clearTimeout(authTimer);
             conns.delete(c);
+            leaveRoom(c);
             if (c.authed) announceOnline();
         });
         ws.on('error', () => ws.terminate());

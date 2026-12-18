@@ -21,6 +21,8 @@ export const BALANCE = {
     // quái ít đi 1/3 nhưng mỗi con đáng giá hơn: máu, tu vi, tỉ lệ rơi đồ nhân foeQuality; Yêu Vương không đổi
     foeQuality: 1.5,
     foeDmg: 1.2, // sát thương quái thường và tinh anh
+    coopHp: 0.6, // Đấu Đội: mỗi người thêm vào, máu quái tăng ngần này lần
+    coopCount: 0.35, // Đấu Đội: mỗi người thêm vào, số quái mỗi đợt tăng ngần này lần
     spawnRamp: 300, // sau ngần này giây thì nhịp sinh quái đạt tối đa
     groupEvery: 100, // cứ mỗi ngần này giây, mỗi đợt thêm 1 con
     eliteEvery: 50,

@@ -56,6 +56,14 @@
    "name": "sát thương quái thường và tinh anh",
    "v": 1.2
   },
+  "coopHp": {
+   "name": "Đấu Đội: mỗi người thêm vào, máu quái tăng ngần này lần",
+   "v": 0.6
+  },
+  "coopCount": {
+   "name": "Đấu Đội: mỗi người thêm vào, số quái mỗi đợt tăng ngần này lần",
+   "v": 0.35
+  },
   "spawnRamp": {
    "name": "sau ngần này giây thì nhịp sinh quái đạt tối đa",
    "v": 300

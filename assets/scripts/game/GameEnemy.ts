@@ -62,7 +62,7 @@ export const EnemyMethods = {
             const B = BALANCE;
             this.spawnT = Math.max(B.spawnMin, B.spawnStart - (B.spawnStart - B.spawnMin) * t / B.spawnRamp) / B.spawnMul;
             if (this.arc === 1) this.spawnT *= 2; // đang độ kiếp: quái thưa hơn để còn né lôi
-            const n = 1 + Math.floor(t / B.groupEvery);
+            const n = Math.round((1 + Math.floor(t / B.groupEvery)) * this.coopCountMul());
             const pool = this.currentPool();
             for (let i = 0; i < n; i++) this.spawnEnemy(this.pickDef(pool), false, false);
         }
@@ -121,6 +121,7 @@ export const EnemyMethods = {
 
     spawnEnemy(this: Game, def: EnemyDef, elite: boolean, boss: boolean, x?: number, y?: number): Enemy | null {
         if (!boss && !elite && this.enemies.length >= MAX_ENEMIES) return null;
+        if (this.coop && !this.coop.host && !this.coop.netSpawn) return null; // Đấu Đội: chỉ máy chủ phòng sinh quái
         const pool = this.enemyPool[def.id] || (this.enemyPool[def.id] = []);
         const parts = pool.pop() || this.makeEnemyParts(def);
         parts.node.active = true;
@@ -134,10 +135,12 @@ export const EnemyMethods = {
         parts.node.setScale(sc, sc, 1);
         if (x === undefined || y === undefined) {
             const d = this.spawnDist();
+            let cx = this.px, cy = this.py;
+            if (this.coop) { this.coopCenter(); cx = this.coop.tx; cy = this.coop.ty; }
             for (let tries = 0; tries < 8; tries++) {
                 const a = Math.random() * TAU;
-                x = this.px + Math.cos(a) * d;
-                y = this.py + Math.sin(a) * d;
+                x = cx + Math.cos(a) * d;
+                y = cy + Math.sin(a) * d;
                 if (def.flying || !inDeepWater(x, y)) break; // quái đi bộ không mọc giữa sông
             }
         }
@@ -153,6 +156,7 @@ export const EnemyMethods = {
             : def.hp * BALANCE.bossHpMult * (1 + this.bossKills * BALANCE.bossKillHp) * (1 + t / 600);
         if (!boss) hp *= B.foeQuality;
         hp *= 1 + TIER_HP * this.tier; // luân hồi: quái dai thêm 10% máu mỗi bậc
+        hp *= this.coopHpMul();
         const e: Enemy = {
             id: this.enemyId++, def, node: parts.node, body: parts.body, flash: parts.flash, ring: parts.ring, bar: parts.bar, sprite: parts.sprite, tint,
             x, y, kx: 0, ky: 0, dir: 0, face: x < this.px ? 1 : -1, faceT: 0, animT: Math.random(),
@@ -202,7 +206,10 @@ export const EnemyMethods = {
             if (phatDecoys.length && !e.boss) for (const s of phatDecoys) if (s.hp > 0 && s.node.isValid && (s.x - e.x) ** 2 + (s.y - e.y) ** 2 < DECOY_R2) { lure = s; break; }
             // Thi Tu: quái thường chạm thi binh thì đứng lại cắn nó
             if (!lure && thiBodies.length) lure = thiLure(e);
-            let dx = (lure ? lure.x : px) - e.x, dy = (lure ? lure.y : py) - e.y;
+            // Đấu Đội: đuổi người gần nhất còn đứng; chạm đồng đội thì máy đồng đội tự tính máu
+            let tx = px, ty = py, self = true;
+            if (this.coop) { this.coopTarget(e); tx = this.coop.tx; ty = this.coop.ty; self = this.coop.tself; }
+            let dx = (lure ? lure.x : tx) - e.x, dy = (lure ? lure.y : ty) - e.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1;
             dx /= d; dy /= d;
             if (e.slowT > 0) e.slowT -= dt;
@@ -294,7 +301,7 @@ export const EnemyMethods = {
             if (d < e.radius + PLAYER_R && e.atkT <= 0 && !(e.hitT['_dinh'] > this.time)) {
                 e.atkT = BALANCE.contactCd;
                 if (lure) lure.hp -= e.dmg;
-                else this.hurt(e.dmg);
+                else if (self) this.hurt(e.dmg);
             }
             if (e.flashT > 0) {
                 e.flashT -= dt;
@@ -307,8 +314,8 @@ export const EnemyMethods = {
             if (!e.boss && d > despawn) {
                 const a = Math.random() * TAU;
                 const sd = this.spawnDist();
-                e.x = px + Math.cos(a) * sd;
-                e.y = py + Math.sin(a) * sd;
+                e.x = tx + Math.cos(a) * sd;
+                e.y = ty + Math.sin(a) * sd;
             }
             e.node.setPosition(e.x, e.y);
             // Yêu Vương: bám hướng đuổi / hướng lao, không bám độ dời thật.

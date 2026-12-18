@@ -296,7 +296,8 @@ export const FlowMethods = {
         const quit = kind === 'quit', ascend = kind === 'ascend';
         this.state = 'over';
         Net.idle();
-        Save.clearRun(); // ván đã kết thúc -> không còn gì để chơi tiếp
+        if (this.coop) this.coopOver(kind);
+        else Save.clearRun(); // ván đã kết thúc -> không còn gì để chơi tiếp. Đấu Đội không lưu ván nên giữ ván đơn đang dở
         Audio.playMusic('');
         Audio.play(ascend ? 'breakthrough' : 'gameover');
         this.joyActive = false;
@@ -338,7 +339,8 @@ export const FlowMethods = {
         if (this.time > cb.time) cb.time = this.time;
         if (this.level > cb.level) { cb.level = this.level; cb.realmName = this.realms[this.realm].name; }
         let weeklyRecord = false;
-        if (this.weekly) {
+        const soloWeek = this.weekly && !this.coop; // Đấu Đội ghi Thiên Bảng đội, không tính kỷ lục tuần đấu đơn
+        if (soloWeek) {
             const wk = weekIndex();
             if (sd.weekly.week !== wk) sd.weekly = { week: wk, time: this.time };
             else if (this.time > sd.weekly.time) sd.weekly.time = this.time;
@@ -351,7 +353,7 @@ export const FlowMethods = {
             dailyRun({ char: this.char.id, time: this.time, kills: this.kills, realm: this.realm, bossKills: this.bossKills, weekly: this.weekly });
         }
         Save.save();
-        const netRun = this.dev ? null : Net.finishRun({ time: this.time, level: this.level, kills: this.kills, realmName: this.realms[this.realm].name, ascended: ascend });
+        const netRun = this.dev || this.coop ? null : Net.finishRun({ time: this.time, level: this.level, kills: this.kills, realmName: this.realms[this.realm].name, ascended: ascend });
 
         const w = this.w, h = this.h;
         const ov = mkNode('GameOver', this.overlay, 0, 0, w, h);
@@ -360,7 +362,7 @@ export const FlowMethods = {
         dim.rect(-w / 2, -h / 2, w, h);
         dim.fill();
         ov.on(Node.EventType.TOUCH_END, () => { }, this);
-        const extraRows = (this.weekly ? 1 : 0) + (tuTaiGold > 0 ? 1 : 0);
+        const extraRows = (soloWeek ? 1 : 0) + (tuTaiGold > 0 ? 1 : 0);
         const pw = Math.min(640, w - 40), ph = (ascend ? 572 : 540) + 32 * extraRows + 50; // +50: nút thống kê sát thương
         const pg = mkGfx('Panel', ov);
         panel(pg, -pw / 2, -ph / 2, pw, ph, 18, PAL.panel, ascend ? PAL.goldLight : hex('#a0453a'), 3);
@@ -381,7 +383,7 @@ export const FlowMethods = {
         ];
         if (ascend) rows.push(['Thưởng phi thăng', '+' + ascendGold]);
         if (tuTaiGold > 0) rows.push(['Tụ Tài', '+' + tuTaiGold]);
-        if (this.weekly) rows.push(['Thí luyện tuần' + (weeklyRecord ? ' · kỷ lục mới' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
+        if (soloWeek) rows.push(['Thí luyện tuần' + (weeklyRecord ? ' · kỷ lục mới' : ''), 'kỷ lục ' + fmtTime(sd.weekly.time)]);
         let y = ph / 2 - 120;
         const colW = (pw - 80) * (P ? 0.56 : 1);
         for (const r of rows) {
@@ -393,8 +395,8 @@ export const FlowMethods = {
         if (!P) mkLabel(ov, 'Kho vàng hiện có: ' + sd.gold, 17, rgba(220, 200, 150), 0, y - 46); // màn dọc: bỏ dòng kho vàng cho gọn
         const bw = P ? Math.floor((pw - 60) / 2) : 230, bx = bw / 2 + 10;
         mkButton(ov, 'Thống kê sát thương', 0, -ph / 2 + 110, P ? pw - 60 : 2 * bw + 20, 44, BTN.purple, () => this.showDmgStats(ov), P ? 15 : 18);
-        mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, BTN.ok, () => this.exit('retry'), P ? 16 : 21);
-        mkButton(ov, 'Về sơn môn', bx, -ph / 2 + 50, bw, 56, BTN.normal, () => this.exit('menu'), P ? 16 : 21);
+        if (!this.coop) mkButton(ov, 'Tu luyện lại', -bx, -ph / 2 + 50, bw, 56, BTN.ok, () => this.exit('retry'), P ? 16 : 21);
+        mkButton(ov, 'Về sơn môn', this.coop ? 0 : bx, -ph / 2 + 50, bw, 56, BTN.normal, () => this.exit('menu'), P ? 16 : 21);
         this.panelNode = ov;
         if (netRun) netRun.then((r) => {
             if (!r || !ov.isValid) return;

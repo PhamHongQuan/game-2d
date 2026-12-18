@@ -40,7 +40,8 @@ export const BossMethods = {
     queueRealmBoss(this: Game, realm: number): void {
         if (realm < 0 || realm >= this.realms.length || this.bossRealmDone >= realm) return;
         this.bossRealmDone = realm;
-        if (realm >= this.realms.length - 1) this.kiepPending = true; // Lôi Hống canh cửa thiên kiếp
+        // Lôi Hống canh cửa thiên kiếp. Đấu Đội chưa có màn Cửu Trọng Thiên Kiếp và Tâm Ma: đấu trường chỉ dựng được trên một máy
+        if (realm >= this.realms.length - 1 && !this.coop) this.kiepPending = true;
         this.bossQueue.push(realm);
         this.nextBoss = Math.max(this.nextBoss, this.time + 4);
     },

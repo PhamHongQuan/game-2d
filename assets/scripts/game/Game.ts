@@ -31,6 +31,8 @@ import { CardMethods } from './GameCards';
 import { SaveMethods } from './GameSave';
 import { FlowMethods } from './GameFlow';
 import { EnemyMethods } from './GameEnemy';
+import { CoopMethods } from './GameCoop';
+import type { CoopState } from './GameCoop';
 import { Net } from '../core/Net';
 import { beastOf } from '../data/Beasts';
 import type { BeastDef } from '../data/Beasts';
@@ -202,6 +204,8 @@ export class Game implements GameApi, CharHost {
     // ---- lưu ván ----
     seed = 0;
     weekly = false; // đang chơi thử thách tuần
+    coop: CoopState | null = null; // Đấu Đội, xem GameCoop.ts
+    coopDowned = false; // Đấu Đội: đang ngã chờ đồng đội cứu
     /** chế độ dev: bắt đầu ở cấp này, chiêu ngẫu nhiên; không ghi kỷ lục, vàng, ván lưu */
     dev = false;
     /** mạng phụ (Hồi Sinh Đan) mua bằng vàng trước khi vào trận, tối đa 1 mỗi ván */
@@ -284,7 +288,7 @@ export class Game implements GameApi, CharHost {
     ambient: Ambient;
 
     /** resume: dữ liệu ván đã lưu (Save.loadRun) để chơi tiếp đúng chỗ cũ */
-    constructor(parent: Node, w: number, h: number, char: Character, onExit: (a: ExitAction) => void, resume?: any, weekly = false, devLevel = 0, devStory = '') {
+    constructor(parent: Node, w: number, h: number, char: Character, onExit: (a: ExitAction) => void, resume?: any, weekly = false, devLevel = 0, devStory = '', coop = false) {
         this.w = w;
         this.h = h;
         this.portrait = h > w;
@@ -367,6 +371,7 @@ export class Game implements GameApi, CharHost {
         this.char.buildUltButton();
         this.refreshSkillBar();
         this.bindInput();
+        if (coop) this.coopBegin();
         if (resume) this.restore(resume);
         else {
             if (this.dev) {
@@ -427,23 +432,29 @@ export class Game implements GameApi, CharHost {
             if (this.pressT >= 0.35) this.showSkillTip(this.pressSkill);
         }
         if (this.storyPrev) this.storyPrev.update(realDt);
-        if (this.state !== 'play') return;
+        if (this.coop) this.coopTick(realDt);
+        // Đấu Đội: tạm nghỉ chỉ mở bảng, trận vẫn chạy cho cả đội
+        if (this.state !== 'play' && !(this.coop && this.state === 'pause')) return;
         if (this.resumeT > 0) { this.updateResume(realDt); return; }
+        if (this.coopHeld()) return;
 
         this.time += dt;
         if (this.time >= this.cpNext && !this.dev) {
             this.cpNext = this.time + 30;
-            Net.checkpoint(this.time, this.kills);
+            if (!this.coop) Net.checkpoint(this.time, this.kills);
             Net.setStatus(this.char.id, this.realm, true);
         }
         this.checkPerf(rawDt);
-        this.updatePlayer(dt);
+        if (!this.coopDowned) this.updatePlayer(dt);
         this.updatePet(dt);
         this.rebuildGrid();
-        this.updateSpawner(dt);
-        this.updateEnemies(dt);
+        if (this.coop && !this.coop.host) this.coopMirror(dt);
+        else {
+            this.updateSpawner(dt);
+            this.updateEnemies(dt);
+        }
         if (this.arena) this.updateArena(dt);
-        for (const s of this.actives) {
+        if (!this.coopDowned) for (const s of this.actives) {
             this.dmgSrc = s.def.id;
             s.update(dt, this);
         }
@@ -513,6 +524,7 @@ export class Game implements GameApi, CharHost {
         if (this.unloadFn && typeof window !== 'undefined') window.removeEventListener('beforeunload', this.unloadFn);
         this.unloadFn = null;
         for (const s of this.actives) s.destroy();
+        if (this.coop) this.coopEnd();
         if (this.root.isValid) this.root.destroy();
     }
 
@@ -828,7 +840,7 @@ export class Game implements GameApi, CharHost {
     }
 
     hurt(d: number) {
-        if (this.iframe > 0 || this.state !== 'play' || this.dying) return;
+        if (this.iframe > 0 || (this.state !== 'play' && !(this.coop && this.state === 'pause')) || this.dying || this.coopDowned) return;
         if (this.dev) { // chế độ dev: bất tử, chỉ hiện số sát thương để biết đòn có trúng
             const shown = Math.max(1, Math.round(d - this.stats.armor));
             if (Math.random() < 0.3) this.floatText(this.px, this.py + 30, '-' + shown + ' · bất tử', rgba(255, 160, 160), 16);
@@ -848,6 +860,7 @@ export class Game implements GameApi, CharHost {
         this.floatText(this.px, this.py + 30, '-' + dmg, PAL.hot, 22);
         if (this.hp <= 0) {
             if (this.extraLife > 0) { this.revive(); return; }
+            if (this.coop) { this.coopDown(); return; }
             this.hp = 0;
             this.finish('dead');
         }
@@ -857,6 +870,7 @@ export class Game implements GameApi, CharHost {
     // Tu vi, cấp độ, đột phá
     // =====================================================================
     addXp(v: number) {
+        if (this.coop && !this.coop.host) { this.coopXp(v); return; } // tu vi chung do máy chủ phòng giữ
         this.xp += v * this.stats.xpMult;
         while (this.xp >= this.xpNeed) {
             this.xp -= this.xpNeed;
@@ -932,7 +946,8 @@ export class Game implements GameApi, CharHost {
 
     killEnemy(e: Enemy) {
         this.dexKills[e.def.id] = (this.dexKills[e.def.id] || 0) + 1;
-        this.char.onEnemyKilled(e);
+        if (!this.coop || !this.coop.remote) this.char.onEnemyKilled(e); // quái đồng đội hạ không nạp Tuyệt Kỹ cho máy chủ phòng
+        if (this.coop) this.coopKilled(e);
         if (e.boss && e.def.bossKind === 'heart') { this.kills++; this.startDeath(e); return; }
         e.alive = false;
         e.node.active = false;
@@ -953,6 +968,7 @@ export class Game implements GameApi, CharHost {
         }
 
         if (e.noLoot || this.arena) return; // trận Tâm Ma (đấu trường) không rơi vật phẩm
+        if (this.coop && !this.coop.host) return; // Đấu Đội: vật phẩm do máy chủ phòng rơi
         const xp = e.xp;
         this.spawnPickup(xp >= 20 ? 'xp3' : xp >= 5 ? 'xp2' : 'xp1', xp, e.x, e.y);
         const coin = 1 + Math.floor(this.time / 300);
@@ -1039,6 +1055,7 @@ export class Game implements GameApi, CharHost {
         const { dmg, crit } = rollDamage(this.stats, base, e, maxFrac, this.char.damageMult(e));
         this.dmgBy[this.dmgSrc] = (this.dmgBy[this.dmgSrc] || 0) + Math.min(dmg, Math.max(0, e.hp));
         e.hp -= dmg;
+        if (this.coop) this.coopDealt(e, dmg);
         this.char.onDamageDealt(e);
         e.flashT = 0.08;
         Audio.play('hit');
@@ -1146,6 +1163,7 @@ export class Game implements GameApi, CharHost {
             dmg: s.dmg, pierce: s.hostile ? s.pierce : this.char.projectilePierce(s), life: s.life, radius: s.radius,
             hostile: !!s.hostile, hit: new Set<number>(), alive: true, child: !!s.child, src: this.dmgSrc,
         });
+        if (this.coop) this.coopShot(s);
     }
 
     updateProjectiles(dt: number) {
@@ -1157,7 +1175,7 @@ export class Game implements GameApi, CharHost {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.node.setPosition(p.x, p.y);
-            if (!p.hostile) this.char.updateProjectile(p, dt);
+            if (!p.hostile && !p.ghost) this.char.updateProjectile(p, dt);
             if (p.hostile) {
                 const dx = p.x - this.px, dy = p.y - (this.py + 4);
                 const rr = p.radius + PLAYER_R - 2;
@@ -1165,7 +1183,7 @@ export class Game implements GameApi, CharHost {
                     this.hurt(p.dmg);
                     p.life = 0;
                 }
-            } else {
+            } else if (!p.ghost) {
                 this.grid.query(p.x, p.y, p.radius + 50, near);
                 for (let i = 0; i < near.length; i++) {
                     const e = near[i];
@@ -1200,6 +1218,7 @@ export class Game implements GameApi, CharHost {
     spawnPickup(kind: string, value: number, x: number, y: number) {
         // quá nhiều vật phẩm trên đất -> bỏ qua linh thạch nhỏ để giữ hiệu năng
         if (kind === 'xp1' && this.pickups.length > 300) return;
+        if (this.coop && !this.coopMaySpawnPickup()) return;
         const pool = this.pickupPool[kind] || (this.pickupPool[kind] = []);
         let node = pool.pop();
         if (!node) {
@@ -1220,7 +1239,8 @@ export class Game implements GameApi, CharHost {
             x += dx / dl * 24; y += dy / dl * 24;
         }
         node.setPosition(x, y);
-        this.pickups.push({ node, kind, x, y, value, magnet: false, spd: 0, alive: true, born: this.time });
+        const id = this.coop ? this.coopPickId(kind, value, x, y) : 0;
+        this.pickups.push({ node, kind, x, y, value, magnet: false, spd: 0, alive: true, born: this.time, id });
     }
 
     updatePickups(dt: number) {
@@ -1242,7 +1262,7 @@ export class Game implements GameApi, CharHost {
         for (const p of arr) {
             const dx = this.px - p.x, dy = this.py - p.y;
             const d2 = dx * dx + dy * dy;
-            if (d2 > far * far && !p.magnet) {
+            if (d2 > far * far && !p.magnet && !this.coop) {
                 // vật phẩm bị bỏ lại quá xa -> tan biến
                 p.alive = false;
                 p.node.active = false;
@@ -1281,11 +1301,16 @@ export class Game implements GameApi, CharHost {
         p.alive = false;
         p.node.active = false;
         this.pickupPool[p.kind].push(p.node);
-        switch (p.kind) {
+        if (this.coop && !this.coopCollect(p)) return;
+        this.applyPickup(p.kind, p.value);
+    }
+
+    applyPickup(kind: string, value: number) {
+        switch (kind) {
             case 'gold':
                 Audio.play('gold');
-                this.goldRun += p.value;
-                this.floatText(this.px, this.py + 36, '+' + p.value + ' vàng', PAL.gold, 16);
+                this.goldRun += value;
+                this.floatText(this.px, this.py + 36, '+' + value + ' vàng', PAL.gold, 16);
                 break;
             case 'heal': {
                 Audio.play('heal');
@@ -1302,9 +1327,9 @@ export class Game implements GameApi, CharHost {
                 break;
             default:
                 Audio.play('gem');
-                this.addXp(p.value);
+                this.addXp(value);
         }
     }
 }
 
-Object.assign(Game.prototype, BossMethods, DeathMethods, WorldMethods, HudMethods, CardMethods, SaveMethods, FlowMethods, EnemyMethods);
+Object.assign(Game.prototype, BossMethods, DeathMethods, WorldMethods, HudMethods, CardMethods, SaveMethods, FlowMethods, EnemyMethods, CoopMethods);

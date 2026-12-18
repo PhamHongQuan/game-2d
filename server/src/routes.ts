@@ -3,6 +3,7 @@ import { sql } from './db.ts';
 import { hashPassword, verifyPassword, signToken } from './auth.ts';
 import { HttpError, send, readJson, clientIp, requireAuth, authOf, limiter, str, num } from './http.ts';
 import { broadcast } from './ws.ts';
+import { teamBoard } from './rooms.ts';
 import { googleStart, googleCallback, googleRedeem } from './google.ts';
 import { adminPage, adminStats, adminFeedback, adminFeedbackTicket, adminTicketNotify, adminConfig, adminConfigSave, publicConfig } from './admin.ts';
 import { accountRoutes, email as readEmail, issueCode } from './account.ts';
@@ -231,9 +232,10 @@ async function rankOf(time: number, week: number | null, userId: number, charId 
 interface BoardRow { user_id: number; username: string; char_id: string; time_sec: number; level: number; realm_name: string; kills: number }
 const boardCache = new Map<string, { at: number; rows: BoardRow[] }>();
 
-/** ?board=all|weekly&week=&char=&limit= . Mỗi người chỉ một dòng: ván sống lâu nhất */
+/** ?board=all|weekly|team&week=&char=&limit= . Mỗi người chỉ một dòng: ván sống lâu nhất */
 const leaderboard: Handler = async (req, res) => {
     const q = new URL(req.url || '/', 'http://x').searchParams;
+    if (q.get('board') === 'team') { await teamBoard(req, res); return; }
     const weekly = q.get('board') === 'weekly';
     const week = weekly ? Number(q.get('week') || weekNow()) : null;
     if (week !== null && !Number.isInteger(week)) throw new HttpError(400, 'bad_week');

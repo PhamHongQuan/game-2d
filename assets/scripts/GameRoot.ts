@@ -1,6 +1,7 @@
 import { _decorator, Component, UITransform, view, ResolutionPolicy, game } from 'cc';
 import { Save, weekIndex } from './core/Save';
 import { Net } from './core/Net';
+import { Room } from './core/Room';
 import { Game } from './game/Game';
 import type { ExitAction } from './game/Game';
 import { SelectScreen } from './ui/SelectScreen';
@@ -12,6 +13,7 @@ import { createCharacter } from './data/Characters';
 import { loadTuning } from './data/Tuning';
 import { setUiPortrait } from './core/UI';
 import { showLoginGate } from './ui/OnlineScreen';
+import { showInvite } from './ui/CoopScreen';
 
 const { ccclass } = _decorator;
 
@@ -59,6 +61,13 @@ export class GameRoot extends Component {
         setUiPortrait(this.h > this.w);
         Save.load();
         Net.init();
+        Room.init();
+        // lời mời Đấu Đội chỉ hiện ở sảnh, trong trận thì bỏ qua
+        Room.on('invite', () => {
+            const inv = Room.invite, sel = this.select;
+            if (!inv || !sel || this.game) return;
+            showInvite(this.node, this.w, this.h, inv.from, () => { if (this.select === sel) sel.openCoop(inv.code, this.onSelect); });
+        });
         loadTuning();
         Audio.init(this.node);
         // nạp font pixel TRƯỚC để màn loading cũng dùng đúng font, rồi mới nạp atlas + âm thanh có thanh tiến trình
@@ -93,16 +102,19 @@ export class GameRoot extends Component {
     private showSelect() {
         this.clear();
         Audio.playMusic('menu');
-        this.select = new SelectScreen(this.node, this.w, this.h, (id) => {
-            this.scheduleOnce(() => {
-                if (id === '__refresh__') this.showSelect();
-                else if (id === '__continue__') this.continueGame();
-                else if (id.indexOf('weekly:') === 0) this.startGame(id.slice(7), undefined, true);
-                else if (id.indexOf('dev:') === 0) { const [, lv, cid, flag] = id.split(':'); this.startGame(cid, undefined, false, +lv, flag || ''); }
-                else this.startGame(id);
-            }, 0);
-        });
+        this.select = new SelectScreen(this.node, this.w, this.h, this.onSelect);
     }
+
+    private onSelect = (id: string) => {
+        this.scheduleOnce(() => {
+            if (id === '__refresh__') this.showSelect();
+            else if (id.indexOf('coop:') === 0) this.startGame(id.slice(5), undefined, true, 0, '', true);
+            else if (id === '__continue__') this.continueGame();
+            else if (id.indexOf('weekly:') === 0) this.startGame(id.slice(7), undefined, true);
+            else if (id.indexOf('dev:') === 0) { const [, lv, cid, flag] = id.split(':'); this.startGame(cid, undefined, false, +lv, flag || ''); }
+            else this.startGame(id);
+        }, 0);
+    };
 
     /** chơi tiếp ván đã lưu (đóng trình duyệt giữa chừng) */
     private continueGame() {
@@ -111,17 +123,19 @@ export class GameRoot extends Component {
         this.startGame(run.char, run, !!run.weekly);
     }
 
-    private startGame(id: string, resume?: any, weekly = false, devLevel = 0, devStory = '') {
+    private startGame(id: string, resume?: any, weekly = false, devLevel = 0, devStory = '', coop = false) {
         this.clear();
         const char = createCharacter(id); // mỗi ván một instance mới
-        if (devLevel <= 0) Net.startRun(id, weekly, weekIndex(), !!resume);
+        // Đấu Đội ghi Thiên Bảng đội ở máy chủ, không tính ván đơn
+        if (devLevel <= 0 && !coop) Net.startRun(id, weekly, weekIndex(), !!resume);
         Audio.playMusic('battle');
         this.game = new Game(this.node, this.w, this.h, char, (a: ExitAction) => {
             this.scheduleOnce(() => {
-                if (a === 'retry') this.startGame(id, undefined, weekly, devLevel, devStory);
+                if (coop) Room.leave();
+                if (a === 'retry' && !coop) this.startGame(id, undefined, weekly, devLevel, devStory);
                 else this.showSelect();
             }, 0);
-        }, resume, weekly, devLevel, devStory);
+        }, resume, weekly, devLevel, devStory, coop);
     }
 
     update(dt: number) {

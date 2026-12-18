@@ -13,6 +13,8 @@ interface NetUser { id: number; name: string }
 export interface AccountInfo { email: string | null; emailVerified: boolean; google: boolean }
 interface BoardRow { rank: number; name: string; charId: string; time: number; level: number; realmName: string; kills: number }
 export interface Board { board: string; week: number | null; rows: BoardRow[]; mine: { rank: number; time: number } | null }
+interface TeamRow { rank: number; names: string[]; chars: string[]; time: number; level: number; kills: number }
+export interface TeamBoard { board: string; week: number; rows: TeamRow[]; mine: { rank: number; time: number } | null }
 interface CloudSave { data: SaveData | null; version: number; updatedAt: string | null }
 interface Res<T> { ok: boolean; status: number; data: T | null; error: string }
 /** bản save trên server khác bản trên máy: người chơi chọn giữ bên nào */
@@ -85,6 +87,8 @@ export class Net {
     private static myStatus: { char: string; realm: number; playing: boolean } | null = null;
     private static wsReady = false;
     private static listeners: { ev: NetEvent; fn: () => void }[] = [];
+    /** tin phòng Đấu Đội và trong trận chuyển sang core/Room.ts */
+    static roomHook: ((m: { [k: string]: unknown }) => void) | null = null;
 
     static init() {
         const a = readJson<{ token: string; user: NetUser }>(AUTH_KEY);
@@ -347,6 +351,8 @@ export class Net {
         ws.onmessage = (e: MessageEvent) => {
             let m: WsMsg;
             try { m = JSON.parse(e.data); } catch (err) { return; }
+            const t = m.t || '';
+            if (t === 'g' || t === 'invite' || t.indexOf('room') === 0) { if (Net.roomHook) Net.roomHook(m as { [k: string]: unknown }); return; }
             if (m.t === 'hello' || m.t === 'online') { Net.online = (m.t === 'hello' ? m.online : m.n) || 0; Net.emit('online'); }
             if (m.t === 'hello') { Net.wsReady = true; if (Net.myStatus) Net.wsSend({ t: 'status', ...Net.myStatus }); }
             else if (m.t === 'chat_hist') { Net.chatLog = (m.items || []).slice(-50); Net.emit('chat'); }
@@ -359,13 +365,19 @@ export class Net {
             if (Net.ws !== ws) return;
             Net.ws = null;
             Net.wsReady = false;
+            if (Net.roomHook) Net.roomHook({ t: 'room_left' }); // máy chủ đã bỏ ta khỏi phòng
             // mất kết nối: thử lại, chờ lâu dần tới tối đa 60 giây
             setTimeout(() => { if (!Net.ws) Net.connectWs(); }, Net.wsRetry * 1000);
             Net.wsRetry = Math.min(60, Net.wsRetry * 2);
         };
     }
 
-    private static wsSend(msg: object): boolean {
+    /** Thiên Bảng đội của thí luyện tuần */
+    static teamBoard(week: number): Promise<Res<TeamBoard>> {
+        return Net.req<TeamBoard>('GET', '/leaderboard?board=team&week=' + week);
+    }
+
+    static wsSend(msg: object): boolean {
         if (!Net.ws || !Net.wsReady || Net.ws.readyState !== WebSocket.OPEN) return false;
         Net.ws.send(JSON.stringify(msg));
         return true;

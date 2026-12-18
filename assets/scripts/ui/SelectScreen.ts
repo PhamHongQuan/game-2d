@@ -19,6 +19,7 @@ import { DEV_MODE } from '../data/Dev';
 import { DexScreen } from './DexScreen';
 import { Net } from '../core/Net';
 import { showAccount, showBoard, showConflict, showSocial, showFeedback } from './OnlineScreen';
+import { CoopLobby, showWeeklyMode } from './CoopScreen';
 import { today, questDesc, claim, claimable, secsToReset } from '../data/Daily';
 import type { Quest } from '../data/Daily';
 
@@ -70,6 +71,7 @@ export class SelectScreen {
     /** linh thú đang mang, chuyển động sau lưng nhân vật trên thẻ */
     private beastAnim: BeastView | null = null;
     private preview: PreviewScreen | null = null;
+    private lobby: CoopLobby | null = null;
     private charIdx = 0;
     private card: Node | null = null;
     private cardX = 0;
@@ -732,7 +734,16 @@ export class SelectScreen {
         const cur = CHARACTERS[this.charIdx];
         const ok = isCharacterUnlocked(cur);
         const id = ok ? cur.id : (CHARACTERS.find(c => isCharacterUnlocked(c)) || CHARACTERS[0]).id;
-        onStart('weekly:' + id);
+        showWeeklyMode(this.root, this.w, this.h, () => onStart('weekly:' + id), () => this.openCoop('', onStart));
+    }
+
+    /** sảnh Đấu Đội; code khác rỗng là vào thẳng phòng đó, ví dụ nhận lời mời */
+    openCoop(code: string, onStart: (id: string) => void) {
+        if (!Net.user) { showAccount(this.root, this.w, this.h); return; }
+        if (this.lobby) this.lobby.destroy();
+        const cur = CHARACTERS[this.charIdx];
+        const id = isCharacterUnlocked(cur) ? cur.id : (CHARACTERS.find(c => isCharacterUnlocked(c)) || CHARACTERS[0]).id;
+        this.lobby = new CoopLobby(this.root, this.w, this.h, id, code, () => { this.lobby = null; onStart('coop:' + id); }, () => { this.lobby = null; });
     }
 
     /** Luyện Công Trường: xem trước kỹ năng + aura / ngoại hình theo cảnh giới */
@@ -780,6 +791,8 @@ export class SelectScreen {
     }
 
     destroy() {
+        if (this.lobby) this.lobby.destroy();
+        this.lobby = null;
         for (const off of this.netOff) off();
         this.netOff = [];
         if (this.preview) this.preview.destroy();

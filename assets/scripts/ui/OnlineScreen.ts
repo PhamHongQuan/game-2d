@@ -2,7 +2,7 @@ import { Node, Graphics, Label, EditBox, Color, UITransform, EventTouch, tween, 
 import { mkNode, mkClose, mkOverlay, mkGfx, mkLabel, mkButton, rgba, panel, fmtTime, setText, fontPx, uiFont, labelHeight, labelWidth, WHITE, PAL, BTN, FS, RAD } from '../core/UI';
 import { Net } from '../core/Net';
 import { Audio } from '../core/Audio';
-import type { Board, AccountInfo } from '../core/Net';
+import type { Board, AccountInfo, TeamBoard } from '../core/Net';
 import { Save, weekIndex } from '../core/Save';
 import type { SaveData } from '../core/Save';
 import { getCharacter, CHARACTERS } from '../data/Characters';
@@ -47,7 +47,7 @@ function styleScrollbar() {
     document.head.appendChild(st);
 }
 
-function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number, multi = false): EditBox {
+export function mkInput(parent: Node, x: number, y: number, w: number, h: number, hint: string, password: boolean, size: number, multi = false): EditBox {
     const holder = mkNode('Input', parent, x, y, w, h);
     panel(holder.addComponent(Graphics), -w / 2, -h / 2, w, h, RAD.small, rgba(10, 12, 22, 255), rgba(255, 255, 255, 90), 2);
     const n = mkNode('EditBox', holder, 0, 0, w - 20, h);
@@ -533,10 +533,10 @@ function bigFrame(parent: Node, w: number, h: number, name: string, title: strin
     return { ov, pw, ph, P, x0: -pw / 2 + 24, x1: pw / 2 - 24, fs: FS.body, offs, close, tabY, below };
 }
 
-/** hai tab chia đôi bề ngang, tab đang chọn sáng hơn */
+/** các tab chia đều bề ngang, tab đang chọn sáng hơn */
 function bigTabs(B: Big, names: string[], cur: number, pick: (i: number) => void): Node[] {
-    const iw = B.x1 - B.x0, tw = (iw - 12) / 2, th = B.P ? 36 : 40;
-    return names.map((t, i) => mkButton(B.ov, t, (i === 0 ? -1 : 1) * (tw / 2 + 6), B.tabY, tw, th, i === cur ? BTN.tab : BTN.tabOff, () => pick(i), FS.button));
+    const n = names.length, iw = B.x1 - B.x0, tw = (iw - 12 * (n - 1)) / n, th = B.P ? 36 : 40;
+    return names.map((t, i) => mkButton(B.ov, t, -iw / 2 + tw / 2 + i * (tw + 12), B.tabY, tw, th, i === cur ? BTN.tab : BTN.tabOff, () => pick(i), FS.button));
 }
 
 /** khung tối chứa danh sách, mép trên top, mép dưới bottom */
@@ -605,7 +605,8 @@ export function showBoard(parent: Node, w: number, h: number) {
     const build = () => {
         for (const t of tabs) t.destroy();
         for (const c of chips) c.destroy();
-        tabs = bigTabs(B, ['Toàn bộ', 'Thí luyện tuần'], weekly, (i) => { weekly = i; build(); load(); });
+        tabs = bigTabs(B, ['Toàn bộ', 'Thí luyện tuần', 'Đấu đội'], weekly, (i) => { weekly = i; build(); load(); });
+        if (weekly === 2) { chips = []; return; } // bảng đội không lọc theo trường phái
         const cw = ((B.x1 - B.x0) - (perRow - 1) * 8) / perRow;
         chips = chars.map((id, i) => {
             const r = Math.floor(i / perRow), k = i % perRow;
@@ -619,6 +620,16 @@ export function showBoard(parent: Node, w: number, h: number) {
         list.destroyAllChildren();
         listBox(list, B, boxTop, boxBottom);
         const info = mkLabel(list, 'Đang tải...', FS.body, PAL.textDim, 0, (boxTop + boxBottom) / 2);
+        if (weekly === 2) {
+            // không có hàng chip trường phái: danh sách kéo lên sát dưới tab
+            Net.teamBoard(weekIndex()).then((r) => {
+                if (!list.isValid || my !== seq) return;
+                if (!r.ok || !r.data) { setText(info, errText(r.error)); return; }
+                info.node.destroy();
+                teamFill(list, B, r.data, B.below + 8, boxBottom, footY, footH);
+            });
+            return;
+        }
         Net.board(weekly === 1, weekIndex(), chars[ci]).then((r) => {
             if (!list.isValid || my !== seq) return;
             if (!r.ok || !r.data) { setText(info, errText(r.error)); return; }
@@ -665,6 +676,41 @@ function fill(list: Node, B: Big, b: Board, top: number, bottom: number, footY: 
     if (b.mine) footCard(list, B, footY, footH, 'Hạng của đạo hữu', '#' + b.mine.rank + ' · ' + fmtTime(b.mine.time));
     else if (Net.user) footCard(list, B, footY, footH, 'Đạo hữu chưa có ván nào trên bảng này', '');
     else footCard(list, B, footY, footH, P ? 'Đăng nhập để ghi danh' : 'Đăng nhập để ghi danh Thiên Bảng', 'Đăng nhập', login);
+}
+
+/** Thiên Bảng đội: mỗi dòng một đội, tên các thành viên */
+function teamFill(list: Node, B: Big, b: TeamBoard, top: number, bottom: number, footY: number, footH: number) {
+    const { P, x0, x1 } = B;
+    list.destroyAllChildren();
+    listBox(list, B, top, bottom);
+    const rowH = P ? 34 : 38, rx = x0 + (P ? 26 : 32);
+    const cols = P ? [x0 + 10, x0 + 58, x1 - 12] : [x0 + 12, x0 + 72, x1 - 200, x1 - 16];
+    const names = P ? ['Hạng', 'Đội', 'Sống'] : ['Hạng', 'Đội', 'Cấp', 'Sống được'];
+    const y0 = colHead(list, B, top, cols, names, rowH);
+    const maxRows = Math.max(3, Math.floor((y0 + rowH / 2 - bottom - 6) / rowH));
+    const me = Net.user ? Net.user.name : '';
+    if (!b.rows.length) mkLabel(list, 'Chưa có đội nào ghi danh.', FS.body, PAL.textDim, 0, (y0 + bottom) / 2);
+    const medal = [PAL.gold, PAL.textDim, PAL.bronze];
+    const teamW = (P ? x1 - 90 : x1 - 230) - cols[1];
+    b.rows.slice(0, maxRows).forEach((r, i) => {
+        const y = y0 - i * rowH, mine = r.names.indexOf(me) >= 0;
+        rowBg(list, B, y, rowH, i, mine);
+        if (r.rank <= 3) {
+            const g = mkGfx('Medal', list);
+            g.fillColor = medal[r.rank - 1];
+            g.circle(rx, y, P ? 11 : 13);
+            g.fill();
+            mkLabel(list, '' + r.rank, FS.note, PAL.panel, rx, y + 1, { bold: true });
+        } else mkLabel(list, '' + r.rank, FS.body, PAL.textMute, rx, y);
+        const team = mkLabel(list, r.names.join(', '), P ? FS.note : FS.body, mine ? PAL.sky : WHITE, cols[1], y, { anchorX: 0, bold: true });
+        // đội đông tên dài: thu chữ cho vừa cột thay vì tràn sang cột bên
+        const tw = labelWidth(team);
+        if (tw > teamW) team.node.setScale(teamW / tw, teamW / tw, 1);
+        if (!P) mkLabel(list, 'cấp ' + r.level, FS.body, PAL.textDim, cols[2], y, { anchorX: 0 });
+        mkLabel(list, fmtTime(r.time), FS.body, PAL.gold, cols[cols.length - 1], y, { anchorX: 1, bold: true });
+    });
+    if (b.mine) footCard(list, B, footY, footH, 'Đội tốt nhất của đạo hữu', '#' + b.mine.rank + ' · ' + fmtTime(b.mine.time));
+    else if (Net.user) footCard(list, B, footY, footH, 'Đạo hữu chưa có ván đội nào tuần này', '');
 }
 
 /** Đạo hữu: chat thế giới và danh sách người đang online */

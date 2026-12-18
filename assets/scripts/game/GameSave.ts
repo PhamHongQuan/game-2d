@@ -21,7 +21,7 @@ export const SaveMethods = {
     saveRun(this: Game): void {
         this.saveT = RUN_SAVE_EVERY;
         // đang diễn cảnh Tâm Ma chết thì không lưu: tắt game giữa chừng sẽ quay về trước đòn kết liễu
-        if (this.state === 'over' || this.dev || this.dying) return;
+        if (this.state === 'over' || this.dev || this.dying || this.coop) return; // Đấu Đội không lưu dở được
         const r = (v: number) => Math.round(v * 10) / 10;
         const enemies: any[] = [];
         for (const e of this.enemies) {
